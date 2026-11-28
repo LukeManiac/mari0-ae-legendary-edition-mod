@@ -122,8 +122,11 @@ local function inertiaupdate(p)
 				p.speedy = math.min(p.speedy, p.inertiaspeedy)
 			end
 		end
-	elseif grounded then
-		--landed on something stationary: its speed (0) is the new reference
+	elseif grounded and not (p.jumping or p.speedy < 0) then
+		--landed on something stationary: its speed (0) is the new reference. Not when the player left it again on
+		--the same frame (a buffered jump the moment they landed): speedx still has the last object's speed in it,
+		--and most carriers skip jumping players, so the landing never counted as being carried. Forgetting it here
+		--would let the next carry skip making speedx relative, and the object's speed would be added twice
 		p.inertiaactive = false
 	end
 end

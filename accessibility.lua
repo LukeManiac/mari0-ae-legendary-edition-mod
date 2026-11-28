@@ -537,15 +537,33 @@ function accessibility_runpressed(i)
 	end
 end
 
+--pit rescue: whether the player is in quicksand (rising quicksand, at its current height)
+local function inquicksand(p)
+	if not objects or not objects["risingwater"] then
+		return false
+	end
+	for _, w in pairs(objects["risingwater"]) do
+		if w.sand and w.height > 0 and aabb(p.x, p.y, p.width, p.height, w.x, w.y, w.width, w.height) then
+			return true
+		end
+	end
+	return false
+end
+
 --pit rescue: a player whose feet reach the bottom of the level bounces back up out of the pit, as high as bouncing off
 --an enemy while holding jump in mario maker physics, whatever physics the mappack uses. It doesn't hurt them: their
 --form stays the same. Only once: falling into a pit again before landing on something is a death, as usual.
+--It doesn't catch a player who's underwater, in quicksand or has their controls off.
 --Returns true when it caught them
 function accessibility_pitrescue(p)
 	if not accessibility.pitrescue or editormode or minigameplaying or autoscrolling or levelfinished or p.dead then
 		return false
 	end
 	if bigmario or p.gravitydir ~= "down" or p.a11ypitbounced then
+		return false
+	end
+	--no rescue underwater, in quicksand or while the player's controls are off: falling out is a death, as usual
+	if underwater or p.water or p.underwater or p.controlsenabled == false or inquicksand(p) then
 		return false
 	end
 	p.a11ypitbounced = true --(until they land again, see accessibility_landed)
