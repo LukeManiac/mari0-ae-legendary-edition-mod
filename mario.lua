@@ -526,6 +526,10 @@ function mario:update(dt)
 			end
 		end
 	end
+	--the spawn blink after respawning where you died is over (or something else took the player over): no more immunity
+	if self.respawninvincible and self.animation ~= "invincible" then
+		self.respawninvincible = nil
+	end
 	self.stompsnap = false --what p-speed was like before this frame's landing (see floorcollide)
 	accessibility_playerupdate(self, dt) --jump buffer, coyote time, hold to swim and hold to fire (accessibility.lua)
 	--RACCOON STUFF
@@ -8339,6 +8343,11 @@ end
 
 function mario:die(how)
 	--print("Death cause: " .. how)
+	--respawn where you died: while the spawn blink lasts, nothing kills outright (custom enemies, lasers, lava...).
+	--Pits, running out of time and scripts still do
+	if self.respawninvincible and how ~= "pit" and how ~= "time" and how ~= "script" and how ~= "killscript" then
+		return
+	end
 	if warpfade and warpfade.blockdeath then
 		--loadlevel, loadlevelinstant or nextlevel is fading the screen out
 		return

@@ -4882,21 +4882,6 @@ local function clearenemiesnearstart(cx, cy)
 	end
 end
 
---respawn where you died: keeps those enemies from spawning on a tile that's within respawnenemyclearradius tiles
---(variables.lua) of a player's hitbox (x, y, w, h, in game coordinates). Tile tx, ty covers tx-1 to tx sideways and ty-1
---to ty up and down, and it counts when it overlaps the hitbox grown by respawnenemyclearradius on every side (just
---touching its edge doesn't count, like any hitbox)
-local function clearenemiesnearhitbox(x, y, w, h)
-	local bx, by, bw, bh = x - respawnenemyclearradius, y - respawnenemyclearradius, w + respawnenemyclearradius*2, h + respawnenemyclearradius*2
-	for ty = math.floor(by), math.ceil(by + bh) + 1 do
-		for tx = math.floor(bx), math.ceil(bx + bw) + 1 do
-			if aabb(tx-1, ty-1, 1, 1, bx, by, bw, bh) and keptawayfromstart(tx, ty) then
-				table.insert(enemiesspawned, {tx, ty})
-			end
-		end
-	end
-end
-
 function startlevel(level, reason)
 	local enteredfrompipe = pipeentrancepending
 	pipeentrancepending = false
@@ -5278,7 +5263,7 @@ function startlevel(level, reason)
 		startx = checkpointx
 		starty = checkpointpoints[checkpointx] or mapheight - 2
 
-		--clear enemies from spawning near (around the respawn point instead, when respawning where you died)
+		--clear enemies from spawning near (not when respawning where you died: the players come back invincible instead)
 		if not respawnpoint then
 			clearenemiesnearstart(startx, starty)
 		end
@@ -5299,7 +5284,7 @@ function startlevel(level, reason)
 	if respawnpoint then
 		startx = respawnpoint.x
 		starty = respawnpoint.y
-		--(the enemies near it are kept away once the players are made, from their hitboxes: see below)
+		--(no enemies are cleared around it: the players come back invincible instead, see below)
 	end
 
 	--set startx to pipestart
@@ -5398,13 +5383,18 @@ function startlevel(level, reason)
 	end
 	multiplayerpipeexitdelay = nil
 
-	--respawn where you died: only the enemies a checkpoint keeps away, and only those within respawnenemyclearradius tiles
-	--(variables.lua) of where a player comes back (their hitbox, at the size they come back as), before anything on
-	--screen spawns
+	--respawn where you died: every player comes back blinking invincible (the same blink as after being hurt). While
+	--that spawn blink lasts they're also immune to everything that kills outright (custom enemies, lasers, lava...), see
+	--mario:die and respawninvincible
 	if respawnpoint then
 		for i = 1, players do
 			local p = objects["player"][i]
-			clearenemiesnearhitbox(p.x, p.y, p.width, p.height)
+			if p and not p.animation then
+				p.animation = "invincible"
+				p.animationtimer = actualinvincibletime
+				p.invincible = true
+				p.respawninvincible = true
+			end
 		end
 	end
 
