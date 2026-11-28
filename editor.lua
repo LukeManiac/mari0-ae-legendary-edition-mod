@@ -5515,7 +5515,9 @@ function updatelatesttiles()
 	end
 end
 
-function editorclose()
+--instant: switch the panel's gui off straight away, without the closing animation. For leaving the editor (testing a
+--level): the animation only finishes in editor_draw, which doesn't run outside the editor, so the gui would stay clickable
+function editorclose(instant)
 	local dropdown = guielement.getopendropdown()
 	if dropdown then
 		dropdown:close()
@@ -5533,6 +5535,9 @@ function editorclose()
 		love.keyboard.setTextInput(false)
 	end
 	editor_set_menu_view(false)
+	if instant then
+		editorMenuAnimation = nil
+	end
 	if not editorMenuAnimation then
 		for i, v in pairs(guielements) do
 			v.active = false
@@ -8624,7 +8629,7 @@ function test_level(x, y)
 	end
 
 	renderoverlay("testing level...")
-	editorclose()
+	editorclose(true) --(the editor stops drawing, so its closing animation would never finish)
 	editormode = false
 	testlevel = true
 	testlevelworld = marioworld
