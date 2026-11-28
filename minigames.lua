@@ -4861,9 +4861,9 @@ end
 ----------------
 
 --where the blinking after a hit, a power-up or a respawn starts: 2.2 instead of the game's 1.2
---(invincibletime - invincibletime2), so it lasts 1 second instead of 2
+--actualinvincibletime, so it lasts 1 second instead of 2
 local function rrr_invinciblestart()
-	return invincibletime - invincibletime2 + 1
+	return actualinvincibletime + 1
 end
 
 local function rrr_state()

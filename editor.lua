@@ -8650,7 +8650,7 @@ function test_level(x, y)
 		p.x = x
 		p.y = y
 		p.invincible = true
-		p.animationtimer = invincibletime - invincibletime2 + 1
+		p.animationtimer = actualinvincibletime + 1
 		p.animation = "invincible"
 		p.controlsenabled = true
 		p.active = true

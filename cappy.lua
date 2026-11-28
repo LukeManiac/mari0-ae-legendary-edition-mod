@@ -303,7 +303,7 @@ function cappy:release()
 	else
 		self.player.speedy = -10
 		self.player.invincible = true
-		self.player.animationtimer = invincibletime - invincibletime2 + 1
+		self.player.animationtimer = actualinvincibletime + 1
 		self.player.animation = "invincible"
 	end
 	

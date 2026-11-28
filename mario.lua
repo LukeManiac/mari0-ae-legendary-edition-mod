@@ -2055,7 +2055,7 @@ function mario:update(dt)
 			self.animation = "invincible"
 			self.invincible = true
 			noupdate = false
-			self.animationtimer = invincibletime - invincibletime2
+			self.animationtimer = actualinvincibletime
 			self.drawable = true
 			if self.largeshrink then
 				self.size = 2
@@ -2069,7 +2069,7 @@ function mario:update(dt)
 		return
 	elseif self.animation == "invincible" then
 		self.animationtimer = self.animationtimer + dt
-		local actualanimtimer = self.animationtimer - (invincibletime - invincibletime2)
+		local actualanimtimer = self.animationtimer - actualinvincibletime
 		
 		local invis = math.mod(actualanimtimer, 1) * (((math.min(actualanimtimer, 1) * 9) + 1) * invincibletime)
 		self.drawable = math.floor(math.mod(invis, 2)) == 0 or noupdate or accessibility_halfblink() --half-opaque blink: always drawn (see drawplayer)
@@ -4740,7 +4740,7 @@ function mario:endmodernsize()
 	if M.hit then
 		self.animation = "invincible"
 		self.invincible = true
-		self.animationtimer = invincibletime - invincibletime2
+		self.animationtimer = actualinvincibletime
 	else
 		self.animation = false
 	end
@@ -4805,7 +4805,7 @@ function mario:endsizefx()
 	if F.hit and ((not self.animation) or self.animation == "invincible") then
 		self.animation = "invincible"
 		self.invincible = true
-		self.animationtimer = invincibletime - invincibletime2
+		self.animationtimer = actualinvincibletime
 	elseif self.animation == "invincible" or levelfinished then
 		self.invincible = true --(the blinking from before goes on)
 	elseif not self.animation then
@@ -4938,7 +4938,7 @@ function mario:endsizechange()
 	if (c.blinking and not self.animation) or not sizechangefreezes() then
 		self.invincible = true
 		self.animation = "invincible"
-		self.animationtimer = sizechangefreezes() and c.blinking or (invincibletime - invincibletime2)
+		self.animationtimer = sizechangefreezes() and c.blinking or actualinvincibletime
 	end
 	local size = self.size
 	--in the air too: a duck jump stays a duck jump (ducking only ends on landing, see mario:update)
@@ -4960,7 +4960,7 @@ function mario:shrink()
 		playsound(shrinksound)
 		self.health = self.health - 1
 		self.invincible = true
-		self.animationtimer = invincibletime - invincibletime2
+		self.animationtimer = actualinvincibletime
 		self.animation = "invincible"
 		if self.health <= 0 then
 			self:die("time")
@@ -5002,7 +5002,7 @@ function mario:shrink()
 			end
 			return
 		end
-		self.animationtimer = invincibletime - invincibletime2
+		self.animationtimer = actualinvincibletime
 		self.animation = "invincible"
 		return
 	end
@@ -5037,7 +5037,7 @@ function mario:shrink()
 			self:setsize(2)
 			self:endsizechange()
 			self.invincible = true
-			self.animationtimer = invincibletime - invincibletime2
+			self.animationtimer = actualinvincibletime
 			self.animation = "invincible"
 			return
 		end
@@ -8377,7 +8377,7 @@ function mario:die(how)
 		
 		if self.shoe then
 			self.invincible = true
-			self.animationtimer = invincibletime - invincibletime2
+			self.animationtimer = actualinvincibletime
 			self.animation = "invincible"
 			self:shoed(false)
 			if self.fireenemy then
@@ -8390,7 +8390,7 @@ function mario:die(how)
 
 		if self.helmet then
 			self.invincible = true
-			self.animationtimer = invincibletime - invincibletime2
+			self.animationtimer = actualinvincibletime
 			self.animation = "invincible"
 			self:helmeted(false)
 			return
@@ -8406,7 +8406,7 @@ function mario:die(how)
 			playsound(shrinksound)
 			self.health = self.health - 1
 			self.invincible = true
-			self.animationtimer = invincibletime - invincibletime2
+			self.animationtimer = actualinvincibletime
 			self.animation = "invincible"
 			if self.health <= 0 then
 				self:die("time")
@@ -10511,7 +10511,7 @@ function mario:respawn()
 	
 	self.animation = "invincible"
 	self.invincible = true
-	self.animationtimer = invincibletime - invincibletime2
+	self.animationtimer = actualinvincibletime
 	
 	if fastestplayer and fastestplayer.flagwaiting then
 		--the furthest player already finished the course: back to the checkpoint (or the start), standing on it

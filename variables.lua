@@ -707,6 +707,7 @@ modernsizesuitparts = 5 --big type to big type: new, old, new, old, new (it ends
 shrinkframedelay = 0.08
 invincibletime = 3.2
 invincibletime2 = 2
+actualinvincibletime = invincibletime - invincibletime2
 
 blinktime = 0.5
 
