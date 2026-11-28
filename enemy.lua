@@ -2029,8 +2029,10 @@ function enemy:update(dt)
 			for j, w in pairs(objects[v]) do
 				if w.width and (not w.ignoreplatform) then
 					if (not self.noplatformcarrying) and inrange(w.x, self.x-w.width, self.x+self.width) then --vertical carry
+						--(moving down, it got ydiff further away from a player who landed on it: catch them anyway, like
+						--tracks do, so a fast falling platform doesn't drop the player and make them bounce on it)
 						if ((w.y == self.y - w.height) or 
-							((self.movement == "circle" or self.movement == "flyvertical" or self.movement == "path" or self.speedy ~= 0) and w.y+w.height >= self.y-0.1 and w.y+w.height < self.y+0.1))
+							((self.movement == "circle" or self.movement == "flyvertical" or self.movement == "path" or self.speedy ~= 0) and w.y+w.height >= self.y-0.1-math.max(0, ydiff) and w.y+w.height < self.y+0.1))
 							and (not w.jumping) and not (self.speedy > 0 and w.speedy < 0)
 							and not (dt > 0 and passingupthrough(w, ydiff/dt)) then --and w.speedy >= self.speedy
 							if #checkrect(w.x+xdiff, self.y-w.height, w.width, w.height, {"exclude", w}, true, condition) == 0 then

@@ -89,8 +89,9 @@ local function inertiaupdate(p)
 	p.inertiacarried = nil
 	p.inertiagrounded = nil
 
-	--pipes, cutscenes, death and sideways gravity: forget the object without flinging the player
-	if p.dead or p.animation or (not p.active) or (p.gravitydir and p.gravitydir ~= "down") then
+	--pipes, cutscenes, death and sideways gravity: forget the object without flinging the player. The blinking after a
+	--hit, a respawn or testing from a position ("invincible") isn't a cutscene: the player still moves freely
+	if p.dead or (p.animation and p.animation ~= "invincible") or (not p.active) or (p.gravitydir and p.gravitydir ~= "down") then
 		p.inertiariding = false
 		p.inertiaactive = false
 		p.inertiacarrier = nil
