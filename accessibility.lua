@@ -550,9 +550,9 @@ local function inquicksand(p)
 	return false
 end
 
---pit rescue: a player whose feet reach the bottom of the level bounces back up out of the pit, as high as bouncing off
---an enemy while holding jump in mario maker physics, whatever physics the mappack uses. It doesn't hurt them: their
---form stays the same. Only once: falling into a pit again before landing on something is a death, as usual.
+--pit rescue: a player whose feet reach the bottom of the level bounces back up out of the pit, as high as their highest
+--jump (a full-speed run-up with jump held, see mario:jump). It doesn't hurt them: their form stays the same.
+--Only once: falling into a pit again before landing on something is a death, as usual.
 --It doesn't catch a player who's underwater, in quicksand or has their controls off.
 --Returns true when it caught them
 function accessibility_pitrescue(p)
@@ -569,10 +569,13 @@ function accessibility_pitrescue(p)
 	p.a11ypitbounced = true --(until they land again, see accessibility_landed)
 	p.y = math.min(p.y, mapheight - p.height) --feet on the bottom of the level, never below it
 
-	--the same bounce as stomping an enemy with jump held in mario maker physics (mario:stompbounce), for every physics
-	local grav = p.gravity or yacceleration
+	--the player's highest jump: the speed mario:jump gives with a full-speed run-up
+	local jumpforce, jumpforceadd = p.characterdata.jumpforce, p.characterdata.jumpforceadd
+	if currentphysics == 7 then --portal physics (see mario:jump)
+		jumpforce, jumpforceadd = portalphysicsjumpforce, portalphysicsjumpforceadd
+	end
 	playsound(bumperjumpsound)
-	p.speedy = -math.sqrt(2*grav*bounceheighthigh)
+	p.speedy = -(jumpforce + jumpforceadd)
 	--always the jump-held bounce, held or not: letting go of jump during it changes nothing (see accessibility_pitholdsjump)
 	p.jumping = true
 	p.a11ypitrising = true
