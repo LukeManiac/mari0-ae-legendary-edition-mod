@@ -428,12 +428,24 @@ While **Respawn where you died** is on, the pause menu has a **respawn at previo
 * The first press takes you back to your last death. If you've just come back at a death (by dying, or with the button), it takes you to the death before that one instead. Press it again to keep going further back.
 * Dying again adds the new death to the end of the list and brings you back there, so the next press goes to the death before it.
 * It's greyed out, and can't be pressed, while there's no earlier death to go back to: before the first death, and once you're back at the first one. It's also greyed out once the course is finished, while everyone is dead and while the screen is fading.
-* Pressing it fades to black and loads the course again in the area of that death, with the players where they stood. It doesn't count as a death: you keep your lives, your form, your shoe, helmet or Yoshi, and **skip course** doesn't count it. Enemies near the spot are kept away, the same as with respawn where you died.
+* Pressing it fades to black and loads the course again in the area of that death, with the players where they stood. It doesn't count as a death: you keep your lives, your form, your shoe, helmet or Yoshi, and **skip course** doesn't count it. You come back blinking invincible, the same as with respawn where you died (see **Respawn Invincibility** below).
 * It isn't shown in the Course Maker, while testing a course from it, in minigames, in the daily challenge or online.
 * With the keyboard, Up and Down move through it with the other stacked buttons (see **Start Over** below). Enter presses it.
 * It's kept clear of the left column's text beside it and inside the pause box, in every language. Its label is translated into every language the game has.
 * For anyone working with the accessibility code: `accessibilitydeaths` holds the deaths, oldest first, each one `{x, y, course, sub, index}`, and `accessibilityrespawncursor` is the index of the death the players last came back at. `accessibility_respawnprevious()` is what the button runs, `accessibility_canrespawnprevious()` says whether it can be pressed and `accessibility_respawnpreviousshown()` whether it's shown. `accessibility_resetdeaths()` forgets every death.
 * `pausemenu_respawnshown()` says whether the button is on the pause menu.
+
+#### 🛡️ Respawn Invincibility
+
+Coming back where you died no longer clears any enemies around you. You come back invincible instead.
+
+* Every player who comes back with **Respawn where you died** (or **respawn at previous death**) spawns in the blinking invincibility animation, the same one you get after a hit. It starts at `actualinvincibletime`, so it lasts as long as that blink normally does.
+* While that spawn blink lasts, you're also immune to everything that kills outright, not just to normal hits: custom enemies, lasers, laser fields, lava, poison, turret shots and so on.
+* Falling into a pit, running out of time and animation scripts that kill the player still work as usual, since they aren't objects.
+* The immunity ends as soon as the spawn blink does. Anything else that takes over the player during it (a grow animation from a power-up, a pipe and so on) ends it early. The normal blinking after a hit never gives this immunity.
+* A player who comes back already in an animation (a vine start, for example) doesn't get the spawn blink.
+* `respawnenemyclearradius` is gone from `variables.lua`, along with the code that kept enemies away from where you came back.
+* For anyone working with the player code: `mario.respawninvincible` is `true` while the spawn blink is going. `mario:die(how)` does nothing while it's on, unless `how` is `"pit"`, `"time"`, `"script"` or `"killscript"`. `mario:update` clears it once the player's animation is no longer `"invincible"`.
 
 #### 🔁 Start Over
 
@@ -552,10 +564,7 @@ For anyone working with the input code:
 ### 🐛 Bug Fixes
 
 * **Respawn where you died** (accessibility) now works in sublevels. Before, dying in a sublevel put you at the sublevel's start (or wherever the game starts players when it has no spawn) instead of the last solid ground you stood on. Coming back into a sublevel after a death, the game checked the spot against the sublevel number before it was set, so the spot always looked like it was in another area and was thrown away.
-* **Respawn where you died** now keeps the same kinds of enemies away from where you come back as a checkpoint does: built-in enemies in `checkpointignoreenemies` and custom enemies with `dontspawnnearcheckpoint`. Before, only a checkpoint cleared them, so they could be right next to you when you came back. Enemies around the checkpoint itself are no longer cleared when you don't come back there.
-  * Only the ones within `respawnenemyclearradius` tiles of you are kept away (1 by default, in `variables.lua`), instead of the checkpoint's 8 tiles sideways and 15 up or down, so the rest of the area keeps its enemies.
-  * It goes by each player's hitbox, at the size they come back as: an enemy is kept away when its tile overlaps the hitbox grown by `respawnenemyclearradius` tiles on every side. Just touching the edge of that doesn't count, the same as any hitbox. With the default of 1, a small player standing in one tile clears the 3 by 3 tiles around them, and a big player 3 wide by 4 high. At 0, only the tiles the hitbox itself overlaps are cleared.
-  * Every player who comes back clears around themselves.
+* **Respawn where you died** no longer drops you straight back into the enemy that killed you. See **Respawn Invincibility** below. Enemies around the checkpoint itself are no longer cleared when you don't come back there.
   * For anyone working with the accessibility code: `accessibility_takerespawn(level)` now takes the level `startlevel` is loading (`"1-2"`, or `"1-2_3"` for a sublevel) and only gives back the respawn point when it's in that course and area.
 * With `modernsizechangeanimation`, a player with a Starman now keeps flashing through the star colours while they power up or down, the same as with the classic animations. Before, every part of the animation put the player's normal colours back, so the flashing stopped until it was over. This also covers `dontfreezeonsizechange`. Once the star runs out, the player's own colours (the new ones, or the old ones on the parts that show the old look) come back. Mega Mario and **Reduce flashing** aren't affected.
 * Coins and collectables now have the same height as a regular tile when it comes to collecting them. A player only collects one when their hitbox actually reaches into its tile.
