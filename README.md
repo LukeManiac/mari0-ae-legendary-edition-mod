@@ -502,6 +502,12 @@ For anyone working with the pause menu code:
 * Bunny ears stay on their idle frame while you're crouched on the ground.
 * Wagging your tail as Raccoon or Tanooki Mario while riding Yoshi keeps Yoshi in his jumping pose, instead of switching him to his standing pose. This goes for his tongue pose too.
 
+#### 🛠️ Course Maker
+
+* Map previews on the **Maps** tab's buttons now have rounded corners, running alongside the button's own corners, the same as mappack icons.
+* The right-click menus for entities, built-in enemies and custom enemies (`rightclickmenu`, with or without `rightclickmenudisplay`), and the track's **track grabs:** menu, now draw their title and options in the middle of their rows, like the **Maps** tab's right-click menu.
+* For anyone working with the GUI code: a button with `roundimage` set to `true` cuts its `image` to rounded corners that run alongside the button's (`guiglass.insetradius`, with the image's offset as the inset).
+
 #### 🐛 Wiggler
 
 * Wigglers now resist fire: fireballs bounce off the head and every piece of the body with the block hit sound, the same as dry Goombas.

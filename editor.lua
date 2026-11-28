@@ -5669,6 +5669,7 @@ function createlevelbuttons(i)
 						guielements[name].imagecolor = {128, 128, 128}
 						guielements[name].imageoffsetx = 2
 						guielements[name].imageoffsety = 2
+						guielements[name].roundimage = true --corners rounded alongside the button's
 					end
 					--guielements[name].fillcolor = meta_data[i .. "~" .. j .. "~" .. k]
 				end
@@ -6429,6 +6430,7 @@ function openrightclickmenu(x, y, tileX, tileY)
 		end
 		
 		rightclickmenu = guielement:new("rightclick", x/scale, y/scale, rcwidth, rightclickmenuclick, start, unpack(rightclickvalues[rightclickmenutile]))
+		rightclickmenu.centerentries = true --title and options are drawn in the middle of their rows
 		if rightclickmenu.x+rightclickmenu.width*8 > width*16 then
 			rightclickmenu.x = (width*16)-rightclickmenu.width*8
 		end
@@ -6485,6 +6487,7 @@ function openrightclickmenu(x, y, tileX, tileY)
 		else
 			rightclickmenu = guielement:new("rightclick", x/scale, y/scale, rcwidth, rightclickmenuclick, start, unpack(v.rightclickmenu))
 		end
+		rightclickmenu.centerentries = true --title and options are drawn in the middle of their rows
 		if rightclickmenu.x+rightclickmenu.width*8 > width*16 then
 			rightclickmenu.x = (width*16)-rightclickmenu.width*8
 		end
@@ -7195,6 +7198,7 @@ function startrctrack(var) --track path
 	end
 	trackrightclickmenu = guielement:new("rightclick", 0, 0, 13, clickfunc, false,
 		"track grabs:", "nothing", "entity {","entity }","entity fast {","entity fast }","tile {","tile }","tile { fast", "tile } fast")
+	trackrightclickmenu.centerentries = true --title and options are drawn in the middle of their rows
 	trackrightclickmenu.active = false
 	
 	closecustomrc(true)

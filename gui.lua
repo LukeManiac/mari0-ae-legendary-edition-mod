@@ -1111,7 +1111,16 @@ function guielement:draw(a, offx, offy)
 			else
 				love.graphics.setColor(255,255,255,alpha)
 			end
-			love.graphics.draw(self.image, (self.x+self.imageoffsetx)*scale, (self.y+self.imageoffsety)*scale, 0, scale, scale)
+			--roundimage: the picture's corners are rounded to run alongside the button's (map previews in the editor)
+			local ix, iy = (self.x+self.imageoffsetx)*scale, (self.y+self.imageoffsety)*scale
+			if self.roundimage then
+				guiglass.beginround(ix, iy, self.image:getWidth()*scale, self.image:getHeight()*scale,
+					guiglass.insetradius(self, math.min(self.imageoffsetx, self.imageoffsety))*scale)
+			end
+			love.graphics.draw(self.image, ix, iy, 0, scale, scale)
+			if self.roundimage then
+				guiglass.endround()
+			end
 		end
 
 		love.graphics.setColor(self.textcolor[1], self.textcolor[2], self.textcolor[3], alpha)
