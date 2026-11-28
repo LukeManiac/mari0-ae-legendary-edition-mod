@@ -2011,8 +2011,15 @@ function enemy:update(dt)
 		return true
 	end
 
-	--platform
-	if self.platform and self.platformchecktable and (not (self.trackplatform and self.tracked)) then
+	--platform. A trackplatform that fell off its track (trackreleased, see trackcontroller:release) keeps carrying like
+	--its track did while it's still moving up or down, so a player who lands on it as it falls rides it down instead of
+	--bouncing on it. Once it stops moving vertically (landed), it's only a platform if it has platform itself
+	local platformtable, platformpush = self.platform and self.platformchecktable, self.platformpush
+	if (not platformtable) and self.trackplatform and self.trackreleased and (not self.tracked) and self.speedy ~= 0 then
+		platformtable = self.trackplatformchecktable or self.platformchecktable or {"player", "mushroom", "oneup"}
+		platformpush = self.trackplatformpush
+	end
+	if platformtable and (not (self.trackplatform and self.tracked)) then
 		local xdiff = self.speedx*dt
 		if self.speedx == 0 and self.x ~= oldx then
 			xdiff = self.x-oldx
@@ -2025,7 +2032,7 @@ function enemy:update(dt)
 		if ydiff < 0 then
 			condition = "ignoreplatforms"
 		end
-		for i, v in pairs(self.platformchecktable) do
+		for i, v in pairs(platformtable) do
 			for j, w in pairs(objects[v]) do
 				if w.width and (not w.ignoreplatform) then
 					if (not self.noplatformcarrying) and inrange(w.x, self.x-w.width, self.x+self.width) then --vertical carry
@@ -2051,7 +2058,7 @@ function enemy:update(dt)
 							end
 						end
 					end
-					if self.platformpush and xdiff ~= 0 then --horizontal push
+					if platformpush and xdiff ~= 0 then --horizontal push
 						if inrange(w.y+w.height/2, self.y, self.y+self.height) then
 							if xdiff > 0 and w.x < self.x+self.width and w.x+w.width > self.x+self.width then --right
 								if #checkrect(self.x+self.width, w.y, w.width, w.height, {"exclude", w}, true, "ignoreplatforms") == 0 then

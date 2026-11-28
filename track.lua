@@ -698,6 +698,8 @@ function trackcontroller:release(dir, soft)
 			self.b.mask[33] = not self.b.mask[1] --collide with tracks
 		end
 	end
+	--a track platform keeps carrying while it falls off the track (see the platform part of enemy:update)
+	self.b.trackreleased = true
 	if self.b.dotrack then
 		self.b:dotrack(false)
 	end
