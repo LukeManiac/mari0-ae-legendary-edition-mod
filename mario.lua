@@ -1702,6 +1702,7 @@ function mario:update(dt)
 	elseif self.animation == "axe" then
 		--1. "freeze": the whole game is frozen (see axefreezetimer in game.lua), only this runs
 		if self.axephase == "freeze" then
+			self:axeswimhang(dt)
 			if not axefreezetimer then
 				self.axephase = "bridge"
 				self:axepauseenemies()
@@ -1713,6 +1714,7 @@ function mario:update(dt)
 		--2. "bridge": the game runs again, the bridge goes one block (column) at a time
 		if self.axephase == "bridge" then
 			--no enemy updates while the bridge breaks, not even resistseverything / resistsenemykill ones (see axepauseenemies)
+			self:axeswimhang(dt)
 			self.animationtimer2 = self.animationtimer2 + dt
 			while self.axephase == "bridge" and self.animationtimer2 > castleanimationbridgedisappeardelay do
 				self.animationtimer2 = self.animationtimer2 - castleanimationbridgedisappeardelay
@@ -1789,9 +1791,10 @@ function mario:update(dt)
 		--5. "castle": walk to toad/princess, text, then time to score
 		self.animationtimer = self.animationtimer + dt
 
-		--underwater: falling into water during the cutscene uses water physics
+		--underwater: falling into water during the cutscene uses water physics, and falling animates (swimming in water)
 		if self.active then
 			self:axewaterphysics()
+			self:cutscenefall(dt)
 		end
 
 		if self.speedx > 0 and self.x >= mapwidth - 8 then
@@ -9810,6 +9813,15 @@ function mario:axestartcastle()
 	playsound(self.axecastlesound)
 
 	self:axewaterphysics()
+end
+
+--the axe player hangs still while the game is frozen and the bridge breaks: grabbed while swimming (in water and in
+--the air), the swim animation keeps playing instead of sticking on one frame
+function mario:axeswimhang(dt)
+	if self.water and (self.falling or self.jumping) and (self.animationstate == "jumping" or self.animationstate == "falling") then
+		self:swimanimation(dt)
+		self:setquad()
+	end
 end
 
 --underwater physics during the castle walk (water level, or falling into water tiles)
