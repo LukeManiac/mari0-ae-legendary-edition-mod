@@ -2040,7 +2040,9 @@ function customhud_editorload()
 	ED.concatatx = cx + ED.concatw*8+5 + 4
 	ED.concatxx = ED.concatatx + 53 + 3
 	--convert to string, under the value: the value is turned into its text, and the offsets concat
-	guielements["customhudtostring"] = guielement:new("checkbox", cx, 0, customhud_toggletostring, false, TEXT["convert to string"])
+	--(it sits at the left edge, under the labels, so its own label has room before the fields are cut off at barx. A
+	--language file without the "stringify" key still shows it in english)
+	guielements["customhudtostring"] = guielement:new("checkbox", 10, 0, customhud_toggletostring, false, TEXT["stringify"] or "convert to string")
 	for i = 1, ED.offsetrows or 0 do --(rows from an earlier editor load)
 		for _, name in ipairs(rownames(i)) do
 			guielements[name] = nil
