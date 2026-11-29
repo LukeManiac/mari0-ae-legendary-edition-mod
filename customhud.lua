@@ -42,7 +42,7 @@
 --  size                  text size or image scale (1 by default)
 --  outline               true or false: overrides the HUD outline for this text
 --  showif                a variable key: the element is only drawn while it's truthy, and not 0 or ""
---  separator             tables only: what goes between the items (" " by default)
+--  separator             tables only: what goes between the items (a new line by default, so each item is on its own line)
 --  keyseparator          tables only: what goes between a key and its value (":" by default)
 
 customhud = {
@@ -768,12 +768,12 @@ local function formatnumber(el, n, offset)
 	return customhud_numbertostring(n, el.mindigits, el.maxdigits)
 end
 
---what goes between a table's items
+--what goes between a table's items: a new line unless the element says otherwise, so each item is on its own line
 local function itemseparator(el)
 	if el.separator ~= nil then
 		return tostring(el.separator)
 	end
-	return " "
+	return "\n"
 end
 
 --a table's keys in a fixed order: numbers first, smallest first, then names alphabetically
@@ -1115,12 +1115,22 @@ local function drawtextelement(el, x, y)
 		return nil
 	end
 	local size = tonumber(el.size) or 1
-	local w = utf8.len(s)*8*size
+	--a text with new lines in it (a table, one item a line) is drawn a line at a time, 10 pixels apart, each line lined
+	--up on its own with align
+	local lines = {}
+	for line in (s .. "\n"):gmatch("(.-)\n") do
+		lines[#lines+1] = line
+	end
+	local w = 0
+	for _, line in ipairs(lines) do
+		w = math.max(w, (utf8.len(line) or #line)*8*size)
+	end
 	local align = el.align
+	local left = x
 	if align == "center" then
-		x = x - w/2
+		left = x - w/2
 	elseif align == "right" then
-		x = x - w
+		left = x - w
 	end
 	local outlined = hudoutlined()
 	if el.outline ~= nil then
@@ -1135,12 +1145,24 @@ local function drawtextelement(el, x, y)
 		end
 	end
 	love.graphics.setColor(c)
-	if outlined then
-		properprintFbackground(s, x*scale, y*scale, true, c, size)
-	else
-		properprintF(s, x*scale, y*scale, size)
+	for i, line in ipairs(lines) do
+		local lw = (utf8.len(line) or #line)*8*size
+		local lx = x
+		if align == "center" then
+			lx = x - lw/2
+		elseif align == "right" then
+			lx = x - lw
+		end
+		local ly = y + (i-1)*10*size
+		if line ~= "" then
+			if outlined then
+				properprintFbackground(line, lx*scale, ly*scale, true, c, size)
+			else
+				properprintF(line, lx*scale, ly*scale, size)
+			end
+		end
 	end
-	return x, y, w, 8*size
+	return left, y, w, (#lines-1)*10*size + 8*size
 end
 
 function customhud_drawelement(el)
@@ -1333,6 +1355,22 @@ local function setinput(name, s)
 	e.value = s or ""
 	e.cursorpos = string.len(e.value)+1
 	e:updatePos()
+end
+
+--puts a text input's cursor at pos (1 is before the first character) and scrolls it so the cursor shows, the same way
+--typing does (input_keepcursorvisible in gui.lua)
+local function setcursor(e, pos)
+	local len = string.len(e.value)
+	e.cursorpos = math.max(1, math.min(pos, len+1))
+	if (e.height or 1) > 1 then
+		return
+	end
+	e.textoffset = math.max(math.min(e.cursorpos-1, e.textoffset or 0), 0)
+	e.textoffset = math.max(e.textoffset, e.cursorpos-e.width)
+	e.textoffset = math.max(0, math.min(e.textoffset, len+1-e.width))
+	if (e.maxlength or 0) > 0 then
+		e.textoffset = math.max(0, math.min(e.textoffset, e.maxlength-e.width))
+	end
 end
 
 local function numtext(n)
@@ -1714,7 +1752,7 @@ local function setoffsetrows(n, method)
 		local c, at = concatnames(i)
 		guielements[m] = guielement:new("dropdown", ED.cx, 0, 8, dropdownfunc(m), method or 1, unpack(CUSTOMHUD_OFFSETS))
 		guielements[a] = guielement:new("input", ED.cx+82, 0, ED.offsetamountw or 3, nil, "", 12)
-		guielements[c] = guielement:new("input", ED.cx, 0, ED.concatw or 4, nil, "", 60)
+		guielements[c] = guielement:new("input", ED.cx, 0, ED.concatw or 4, nil, "", 200) --(room for a few tags)
 		guielements[at] = guielement:new("dropdown", ED.concatatx or ED.cx+50, 0, 5, dropdownfunc(at), indexof(CUSTOMHUD_CONCATATS, "end", 2), unpack(CUSTOMHUD_CONCATATS))
 		guielements[x] = guielement:new("button", ED.numberxx or 0, 0, "x", customhud_removeoffset, 1, {i})
 		guielements[x].textcolor = {200, 0, 0}
@@ -2214,7 +2252,7 @@ function customhud_editorload()
 	guielements["customhuddown"] = guielement:new("button", bx+42, 57, "↓", customhud_moveelement, 1, {1})
 
 	--everything under the picker scrolls (layout and placeall put it in place)
-	guielements["customhudvalue"] = guielement:new("input", cx, 0, math.max(4, math.floor((right-cx-5)/8)), nil, "", 60)
+	guielements["customhudvalue"] = guielement:new("input", cx, 0, math.max(4, math.floor((right-cx-5)/8)), nil, "", 100)
 	--the offsets (numbers only, see customhud_offsetavailable): one row each, how, then the amount for the ways that
 	--use one, then x to take the row out. + under them adds one
 	ED.offsetamountw = math.max(2, math.floor((right - (cx+82) - 5 - 3 - 13)/8))
@@ -2878,7 +2916,7 @@ local function animsuggestions(before, partial)
 	local starts, contains = {}, {}
 	for _, name in ipairs(customhud_animnumbernames()) do
 		local nl = name:lower()
-		local item = {text = ANIMTAG .. name .. ">", anim = name, before = before}
+		local item = {text = ANIMTAG .. name .. ">", anim = name, before = before, strip = "^[^<>]*>"}
 		if nl:sub(1, #typed) == typed then
 			starts[#starts+1] = item
 		elseif #typed >= 2 and nl:find(typed, 1, true) then
@@ -2897,11 +2935,25 @@ end
 --is being typed (for every type that shows numbers, the text type included)
 local keysuggestions
 
---the suggestions for a text of its own (the text type, and a concat row's entry): what's typed is shown as it is, but
---the end of it still gets suggestions, and picking one turns it into a tag.
+--marks suggestions as tags: picking one puts <var=key> after before. strip is what's taken off the text after the
+--cursor when it's put in, so a tag that was already there is replaced instead of doubled
+local function astags(items, before, strip)
+	for _, item in ipairs(items) do
+		item.before, item.template, item.strip = before, true, strip
+	end
+	return items
+end
+
+local INTAG = "^[^<>]*>" --the rest of a tag the cursor is in, up to and with its >
+local INWORD = "^[%w_]*" --the rest of a word the cursor is in
+local INKEY = "^[^<>%s]*" --the rest of a key the cursor is in
+
+--the suggestions for a text of its own (the text type, and a concat row's entry), from what's typed before the
+--cursor: what's typed is shown as it is, but it still gets suggestions, and picking one puts in a tag.
 -- * In an animation number tag that isn't closed yet, "<animnumber=co": animation number tags
--- * In a variable tag that isn't closed yet, "<var=mariolives[": the keys, the same as the value field
--- * Otherwise the word at the end, "'s lives": variables. Picking one replaces the word with <var=name>
+-- * In a variable tag, "<var=mariocharacter[" (with or without the rest of it after the cursor): the keys, the same as
+--   the value field
+-- * Otherwise the word before the cursor, "'s lives": variables. Picking one replaces the word with <var=name>
 local function templatesuggestions(text)
 	local before, partial = animtoken(text, "text")
 	if before then
@@ -2909,23 +2961,17 @@ local function templatesuggestions(text)
 	end
 	local tagbefore, inner = text:match("^(.-)<[vV][aA][rR]=([^<>]*)$")
 	if tagbefore then
-		local items = keysuggestions(inner, "concat")
-		for _, item in ipairs(items) do
-			item.before, item.template = tagbefore, true
-		end
-		return items
+		return astags(keysuggestions(inner, "concat"), tagbefore, INTAG)
 	end
 	local wordbefore, word = text:match("^(.-)([%a_][%w_]*)$")
 	if wordbefore and not wordbefore:match("[%w_]$") and not wordbefore:match("<$") then --(not while typing a tag's name)
-		local items = keysuggestions(word, "concat")
-		for _, item in ipairs(items) do
-			item.before, item.template = wordbefore, true
-		end
-		return items
+		return astags(keysuggestions(word, "concat"), wordbefore, INWORD)
 	end
 	return {}
 end
 
+--the suggestions for the field's text before the cursor. In the value field, a variable is put in as a tag too,
+--<var=name>, whether it was typed as a name, as a key (mariolives[) or in a tag that isn't closed yet (<var=mariol)
 local function suggestions(text, vt, localasset)
 	local items = {}
 	if (vt == "text" or vt == "concat") and not localasset then
@@ -2943,7 +2989,12 @@ local function suggestions(text, vt, localasset)
 	if vt == "image" or localasset then
 		return keysuggestions(text, vt, imagenames(localasset))
 	end
-	return keysuggestions(text, vt)
+	local lead, rest = text:match("^(%s*)(.*)$")
+	local inner = rest:match("^<[vV][aA][rR]=([^<>]*)$")
+	if inner then
+		return astags(keysuggestions(inner, vt), lead, INTAG)
+	end
+	return astags(keysuggestions(rest, vt), lead, INKEY)
 end
 
 --the suggestions for a variable key being typed (or, given pictures, for a picture name)
@@ -3020,19 +3071,10 @@ local function applysuggestion(item)
 	if not item.done then
 		return item.text --(an image name)
 	end
-	local path = itempath(item)
-	local s = customhud_keytext(path)
-	local v = customhud_lookup(path)
-	local drill = type(v) == "table" and not (item.vt == "table" and accepts(v, "table"))
+	local s = customhud_keytext(itempath(item))
 	if item.template then
-		--in a text of its own, a variable becomes a tag: closed, or left open after a "[" to go into a table
-		if drill then
-			return item.before .. "<var=" .. s .. "["
-		end
+		--a variable is always put in as a closed tag: <var=mariocharacter>. Typing [ before its > goes into it
 		return item.before .. "<var=" .. s .. ">"
-	end
-	if drill then
-		s = s .. "["
 	end
 	return s
 end
@@ -3249,7 +3291,21 @@ function customhud_autocompleteaccept(i)
 	if not item then
 		return false
 	end
-	setinput(AC.target or "customhudvalue", applysuggestion(item))
+	local name = AC.target or "customhudvalue"
+	local e = guielements[name]
+	local applied = applysuggestion(item)
+	if (item.template or item.anim) and e then
+		--it replaces what's before the cursor, and the text after the cursor stays, less the rest of the tag (or word)
+		--the cursor was in
+		local after = e.value:sub(AC.cursor or (#e.value+1))
+		if item.strip then
+			after = after:gsub(item.strip, "", 1)
+		end
+		setinput(name, applied .. after)
+		setcursor(e, #applied+1)
+	else
+		setinput(name, applied)
+	end
 	AC.keycursor = nil
 	resetscroll()
 	AC.key = false --(work the list out again for the new text)
@@ -3273,10 +3329,13 @@ acupdate = function(dt)
 			vt = CUSTOMHUD_TYPES[guielements["customhudtype"].var]
 			localasset = (guielements["customhudlocal"].var == true)
 		end
-		local key = target .. "|" .. vt .. "|" .. tostring(localasset) .. "|" .. e.value
+		--suggestions come from what's typed before the cursor, so a tag can be gone into from the middle of the text
+		local cursor = math.max(1, math.min(e.cursorpos or (#e.value+1), #e.value+1))
+		local key = target .. "|" .. vt .. "|" .. tostring(localasset) .. "|" .. cursor .. "|" .. e.value
 		if key ~= AC.key then
 			AC.key = key
-			AC.items = suggestions(e.value, vt, localasset)
+			AC.cursor = cursor
+			AC.items = suggestions(e.value:sub(1, cursor-1), vt, localasset)
 			AC.keycursor = nil
 			resetscroll()
 			if AC.dismissed ~= e.value then
