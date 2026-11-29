@@ -1158,8 +1158,9 @@ function guielement:draw(a, offx, offy)
 			local rimr, rimg, rimb = love.graphics.getColor()
 			local mix = self.bordermix or 0
 
-			local sw, sh = self.width*scale, self.height*scale
-			local hx, hy = self.x*scale, (self.y+self.yrange*self.value)*scale
+			local shown, shownrange = self:handlesize() --(eases to a new height when the scroll range changes)
+			local sw, sh = self.width*scale, shown*scale
+			local hx, hy = self.x*scale, (self.y+shownrange*self.value)*scale
 			guiglass.push(self, hx + sw/2, hy + sh/2, sw, sh, high, {nomagnet = self.dragging})
 			guiglass.panel(hx, hy, sw, sh, math.min(sw, sh)*handleround, {tint = self.fillcolor, rim = {rimr, rimg, rimb}, rimstrength = lerp(0.5, 0.95, mix)})
 			guiglass.pop()
@@ -1189,8 +1190,9 @@ function guielement:draw(a, offx, offy)
 			local rimr, rimg, rimb = love.graphics.getColor()
 			local mix = self.bordermix or 0
 
-			local sw, sh = self.width*scale, self.height*scale
-			local hx, hy = (self.x+self.xrange*self.value)*scale, self.y*scale
+			local shown, shownrange = self:handlesize() --(eases to a new width when the scroll range changes)
+			local sw, sh = shown*scale, self.height*scale
+			local hx, hy = (self.x+shownrange*self.value)*scale, self.y*scale
 			guiglass.push(self, hx + sw/2, hy + sh/2, sw, sh, high, {nomagnet = self.dragging})
 			guiglass.panel(hx, hy, sw, sh, math.min(sw, sh)*handleround, {tint = self.fillcolor, rim = {rimr, rimg, rimb}, rimstrength = lerp(0.5, 0.95, mix)})
 
@@ -2556,6 +2558,39 @@ function guielement:setsliderbordercolor(highlighted)
 		lerp(low[3], high[3], mix),
 		lerp(low[4] or 255, high[4] or 255, mix)
 	)
+end
+
+--a scrollbar's handle size as it's drawn: its height (its width when it's horizontal). When the size changes, because the
+--scroll range changed (a list got longer, say), the drawn size eases out (ease_out_quad) from where it was to the new one
+--over GUI_ANIM_TIME, and a change in the middle of that starts again from where it got to. Returns the drawn size and
+--how far the handle can move along the same track at that size, so it stays at the same value while it eases
+function guielement:handlesize()
+	local size, range
+	if self.dir == "ver" then
+		size, range = self.height, self.yrange
+	else
+		size, range = self.width, self.xrange
+	end
+	local track = size + range
+	local now = love.timer.getTime()
+	if self.handletarget == nil then
+		self.handletarget, self.handleshown = size, size --(first draw: nothing to ease from)
+	elseif size ~= self.handletarget then
+		self.handleanim = {from = self.handleshown or size, start = now}
+		self.handletarget = size
+	end
+	local shown = size
+	if self.handleanim then
+		local t = (now - self.handleanim.start)/GUI_ANIM_TIME
+		if t >= 1 then
+			self.handleanim = nil
+		else
+			shown = lerp(self.handleanim.from, size, ease_out_quad(t))
+		end
+	end
+	shown = math.max(0, math.min(track, shown))
+	self.handleshown = shown
+	return shown, track - shown
 end
 
 --corner radius of a scrollbar's handle; the track uses the same one

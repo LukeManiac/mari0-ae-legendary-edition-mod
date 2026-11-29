@@ -1309,6 +1309,25 @@ ED.pos = {}
 ED.rowlabels = {} --{text key, y, offset}: the labels left of the fields
 ED.glyphs = {} --{text, x, y}: the "-" between the digits and the "*" before the round step
 ED.contentbottom = 198
+--slides going on after an offset row was taken out: everything from cut down (in the column's own coordinates) is drawn
+--dy pixels lower, less and less as the slide eases out, so it moves up into the gap. See customhud_removeoffset
+ED.slides = {}
+CUSTOMHUD_OFFSETSLIDETIME = 0.25 --how long the rows under a removed offset take to move up, in seconds
+
+--how much lower than where it goes something at y (unscrolled) is drawn right now, for the slides going on
+local function slideoffset(y)
+	local now = love.timer.getTime()
+	local dy = 0
+	for _, slide in ipairs(ED.slides) do
+		if y >= slide.cut then
+			local t = (now - slide.start)/CUSTOMHUD_OFFSETSLIDETIME
+			if t < 1 then
+				dy = dy + slide.dy*(1 - ease_out_quad(t))
+			end
+		end
+	end
+	return dy
+end
 
 --works out where every row goes, from the number of offset rows: value, the offset rows, the + button under them,
 --then type, prefix, suffix, pos, digits, fallback and round. Every row is 14 game pixels tall
@@ -1361,13 +1380,20 @@ local function tabscrollrange()
 	return math.max(0, ED.contentbottom - ED.viewbottom)
 end
 
---moves every scrolled element to where the scroll puts it
+--moves every scrolled element to where the scroll (and any slide going on) puts it
 local function placeall()
 	local scroll = ED.scroll or 0
+	local now = love.timer.getTime()
+	for i = #ED.slides, 1, -1 do
+		if now - ED.slides[i].start >= CUSTOMHUD_OFFSETSLIDETIME then
+			table.remove(ED.slides, i)
+			ED.placedscroll = nil --(placed once more, with the slide over)
+		end
+	end
 	for name, by in pairs(ED.pos) do
 		local e = guielements[name]
 		if e then
-			e.y = by - scroll
+			e.y = by - scroll + slideoffset(by)
 			if e.type == "dropdown" and not e.extended then
 				e:updatePos() --(works out again whether its list fits under it)
 			end
@@ -1433,6 +1459,7 @@ end
 
 --puts a list of {method, amount} into the offset rows (one empty row for an empty list)
 local function filloffsets(list)
+	ED.slides = {} --(the rows are put back from scratch, so nothing is mid-slide)
 	setoffsetrows(#list)
 	for i = 1, ED.offsetrows do
 		local m, a = offsetnames(i)
@@ -1477,31 +1504,56 @@ end
 
 --the + under the offset rows: a new row on add, at the end
 function customhud_addoffset()
+	ED.slides = {} --(the new row moves everything under the rows down, so slides going on finish straight away)
 	setoffsetrows(ED.offsetrows+1, indexof(CUSTOMHUD_OFFSETS, "add", 1))
 	ED.barrange = nil
 end
 
---a row's x: takes the row out and moves the ones under it up. The last row left is only emptied
+--a row's x: takes that row's offset out, and the rows under it (and everything under them) move up into the gap, easing
+--out (ease_out_quad) over CUSTOMHUD_OFFSETSLIDETIME. The last row left is only emptied, back to none
 function customhud_removeoffset(i)
 	local n = ED.offsetrows
 	if i < 1 or i > n then
 		return
 	end
-	for j = i, n-1 do
-		local m, a = offsetnames(j)
-		local m2, a2 = offsetnames(j+1)
-		guielements[m].var = guielements[m2].var
-		setinput(a, guielements[a2].value)
-		guielements[a].lastgood = guielements[a2].lastgood
-	end
-	if n > 1 then
-		setoffsetrows(n-1)
-	else
+	if n == 1 then
 		local m, a = offsetnames(1)
 		guielements[m].var = 1
 		setinput(a, "")
 		guielements[a].lastgood = nil
+		return
 	end
+	--the row's own elements go
+	local m, a = offsetnames(i)
+	guielements[m]:close()
+	guielements[m].active = false
+	if guielements[a].inputting then
+		guielements[a].inputting = false
+		typingintextinput = false
+	end
+	local cut = ED.pos[a] --where the row was: everything from here down moves up
+	--the rows under it take the numbers one smaller. (They're put over the existing keys, then the last row's keys are
+	--cleared, so no new key is made in guielements while the editor goes through it for this click)
+	for j = i, n-1 do
+		local mj, aj, xj = offsetnames(j)
+		local mk, ak, xk = offsetnames(j+1)
+		guielements[mj], guielements[aj], guielements[xj] = guielements[mk], guielements[ak], guielements[xk]
+		guielements[mj].func = dropdownfunc(mj) --(its function sets the dropdown by its name)
+		guielements[xj].arguments = {j}
+	end
+	local mn, an, xn = offsetnames(n)
+	guielements[mn], guielements[an], guielements[xn] = nil, nil, nil
+	ED.offsetrows = n-1
+	--a slide already going on further down is moved up with the rest
+	for _, slide in ipairs(ED.slides) do
+		if slide.cut > cut then
+			slide.cut = slide.cut - 14
+		end
+	end
+	if not accessibility_reducemotion() then
+		table.insert(ED.slides, {cut = cut, dy = 14, start = love.timer.getTime()})
+	end
+	layout()
 	ED.barrange = nil
 end
 
@@ -1945,7 +1997,7 @@ local function updatecolumn()
 	local bar = guielements["customhudscroll"]
 	updatetabbar()
 	bar.active = selectedelement() ~= nil and tabscrollrange() > 0
-	if ED.placedscroll ~= ED.scroll then
+	if ED.placedscroll ~= ED.scroll or #ED.slides > 0 then
 		placeall()
 	end
 	local mx, my = love.mouse.getPosition()
@@ -2778,11 +2830,11 @@ function customhud_editordraw()
 			else
 				love.graphics.setColor(255, 255, 255)
 			end
-			label(l[1], 10, l[2]-scroll)
+			label(l[1], 10, l[2]-scroll+slideoffset(l[2]))
 		end
 		love.graphics.setColor(255, 255, 255)
 		for _, g in ipairs(ED.glyphs) do
-			properprintF(g[1], g[2]*scale, (g[3]-scroll)*scale)
+			properprintF(g[1], g[2]*scale, (g[3]-scroll+slideoffset(g[3]))*scale)
 		end
 
 		guielements["customhudvalue"]:draw()

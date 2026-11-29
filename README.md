@@ -540,7 +540,8 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
   * A scrollbar on the right of the fields shows where you are. Its handle is as tall as the part that shows, and at least 30 pixels, the same as a long dropdown's. Drag it to scroll.
   * The mouse wheel scrolls the fields while the mouse is over them, the same way a long dropdown's list scrolls: 100 screen pixels a notch (`DROPDOWN_WHEEL_PIXELS`), sliding there in up to 0.2 seconds. While a dropdown or the value field's suggestions are open, the wheel goes to them instead.
   * Fields scrolled out of view are cut off at the top and bottom of the scrolling part, and can't be clicked there.
-* **offset** has a row for each offset, done one after another from the top. Each row is a dropdown of the methods (**none**, **add**, **subtract**, **multiply**, **divide**, **reverse**, **abs**, **sqrt**, **mod**, **pow**, **min** and **max**), the amount after it, and **x** to take the row out (the rows under it move up). The amount only shows for methods that use one.
+* **offset** has a row for each offset, done one after another from the top. Each row is a dropdown of the methods (**none**, **add**, **subtract**, **multiply**, **divide**, **reverse**, **abs**, **sqrt**, **mod**, **pow**, **min** and **max**), the amount after it, and **x** to take the row out. The amount only shows for methods that use one.
+  * **x** takes out only that row's offset. The rows under it, and every field under them, glide up into the gap, easing out over 0.25 seconds (`CUSTOMHUD_OFFSETSLIDETIME`). They keep what's in them, including an amount you're typing. With **Reduce motion** (accessibility), they move up straight away.
   * **+** under the rows adds a new row at the end, on **add**.
   * **x** on the only row left empties it, back to **none**, so there's always a row to start from.
   * Rows on **none** are left out when it's saved.
@@ -577,6 +578,17 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
 * **save text** on the other text tabs doesn't touch the custom HUD, and doesn't drop unsaved changes to it.
 * Every label is translated into every language the game has.
 
+#### 🎚️ Scrollbar Handles
+
+Every scrollbar's handle (in the game, the menus and the Course Maker) now eases to its new size when its scroll range changes, instead of jumping. This covers the height of a vertical scrollbar's handle and the width of a horizontal one's.
+
+* The handle eases out (`ease_out_quad`) from the size it's drawn at to the new one, over 0.25 seconds. A change in the middle of that starts again from where it got to.
+* It stays at the same place along its track while it eases, so a list scrolled to the bottom keeps its handle at the bottom.
+* A scrollbar's first draw shows it at its size straight away.
+* For example, the custom HUD tab's scrollbar eases when an offset row is added or taken out, and the value field's suggestions' scroll bar eases when the list of suggestions changes.
+
+For anyone working with the GUI code: `guielement:handlesize()` gives a scrollbar's handle size as it's drawn, and how far the handle can move along its track at that size. The draw code uses it, and the real `height` (or `width`), `yrange` (or `xrange`) and `value` are never changed by it. Clicking the handle goes by its drawn shape, the same as before.
+
 For anyone working with the HUD code:
 
 * Everything is in the new `customhud.lua`. `customhud_load(force)` reads the open mappack's files, and `loadcustomtext()` runs it. While the Course Maker is open, it keeps unsaved changes unless `force` is `true`.
@@ -592,6 +604,7 @@ For anyone working with the HUD code:
 * The fields scroll with the `customhudscroll` scrollbar. `customhud_editor.pos` holds where each scrolled element is when the fields aren't scrolled, and everything between `customhud_editor.viewtop` and `customhud_editor.viewbottom` shows. Scrolled elements get `nohover` while the mouse is outside that part, so they can't be clicked where they're cut off.
 * `customhud_save()` writes `hudlayout.json` with its fields in a fixed order. Fields starting with `_` (like the `_bounds` the preview uses) are never written.
 * `customhud_editorload()`, `customhud_editoractivate()`, `customhud_editorupdate(dt)`, `customhud_editordraw()`, `customhud_editormousepressed(x, y, button)` and `customhud_filedropped(file)` run the Course Maker tab.
+* `customhud_removeoffset(i)` takes row `i`'s elements out and gives the rows under it the numbers one smaller, so their elements (and what's typed in them) stay as they are. While they glide up, `customhud_editor.slides` holds the slides going on: everything from a slide's `cut` down is drawn `dy` pixels lower, less and less as it eases out.
 * `customhud_scankey(text)` reads `var[n1][n2]` text: it gives the root, the finished parts, the text of a bracket that isn't closed yet (or `nil`), and whether it's written right. `customhud_keytext(path)` turns `{"var", n1, n2}` back into `var[n1][n2]`.
 * `customhud_autocompletekeypressed(key)` gives the value field's suggestions the first go at Up, Down, Tab, Enter and Escape. `love.keypressed` runs it before the GUI elements get the key. `CUSTOMHUD_AUTOCOMPLETE_ROWS` (8) is how many suggestions show at once.
 * The suggestions scroll by the pixel, with the same wheel slide as a dropdown (`gui_wheelanimposition` and `gui_wheelduration` in `gui.lua`). Their scroll bar is a GUI `scrollbar` element of their own, and its value is where the list is scrolled to. `customhud_editor.ac.keycursor` is the suggestion picked with the keys, like a dropdown's `keycursor`, and it's `nil` while the mouse decides.
