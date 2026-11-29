@@ -2495,6 +2495,11 @@ function love.keypressed(key, scancode, isrepeat, textinput)
 		return
 	end
 
+	--the custom hud value field's suggestions (customhud.lua) take up, down, tab, enter and escape first
+	if customhud_autocompletekeypressed(key) then
+		return
+	end
+
 	for i, v in pairs(guielements) do
 		if v:keypress(key,textinput) then
 			return

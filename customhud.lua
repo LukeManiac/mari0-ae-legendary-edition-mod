@@ -840,14 +840,95 @@ local function numtext(n)
 	return customhud_numbertostring(n)
 end
 
+--the key syntax the value field uses: var[n1][n2][n3], saved as ["var", n1, n2, n3]. A part is a number when it
+--looks like one and a name otherwise. Quotes make it a name whatever it looks like: var["1"] is the name "1"
+local function keypart(s)
+	s = s:match("^%s*(.-)%s*$")
+	local quoted = s:match('^"(.*)"$') or s:match("^'(.*)'$")
+	if quoted then
+		return quoted
+	end
+	return tonumber(s) or s
+end
+
+--scans "var[a][b][c": gives the root ("var"), the finished parts ({a, b}), the text of a last bracket that isn't
+--closed yet ("c", or nil when every bracket is closed) and whether it's written right
+function customhud_scankey(text)
+	local root, rest = text:match("^%s*([^%[%]]-)%s*(%[.*)$")
+	if not root then
+		root = text:match("^%s*(.-)%s*$")
+		return root, {}, nil, not root:find("[%[%]]")
+	end
+	local parts = {}
+	local i = 1
+	while i <= #rest do
+		local c = rest:sub(i, i)
+		if c:match("%s") then
+			i = i + 1
+		elseif c ~= "[" then
+			return root, parts, nil, false --(something between the brackets)
+		else
+			local bodystart = i + 1
+			local k = bodystart
+			while rest:sub(k, k) ~= "" and rest:sub(k, k):match("%s") do
+				k = k + 1
+			end
+			local quote = rest:sub(k, k)
+			local close
+			if quote == '"' or quote == "'" then
+				local quoteend = rest:find(quote, k+1, true)
+				if not quoteend then
+					return root, parts, rest:sub(bodystart), true
+				end
+				close = rest:find("]", quoteend+1, true)
+			else
+				close = rest:find("]", bodystart, true)
+			end
+			if not close then
+				return root, parts, rest:sub(bodystart), true
+			end
+			local part = rest:sub(bodystart, close-1)
+			if part:match("^%s*$") then
+				return root, parts, nil, false --(an empty [])
+			end
+			table.insert(parts, keypart(part))
+			i = close + 1
+		end
+	end
+	return root, parts, nil, true
+end
+
+--one part as the value field shows it: numbers as they are, names in quotes only when they need them
+local function parttext(p)
+	if type(p) == "number" then
+		return customhud_numbertostring(p)
+	end
+	p = tostring(p)
+	if p == "" or tonumber(p) or p:find("[%[%]\"']") or p:match("^%s") or p:match("%s$") then
+		if p:find('"') then
+			return "'" .. p .. "'"
+		end
+		return '"' .. p .. '"'
+	end
+	return p
+end
+
+--{"objects", "player", 1, "key"} -> objects[player][1][key]
+function customhud_keytext(path)
+	local s = tostring(path[1])
+	for i = 2, #path do
+		s = s .. "[" .. parttext(path[i]) .. "]"
+	end
+	return s
+end
+
 local function valuetext(el)
 	local v = el.value
 	if type(v) == "table" then
-		local parts = {}
-		for _, p in ipairs(v) do
-			table.insert(parts, tostring(p))
+		if #v == 0 then
+			return ""
 		end
-		return "[" .. table.concat(parts, ",") .. "]"
+		return customhud_keytext(v)
 	elseif v == nil then
 		return ""
 	end
@@ -950,22 +1031,54 @@ local function fillfields()
 	guielements["customhudlocal"].var = (el.localasset == true)
 end
 
+--the value field as a value: "[mariolives, 1]" (or "mariolives,1") is an indexed key, {"mariolives", 1}.
+--A bracket that isn't closed yet, spaces and quotes around the parts are all fine
+--the value field as a value. var[n1][n2][n3] is the indexed key {"var", n1, n2, n3}. A bracket that isn't closed yet
+--(while typing) is left out. The older ways still work: "[mariolives, 1]", "mariolives,1" and "objects.player.1.key"
 local function parsevalue(s, vt)
 	if vt == "image" or vt == "text" then
 		return s
 	end
-	local inner = s:match("^%[(.*)%]$") or s
-	if inner:find(",") or s:sub(1, 1) == "[" then
-		local path = {}
-		for part in inner:gmatch("[^,]+") do
-			part = part:match("^%s*(.-)%s*$")
-			if part ~= "" then
-				table.insert(path, tonumber(part) or part)
-			end
+	local trimmed = s:match("^%s*(.-)%s*$")
+	local bracket = (trimmed:sub(1, 1) == "[")
+	if not bracket and trimmed:find("%[") then
+		local root, parts, open, ok = customhud_scankey(trimmed)
+		if not ok or root == "" then
+			return s
+		end
+		if #parts == 0 then
+			return root
+		end
+		local path = {tonumber(root) or root}
+		for _, p in ipairs(parts) do
+			path[#path+1] = p
 		end
 		return path
 	end
-	return s
+	if not bracket and not trimmed:find(",") then
+		return s
+	end
+	local inner = trimmed
+	if bracket then
+		inner = inner:sub(2)
+		if inner:sub(-1) == "]" then
+			inner = inner:sub(1, -2)
+		end
+	end
+	local path = {}
+	for part in inner:gmatch("[^,]+") do
+		part = part:match("^%s*(.-)%s*$")
+		local quoted = part:match('^"(.*)"$') or part:match("^'(.*)'$")
+		if quoted then
+			table.insert(path, quoted) --a quoted part is always a name, even "1"
+		elseif part ~= "" then
+			table.insert(path, tonumber(part) or part)
+		end
+	end
+	if #path == 1 and type(path[1]) == "string" then
+		return path[1] --"[marioscore]" is just marioscore
+	end
+	return path
 end
 
 --reads the fields back into the selected element
@@ -1264,13 +1377,38 @@ local function moveto(mx, my)
 	ED.dirty = true
 end
 
+--the value field's suggestion list (defined with the autocomplete, further down)
+local acrowat, acupdate, acwheel
+
 --editor_mousepressed runs this first: true when the click was used
 function customhud_editormousepressed(x, y, button)
-	if button ~= "l" or not tabopen() then
+	if not tabopen() then
+		return false
+	end
+	--the mouse wheel scrolls the suggestions while it's over them
+	if (button == "wu" or button == "wd") and editor_gui_interaction_enabled() then
+		local dir = 1
+		if button == "wu" then
+			dir = -1
+		end
+		if acwheel(x, y, dir) then
+			ignoregui = true
+			return true
+		end
+		return false
+	end
+	if button ~= "l" then
 		return false
 	end
 	if not editor_gui_interaction_enabled() or guielement.getopendropdown() then
 		return false
+	end
+	--a click on a suggestion puts it in, and the value field keeps typing
+	local row = acrowat(x, y)
+	if row then
+		customhud_autocompleteaccept(row)
+		ignoregui = true
+		return true
 	end
 	if not inpreview(x, y) or not selectedelement() then
 		return false
@@ -1283,8 +1421,10 @@ end
 function customhud_editorupdate(dt)
 	if not tabopen() then
 		ED.dragging = false
+		ED.ac.open = false --(the suggestion list, see the autocomplete further down)
 		return
 	end
+	acupdate(dt)
 	local el = selectedelement()
 	if not el then
 		return
@@ -1344,6 +1484,467 @@ function customhud_filedropped(file)
 	ED.dirty = true
 	selectindex(ED.selected)
 	notice.new("Added " .. name .. ".png to the hud folder", nil, 2)
+end
+
+------------------------------------------------------------
+-- course maker: autocomplete for the value field
+------------------------------------------------------------
+
+CUSTOMHUD_AUTOCOMPLETE_ROWS = 8 --at most this many suggestions show at once, the rest scroll
+
+ED.ac = {items = {}, sel = 1, offset = 0, keyed = false, dismissed = false, key = false, open = false, hover = false}
+local AC = ED.ac
+
+local DATATYPES = {number = true, string = true, boolean = true, table = true}
+
+--whether a table at the root of _G holds anything a HUD can show (classes and libraries only hold functions)
+local function hasdata(t)
+	if getmetatable(t) then
+		return false
+	end
+	local n = 0
+	for _, v in pairs(t) do
+		local tv = type(v)
+		if tv == "number" or tv == "string" or tv == "boolean" or (tv == "table" and not getmetatable(v)) then
+			return true
+		end
+		n = n + 1
+		if n > 64 then
+			return false
+		end
+	end
+	return false
+end
+
+--the names a value can start with: the hud keys, then every variable in the game that holds data.
+--Worked out again at most once a second
+local rootcache, rootcachetime = nil, -10
+local function rootnames()
+	local now = love.timer.getTime()
+	if rootcache and now - rootcachetime < 1 then
+		return rootcache
+	end
+	local names = {}
+	for k in pairs(COMPUTED) do
+		names[#names+1] = k
+	end
+	for k, v in pairs(_G) do
+		if type(k) == "string" and k:match("^[%a_][%w_]*$") and not COMPUTED[k] then
+			local tv = type(v)
+			if tv == "number" or tv == "string" or tv == "boolean" or (tv == "table" and hasdata(v)) then
+				names[#names+1] = k
+			end
+		end
+	end
+	rootcache, rootcachetime = names, now
+	return names
+end
+
+--the keys of a table a HUD can show: every index of a list, and names that hold data
+local function tablekeys(t)
+	local keys = {}
+	local n = #t
+	for i = 1, math.min(n, 256) do
+		keys[#keys+1] = i
+	end
+	for k, v in pairs(t) do
+		if DATATYPES[type(v)] then
+			if type(k) == "string" and k:sub(1, 1) ~= "_" then
+				keys[#keys+1] = k
+			elseif type(k) == "number" and (k < 1 or k > n or k ~= math.floor(k)) then
+				keys[#keys+1] = k
+			end
+		end
+	end
+	return keys
+end
+
+--a short look at a value, shown in grey next to a suggestion
+local function preview(v)
+	local tv = type(v)
+	if tv == "number" then
+		return customhud_numbertostring(v)
+	elseif tv == "string" then
+		return '"' .. v .. '"'
+	elseif tv == "boolean" then
+		return tostring(v)
+	elseif tv == "table" then
+		if #v > 0 then
+			return "[" .. #v .. "]"
+		end
+		return "{}"
+	end
+	return ""
+end
+
+--picture names for the image type: the hud folder, or the game's graphics
+local function imagenames(localasset)
+	local folders
+	if localasset then
+		folders = {customhud_folder()}
+	else
+		folders = {"graphics/" .. graphicspack, "graphics"}
+	end
+	local names, seen = {}, {}
+	for _, folder in ipairs(folders) do
+		if love.filesystem.getInfo(folder, "directory") then
+			for _, f in ipairs(love.filesystem.getDirectoryItems(folder)) do
+				if f:lower():sub(-4) == ".png" then
+					local n = f:sub(1, -5)
+					if not seen[n] then
+						seen[n] = true
+						names[#names+1] = n
+					end
+				end
+			end
+		end
+	end
+	return names
+end
+
+local function sortkeys(a, b)
+	local ta, tb = type(a), type(b)
+	if ta ~= tb then
+		return ta == "number" --indexes first
+	end
+	if ta == "number" then
+		return a < b
+	end
+	return a:lower() < b:lower()
+end
+
+--what's being typed and what it can become: {done = the finished key, partial = the text being typed}, or nil when
+--there's nothing to suggest. "objects[player][1][k" -> {"objects", "player", 1}, "k". "mariol" -> {}, "mariol"
+local function typedkey(text)
+	local trimmed = text:match("^%s*(.-)$")
+	if not trimmed:find("[%[%]]") then
+		if trimmed:find("[,%.%s]") then
+			return nil --(a dotted or comma key: no suggestions)
+		end
+		return {}, trimmed
+	end
+	local root, parts, open, ok = customhud_scankey(trimmed)
+	if not ok or open == nil or root == "" then
+		return nil --(closed, or not a key)
+	end
+	local done = {root}
+	for _, p in ipairs(parts) do
+		done[#done+1] = p
+	end
+	local partial = open:match("^%s*(.-)$"):gsub("^[\"']", "")
+	return done, partial
+end
+
+--works out the suggestions for the field's text: names starting with what's typed first, then (from 2 letters on)
+--ones that have it anywhere in them
+local function suggestions(text, vt, localasset)
+	local items = {}
+	if vt == "text" then
+		return items
+	end
+	local keys, done, partial
+	if vt == "image" then
+		keys = imagenames(localasset)
+		done, partial = nil, text:match("^%s*(.-)%s*$")
+	else
+		done, partial = typedkey(text)
+		if not done then
+			return items
+		end
+		if #done == 0 then
+			if partial == "" then
+				return items --(every variable in the game is too many to be any help)
+			end
+			keys = rootnames()
+		else
+			local t = customhud_lookup(done)
+			if type(t) ~= "table" then
+				return items
+			end
+			keys = tablekeys(t)
+		end
+	end
+	local sorted = {}
+	for i, k in ipairs(keys) do
+		sorted[i] = k
+	end
+	table.sort(sorted, sortkeys)
+	local typed = partial:lower()
+	local starts, contains = {}, {}
+	for _, k in ipairs(sorted) do
+		local ks = tostring(k)
+		local kl = ks:lower()
+		local item = {key = k, text = ks, done = done}
+		if kl == typed then
+			--already typed in full: only worth offering when there's more to go into
+			if done and #done == 0 and type(customhud_lookup(k)) == "table" then
+				starts[#starts+1] = item
+			end
+		elseif kl:sub(1, #typed) == typed then
+			starts[#starts+1] = item
+		elseif #typed >= 2 and kl:find(typed, 1, true) then
+			contains[#contains+1] = item
+		end
+	end
+	for _, item in ipairs(contains) do
+		starts[#starts+1] = item
+	end
+	return starts
+end
+
+--the path a suggestion leads to
+local function itempath(item)
+	local path = {}
+	for _, p in ipairs(item.done) do
+		path[#path+1] = p
+	end
+	path[#path+1] = item.key
+	return path
+end
+
+--the field with a suggestion put in: var[n1][n2]. One that leads to a table gets a "[" after it, so its keys come up next
+local function applysuggestion(item)
+	if not item.done then
+		return item.text --(an image name)
+	end
+	local path = itempath(item)
+	local s = customhud_keytext(path)
+	if type(customhud_lookup(path)) == "table" then
+		s = s .. "["
+	end
+	return s
+end
+
+local function valueinput()
+	return guielements["customhudvalue"]
+end
+
+local function rowcount()
+	return math.min(#AC.items, CUSTOMHUD_AUTOCOMPLETE_ROWS)
+end
+
+--where the list sits, in game pixels: right under the value field, as wide as it
+local function acbox(count)
+	local e = valueinput()
+	local x, y = e.x, e.y + 14
+	local w = e.width*8 + 5
+	local h = count*10 + 2
+	return x, y, w, h
+end
+
+--keeps the selected suggestion in view
+local function scrolltosel()
+	local rows = CUSTOMHUD_AUTOCOMPLETE_ROWS
+	if AC.sel <= AC.offset then
+		AC.offset = AC.sel - 1
+	elseif AC.sel > AC.offset + rows then
+		AC.offset = AC.sel - rows
+	end
+	AC.offset = math.max(0, math.min(AC.offset, #AC.items - rowcount()))
+end
+
+--the suggestion (its place in AC.items) under the mouse
+acrowat = function(mx, my)
+	if not AC.open then
+		return nil
+	end
+	local count = rowcount()
+	local x, y, w, h = acbox(count)
+	local gx, gy = mx/scale, my/scale
+	if gx < x or gx >= x+w or gy < y+1 or gy >= y+h-1 then
+		return nil
+	end
+	return AC.offset + math.min(count, math.floor((gy-y-1)/10)+1)
+end
+
+--the mouse wheel over the list scrolls it. True when it was over the list
+acwheel = function(mx, my, dir)
+	if not AC.open then
+		return false
+	end
+	local count = rowcount()
+	local x, y, w, h = acbox(count)
+	local gx, gy = mx/scale, my/scale
+	if gx < x or gx >= x+w or gy < y or gy >= y+h then
+		return false
+	end
+	AC.offset = math.max(0, math.min(AC.offset + dir, #AC.items - count))
+	AC.sel = math.max(AC.offset+1, math.min(AC.sel, AC.offset+count))
+	return true
+end
+
+function customhud_autocompleteaccept(i)
+	local item = AC.items[i or AC.sel]
+	if not item then
+		return false
+	end
+	setinput("customhudvalue", applysuggestion(item))
+	AC.sel = 1
+	AC.offset = 0
+	AC.keyed = false
+	AC.key = false --(work the list out again for the new text)
+	return true
+end
+
+acupdate = function(dt)
+	local e = valueinput()
+	local el = selectedelement()
+	local wanted = false
+	if el and e and e.active and e.inputting and editor_gui_interaction_enabled() then
+		local vt = CUSTOMHUD_TYPES[guielements["customhudtype"].var]
+		local localasset = (guielements["customhudlocal"].var == true)
+		local key = vt .. "|" .. tostring(localasset) .. "|" .. e.value
+		if key ~= AC.key then
+			AC.key = key
+			AC.items = suggestions(e.value, vt, localasset)
+			AC.sel = 1
+			AC.offset = 0
+			AC.keyed = false
+			if AC.dismissed ~= e.value then
+				AC.dismissed = false
+			end
+		end
+		wanted = (#AC.items > 0 and AC.dismissed == false)
+	else
+		AC.key = false
+		AC.dismissed = false
+	end
+	AC.open = wanted
+	if wanted then
+		AC.sel = math.max(1, math.min(AC.sel, #AC.items))
+		scrolltosel()
+	end
+
+	--the highlight glides to the row under the mouse, or the one picked with the keyboard (like a dropdown's)
+	local mx, my = love.mouse.getPosition()
+	local hover = acrowat(mx, my)
+	local moved = AC.lastmouse and (AC.lastmouse[1] ~= mx or AC.lastmouse[2] ~= my)
+	if hover and moved then
+		AC.sel = hover
+		AC.keyed = false
+	end
+	AC.hover = hover
+	AC.lastmouse = {mx, my}
+
+	local pill = AC.pill or {a = 0}
+	AC.pill = pill
+	local f = 1 - math.exp(-dt*24)
+	if AC.open and AC.items[AC.sel] then
+		local x, y = acbox(rowcount())
+		local ty = y + 1 + (AC.sel-AC.offset-1)*10
+		if pill.a < 0.05 or not pill.y then
+			pill.y = ty
+		else
+			pill.y = lerp(pill.y, ty, f)
+		end
+		pill.a = lerp(pill.a, 1, f)
+	else
+		pill.a = lerp(pill.a, 0, f)
+	end
+end
+
+--love.keypressed runs this before the text inputs get the key: true when the list used it
+function customhud_autocompletekeypressed(key)
+	if not AC.open or not tabopen() then
+		return false
+	end
+	local n = #AC.items
+	if key == "down" then
+		if AC.keyed then
+			AC.sel = AC.sel % n + 1
+		end
+		AC.keyed = true
+		scrolltosel()
+		return true
+	elseif key == "up" then
+		if AC.keyed then
+			AC.sel = (AC.sel - 2) % n + 1
+		else
+			AC.sel = n
+		end
+		AC.keyed = true
+		scrolltosel()
+		return true
+	elseif key == "tab" then
+		return customhud_autocompleteaccept()
+	elseif (key == "return" or key == "enter" or key == "kpenter") and AC.keyed then
+		return customhud_autocompleteaccept()
+	elseif key == "escape" then
+		AC.dismissed = valueinput().value --(comes back once the text changes)
+		AC.open = false
+		return true
+	end
+	return false
+end
+
+local function acdraw()
+	if not valueinput() then
+		return
+	end
+	if AC.open then
+		--kept for the closing animation
+		AC.drawn = {}
+		for i = AC.offset+1, AC.offset+rowcount() do
+			AC.drawn[#AC.drawn+1] = AC.items[i]
+		end
+		AC.drawnoffset = AC.offset
+		AC.drawntotal = #AC.items
+	end
+	local items = AC.drawn or {}
+	if #items == 0 then
+		return
+	end
+	local x, y, w, h = acbox(#items)
+	local total, off = AC.drawntotal or #items, AC.drawnoffset or 0
+	local barw = 0 --room kept on the right for the scroll bar
+	if total > #items then
+		barw = 3
+	end
+	local chars = math.floor((w-4-barw)/8)
+	local rows = {}
+	--the highlight goes first, so it pops with the panel and sits under the text
+	table.insert(rows, {y = y, h = h, draw = function()
+		local pill = AC.pill
+		if pill and pill.a > 0.01 and pill.y then
+			guiglass.pill((x+1)*scale, pill.y*scale, (w-2)*scale, 9*scale, 3*scale, {255, 255, 255, 70}, 0.45, pill.a)
+		end
+	end})
+	for i, item in ipairs(items) do
+		local ry = y + 1 + (i-1)*10
+		table.insert(rows, {y = ry, h = 10, draw = function()
+			local name = item.text
+			if utf8.len(name) > chars then
+				name = utf8.sub(name, 1, chars-1) .. "."
+			end
+			love.graphics.setColor(255, 255, 255)
+			properprintF(name, (x+2)*scale, (ry+1)*scale)
+			--the value it holds right now, in grey on the right, when there's room
+			if item.done then
+				local pv = preview(customhud_lookup(itempath(item)))
+				local room = chars - utf8.len(name) - 1
+				if pv ~= "" and room >= 2 then
+					if utf8.len(pv) > room then
+						pv = utf8.sub(pv, 1, room-1) .. "."
+					end
+					love.graphics.setColor(127, 127, 127)
+					properprintF(pv, (x+w-2-barw-utf8.len(pv)*8)*scale, (ry+1)*scale)
+				end
+			end
+		end})
+	end
+	--a thin bar on the right edge when there are more suggestions than rows
+	if total > #items then
+		table.insert(rows, {y = y, h = h, draw = function()
+			local bh = math.max(4, (h-4)*#items/total)
+			local by = y + 2 + (h-4-bh)*off/math.max(1, total-#items)
+			love.graphics.setColor(255, 255, 255, 140)
+			love.graphics.rectangle("fill", (x+w-3)*scale, by*scale, 1*scale, bh*scale)
+		end})
+	end
+	if not guielement.drawdroppanel(AC, AC.open, x, y, w, h, rows) then
+		AC.drawn = nil --fully closed
+	end
+	love.graphics.setColor(255, 255, 255)
 end
 
 local function label(key, x, y)
@@ -1429,6 +2030,9 @@ function customhud_editordraw()
 
 	love.graphics.setColor(127, 127, 127)
 	properprintF(TEXT["click to move it,\ndrop .png to add"], ED.px*scale, (ED.py+ED.ph+4)*scale)
+	--the value field's suggestions go over the other fields
+	acdraw()
+
 	if ED.dirty then
 		love.graphics.setColor(255, 127, 127)
 		properprintF("*", (guielements["customhudsave"].x+guielements["customhudsave"].width+12)*scale, 205*scale)

@@ -520,7 +520,18 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
 
 * The dropdown at the top picks an element. Next to it, **+** adds a new one after it (a coin counter, to start from), **x** deletes it, and **↑** and **↓** move it up and down the list. Elements lower in the list are drawn on top.
 * Under it are the selected element's fields: **value**, **type** and alignment, **chars** and where they go (**start**, **end** or **both**), **pos** (x and y), **digits** (min and max), **fallback** (the `default`) and **round**, with the step after the `*`. **local asset** is the `localasset` checkbox.
-* Values in brackets or with commas become indexed keys: `[mariolives,1]` or `mariolives,1` is `["mariolives", 1]`.
+* Indexed keys are typed as `var[n1][n2][n3]` and saved as `["var", n1, n2, n3]`. For example, `mariolives[1]` is saved as `["mariolives", 1]`, and `objects[player][1][key]` as `["objects", "player", 1, "key"]`. The field shows a saved key the same way when it's loaded again.
+  * A part is a number when it looks like one, and a name otherwise. Quotes make it a name whatever it looks like: `var["1"]` is the name `"1"`.
+  * The older ways still work: `[mariolives, 1]`, `mariolives,1` and `objects.player.1.key`.
+* The value field has **autocomplete**. While you type in it, a list of suggestions opens under it, with the same animation as a dropdown list: it pops out of the field with a jelly, each row pops in after the last, and it shrinks away the same way when it closes.
+  * Typing a name suggests the game's variables that hold something a HUD can show (numbers, text, true or false, and tables of them), along with the extra values (`hudworld` and the rest). Names that start with what you've typed come first, then, from 2 letters on, names that have it anywhere in them.
+  * After a `[`, it suggests the keys of the table so far: every index of a list first, then its names. `objects[player][1][` lists what player 1 has.
+  * Each suggestion shows what it holds right now in grey on the right: a number, a text in quotes, `true` or `false`, `[4]` for a list of 4, or `{}` for a table.
+  * With the image type, it suggests the pictures in the `hud` folder (with **local asset** on) or in the game's graphics. With the text type, there are no suggestions.
+  * **Tab** puts in the highlighted suggestion. **Up** and **Down** move the highlight, and **Enter** then puts it in. **Escape** closes the list until the text changes. Clicking a suggestion puts it in too, and the field keeps typing either way.
+  * A suggestion that holds a table gets a `[` after it, so its keys come up straight away. One that holds a value closes its bracket: `mariolives[1]`.
+  * Up to 8 suggestions show at once. The rest scroll with Up and Down or the mouse wheel, with a thin bar on the right showing where you are.
+  * The highlight glides to the suggestion under the mouse, the same as in a dropdown.
 * Changes show straight away, in the preview and in the course behind the editor. Nothing is written until **save hud** is pressed. A red `*` next to it means there are unsaved changes.
 * **hide default hud** is `replacedefault`.
 * **open folder** opens the mappack's `hud` folder, and makes it if it isn't there.
@@ -540,6 +551,8 @@ For anyone working with the HUD code:
 * `customhud_lookup(key)` reads a variable key, `customhud_text(element)` gives the text an element shows, and `customhud_numbertostring(n, mindigits, maxdigits)` formats a number.
 * `customhud_save()` writes `hudlayout.json` with its fields in a fixed order. Fields starting with `_` (like the `_bounds` the preview uses) are never written.
 * `customhud_editorload()`, `customhud_editoractivate()`, `customhud_editorupdate(dt)`, `customhud_editordraw()`, `customhud_editormousepressed(x, y, button)` and `customhud_filedropped(file)` run the Course Maker tab.
+* `customhud_scankey(text)` reads `var[n1][n2]` text: it gives the root, the finished parts, the text of a bracket that isn't closed yet (or `nil`), and whether it's written right. `customhud_keytext(path)` turns `{"var", n1, n2}` back into `var[n1][n2]`.
+* `customhud_autocompletekeypressed(key)` gives the value field's suggestions the first go at Up, Down, Tab, Enter and Escape. `love.keypressed` runs it before the GUI elements get the key. `CUSTOMHUD_AUTOCOMPLETE_ROWS` (8) is how many suggestions show at once.
 
 ## v1.5.0
 
