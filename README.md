@@ -421,6 +421,7 @@ It can be written in three ways:
 * `replacedefault`: `true` (the default) leaves out the default HUD's name, score, coins, world and time. `false` draws the custom HUD on top of the default one.
 * `hideextras`: `true` also leaves out the collectables, keys, health and the neurotoxin timer.
 * `elements`: what's drawn, in order, so later elements are drawn on top of earlier ones.
+* `groups`: the settings of the groups elements can be in (see **Groups** below), by name.
 * A plain list of elements (`[{...}, {...}]`), or a single element on its own (`{"value": ...}`), works too. Both act as `"replacedefault": true`.
 * Any other top-level key is kept when the Course Maker saves the file.
 
@@ -499,6 +500,7 @@ A few more fields, which the Course Maker keeps but doesn't show:
 * `separator`: what goes between a table's items. A new line by default, so each item is on its own line.
 * A text with more than one line (a table, one item a line) is drawn a line at a time, 10 pixels apart (times `size`). With `align`, each line is lined up on its own: `"center"` centres every line on `position`, and `"right"` ends every line there.
 * `keyseparator`: what goes between a table's keys and their values. `:` by default.
+* `group`: the name of the group the element is in (see **Groups** below).
 * `tags`: settings of their own for the tags in the element's texts (a text type's value, and its concats' texts), so each `<var=...>` and `<animnumber=...>` in them can be shown its own way. It's a table by tag, and each tag can have `valueoffset` (number offsets), `prefix`, `suffix`, `mindigits`, `maxdigits`, `default` and `round`, which work the same as the element's, on that tag's value:
 
   ```json
@@ -519,6 +521,31 @@ A few more fields, which the Course Maker keeps but doesn't show:
   * A tag's offsets are always number offsets.
 
 A text showing `mariotime` (or `hudtime`) turns red and pulses with **Low time warning** (accessibility), the same as the default HUD's timer.
+
+**Groups**
+
+Elements with the same `group` are a group. A group can have a shape behind its elements, with a heading on top, set in the top-level `groups` by the group's name:
+
+```json
+{
+    "groups": {
+        "status": {"shape": "glass", "heading": "status", "padding": [4, 2]},
+        "scores": {"shape": "rounded", "padding": 3, "color": [0, 0, 64, 160]}
+    },
+    "elements": [
+        {"value": "<var=mariocoincount>", "prefix": "*", "position": [16, 16], "group": "status"},
+        {"value": "<var=mariolives[1]>", "prefix": "lives ", "position": [16, 26], "group": "status"}
+    ]
+}
+```
+
+* `shape`: `"none"` (the default: no shape), `"rectangle"`, `"rounded"` (a rectangle with rounded corners) or `"glass"` (liquid glass, the same as the menus').
+* `heading`: a line of text at the top of the shape, above the group's elements, lined up with their left edge. It uses the HUD's colour and outline, and `<var=...>` and `<animnumber=...>` tags work in it.
+* `padding`: `[w, h]`, the game pixels of room between the elements and the shape's left and right sides (`w`) and its top and bottom (`h`). A single number is both.
+* `color`: `[r, g, b]` or `[r, g, b, a]`, from 0 to 255. It's the fill of a rectangle or a rounded one (black, half see-through, by default), or the tint of the glass.
+* The shape goes around every element of the group that shows, from the left of the leftmost one to the right of the rightmost, and from the top of the highest to the bottom of the lowest, with the heading and padding added. Elements hidden by `showif`, or with nothing to show, are left out, and a group with none showing draws nothing.
+* Shapes are drawn behind every element. To know where the elements go first, the HUD works out every element's place without drawing it, draws the shapes, then draws the elements.
+* A group name used by elements doesn't need settings: without any, it draws nothing. A group with settings doesn't need elements either, and is kept when the Course Maker saves.
 
 **Extra values**
 
@@ -634,6 +661,12 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
     * Up and Down jump straight to the next suggestion, scrolling the list just enough to show it.
     * While the list scrolls under the mouse, the suggestion under it becomes the highlighted one.
   * The highlight glides to where its suggestion is and fades in and out, the same as in a dropdown, so it trails a little behind while the list scrolls.
+* Under **pos** are the element's group and that group's settings:
+  * **group** is the element's `group`. It has **autocomplete** too: every group name there is (every group with settings, and every group an element is in), with how many elements are in each in grey. With nothing typed, it lists them all. Picking one puts it in.
+  * **shape**, **heading** and **padding** (w and h, after the `x`) are the group's, not the element's, so every element in the group shares them: changing them changes the group's shape around all of them. Typing another group name fills them with that group's settings.
+  * They're greyed out, and can't be used, while **group** is empty. A group left with nothing set is taken out of `groups` (unless it has a `color`, which only the file sets).
+  * **group** and the group's settings are greyed out while a tag is being edited, like the element's other fields.
+  * Their labels are the new `"group"`, `"shape"`, `"heading"` and `"padding"` keys in the language files, translated into every language the game has.
 * Changes show straight away, in the preview and in the course behind the editor. Nothing is written until **save hud** is pressed. A red `*` next to it means there are unsaved changes.
 * **hide default hud** is `replacedefault`.
 * **open folder** opens the mappack's `hud` folder, and makes it if it isn't there.
@@ -680,6 +713,7 @@ For anyone working with the HUD code:
 * `customhud_removeoffset(i)` takes row `i`'s elements out and gives the rows under it the numbers one smaller, so their elements (and what's typed in them) stay as they are. While they glide up, `customhud_editor.slides` holds the slides going on: everything from a slide's `cut` down is drawn `dy` pixels lower, less and less as it eases out.
 * `customhud_animnumbername(s)` gives the name in an animation number tag (or `nil`), `customhud_animnumber(name)` gives that animation number (from `animationnumbers`, or `nil` when it isn't set), and `customhud_animtext(element, s)` puts the animation numbers into a text. `customhud_lookup` reads tags too, so they work wherever a variable key does. `customhud_animnumbernames()` lists the names for the suggestions, from the loaded `animations` and `animationnumbers`.
 * The suggestions only offer what the type can show: `accepts(v, vt)` says whether a type can show a value, and `offers(v, vt, depth, budget)` whether a value is worth suggesting (it can be shown, or leads to something that can, up to `OFFERDEPTH` (3) levels down, looking at no more than `OFFERBUDGET` (400) values). The root names are worked out once a second for each type.
+* `customhud.groups` holds the groups' settings by name, and `customhud_groupnames()` lists every group name there is, with how many elements are in each. `customhud_draw()` measures every element first (with `measuring` on, its draw functions work out `_bounds` without drawing), then draws the groups' shapes, then the elements. `customhud.groupbounds` holds where each group's shape was last drawn. `CUSTOMHUD_SHAPES` lists the shapes in the order the Course Maker shows them.
 * `customhud_scankey(text)` reads `var[n1][n2]` text: it gives the root, the finished parts, the text of a bracket that isn't closed yet (or `nil`), and whether it's written right. `customhud_keytext(path)` turns `{"var", n1, n2}` back into `var[n1][n2]`.
 * `customhud_autocompletekeypressed(key)` gives the value field's suggestions the first go at Up, Down, Tab, Enter and Escape. `love.keypressed` runs it before the GUI elements get the key. `CUSTOMHUD_AUTOCOMPLETE_ROWS` (8) is how many suggestions show at once.
 * `customhud_editor.ac.marquee` holds the suggestions that are scrolling or easing back, by their place in the list, each with how far it's scrolled (`offset`), what it's doing (`phase`: `"right"`, `"waitright"`, `"left"` or `"waitleft"`) and how long it has waited. It's emptied whenever the list of suggestions changes. The text is cut to its row and faded by a small shader that works the same way as `guiglass.beginround`, from screen coordinates, so it follows the list's pop and jelly. Without shader support, long suggestions are cut short with a `.` like before.

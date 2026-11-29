@@ -5,7 +5,7 @@
 --The Course Maker edits all of it in Custom > Text > custom hud. See the README (v1.6.0) for the full format.
 --
 --hudlayout.json can be:
---  {"replacedefault": true, "hideextras": false, "elements": [ {element}, ... ]}
+--  {"replacedefault": true, "hideextras": false, "groups": {name: {group}, ...}, "elements": [ {element}, ... ]}
 --  [ {element}, ... ]   (a list of elements: replacedefault is true)
 --  {element}            (a single element: replacedefault is true)
 --
@@ -44,16 +44,25 @@
 --  showif                a variable key: the element is only drawn while it's truthy, and not 0 or ""
 --  separator             tables only: what goes between the items (a new line by default, so each item is on its own line)
 --  keyseparator          tables only: what goes between a key and its value (":" by default)
+--  group                 the name of the group the element is in (see "A group" below)
 --  tags                  settings of their own for the <var=...> and <animnumber=...> tags in a text (the text type, or
 --                        a concat's text), by tag: {"<var=mariocoincount>": {"mindigits": 2, "prefix": "*"}}. Each one
 --                        can have valueoffset (number offsets), prefix, suffix, mindigits, maxdigits, default and round,
 --                        which work the same as the element's, on that tag's value
+--
+--A group (in "groups", by name) draws a shape behind its elements, around every one of them that shows:
+--  shape                 "none" (the default), "rectangle", "rounded" or "glass" (liquid glass, like the menus)
+--  heading               a line of text at the top of the shape, above the elements (tags work in it)
+--  padding               [w, h]: game pixels of room between the elements and the shape's sides, and top and bottom
+--  color                 [r, g, b] or [r, g, b, a] (0-255): the shape's fill (black, half see-through, by default),
+--                        or the glass's tint
 
 customhud = {
 	elements = {},
 	replacedefault = true,
 	hideextras = false,
 	extra = {}, --top-level keys of hudlayout.json this file doesn't know about, written back as they were
+	groups = {}, --the groups' settings, by name
 	images = {}, --loaded pictures by "local:" or "game:" plus the name, false when not found
 	quads = {}, --quads.json by image name
 	quadcache = {}, --built frames by image key
@@ -69,9 +78,11 @@ CUSTOMHUD_QUADTIME = 0.1 --how long a frame lasts when quads.json has frames but
 CUSTOMHUD_TYPES = {"auto", "number", "string", "text", "table", "image"}
 CUSTOMHUD_ALIGNS = {"left", "center", "right"}
 CUSTOMHUD_ROUNDS = {"none", "round", "floor", "ceil"}
+CUSTOMHUD_SHAPES = {"none", "rectangle", "rounded", "glass"} --a group's shape
+CUSTOMHUD_GROUPFIELDS = {"heading", "shape", "padding", "color"} --what a group can have
 
 --the order fields are written in, so the file stays easy to read
-local FIELDORDER = {"value", "tostring", "valueoffset", "valuetype", "prefix", "suffix", "localasset", "position",
+local FIELDORDER = {"value", "tostring", "valueoffset", "valuetype", "prefix", "suffix", "localasset", "position", "group",
 	"mindigits", "maxdigits", "default", "round", "align", "anchor", "color", "size", "outline", "showif", "separator", "keyseparator", "tags"}
 
 local ANCHORS = {
@@ -240,6 +251,7 @@ function customhud_load(force)
 	customhud.replacedefault = true
 	customhud.hideextras = false
 	customhud.extra = {}
+	customhud.groups = {}
 	customhud.quads = {}
 	customhud.errors = {}
 	customhud_clearimages()
@@ -264,8 +276,15 @@ function customhud_load(force)
 				customhud.replacedefault = (t.replacedefault ~= false)
 			end
 			customhud.hideextras = (t.hideextras == true)
+			if type(t.groups) == "table" then
+				for name, g in pairs(t.groups) do
+					if type(g) == "table" then
+						customhud.groups[tostring(name)] = g
+					end
+				end
+			end
 			for k, v in pairs(t) do
-				if k ~= "elements" and k ~= "replacedefault" and k ~= "hideextras" then
+				if k ~= "elements" and k ~= "replacedefault" and k ~= "hideextras" and k ~= "groups" then
 					customhud.extra[k] = v
 				end
 			end
@@ -1183,6 +1202,10 @@ local function colour(el, fallback)
 	return fallback
 end
 
+--while this is on, elements work out where they'd go (their _bounds) without drawing anything: customhud_draw does
+--that first, so the groups' shapes can be drawn behind them
+local measuring = false
+
 local function drawimageelement(el, x, y)
 	local img, key, name = getimage(el.value, el.localasset == true)
 	if not img and el.default ~= nil then
@@ -1197,7 +1220,9 @@ local function drawimageelement(el, x, y)
 	if type(el.anchor) == "string" and ANCHORS[el.anchor:lower()] then
 		anchor = ANCHORS[el.anchor:lower()]
 	end
-	love.graphics.setColor(colour(el, {255, 255, 255}))
+	if not measuring then
+		love.graphics.setColor(colour(el, {255, 255, 255}))
+	end
 	local w, h
 	if #f.frames > 0 then
 		local i = 1
@@ -1205,10 +1230,14 @@ local function drawimageelement(el, x, y)
 			i = math.floor(customhud.timer/f.time) % #f.frames + 1
 		end
 		w, h = f.sizes[i][1], f.sizes[i][2]
-		love.graphics.draw(img, f.frames[i], x*scale, y*scale, 0, size*scale, size*scale, w*anchor[1], h*anchor[2])
+		if not measuring then
+			love.graphics.draw(img, f.frames[i], x*scale, y*scale, 0, size*scale, size*scale, w*anchor[1], h*anchor[2])
+		end
 	else
 		w, h = img:getWidth(), img:getHeight()
-		love.graphics.draw(img, x*scale, y*scale, 0, size*scale, size*scale, w*anchor[1], h*anchor[2])
+		if not measuring then
+			love.graphics.draw(img, x*scale, y*scale, 0, size*scale, size*scale, w*anchor[1], h*anchor[2])
+		end
 	end
 	return x-w*anchor[1]*size, y-h*anchor[2]*size, w*size, h*size
 end
@@ -1247,6 +1276,9 @@ local function drawtextelement(el, x, y)
 		if timecolour then
 			c = timecolour
 		end
+	end
+	if measuring then
+		return left, y, w, (#lines-1)*10*size + 8*size
 	end
 	love.graphics.setColor(c)
 	for i, line in ipairs(lines) do
@@ -1290,10 +1322,137 @@ end
 
 local guardeddrawelement = guarded(function(el) customhud_drawelement(el) end, true)
 
+--every group name there is: the groups with settings, and every group an element is in. With how many elements each
+--one has
+function customhud_groupnames()
+	local counts, names = {}, {}
+	for name in pairs(customhud.groups) do
+		if counts[name] == nil then
+			counts[name] = 0
+			names[#names+1] = name
+		end
+	end
+	for _, el in ipairs(customhud.elements) do
+		local g = el.group
+		if g ~= nil and g ~= "" then
+			g = tostring(g)
+			if counts[g] == nil then
+				counts[g] = 0
+				names[#names+1] = g
+			end
+			counts[g] = counts[g] + 1
+		end
+	end
+	table.sort(names, function(a, b)
+		if a:lower() ~= b:lower() then
+			return a:lower() < b:lower()
+		end
+		return a < b
+	end)
+	return names, counts
+end
+
+--a group's padding as two numbers, w and h: [w, h], a single number for both, or nothing (0)
+local function grouppadding(g)
+	local p = g.padding
+	if type(p) == "table" then
+		return tonumber(p[1]) or 0, tonumber(p[2]) or tonumber(p[1]) or 0
+	end
+	return tonumber(p) or 0, tonumber(p) or 0
+end
+
+--draws a group's shape (and heading) around the bounds of its elements that show, l, t to r, b (game pixels)
+local function drawgroup(name, g, l, t, r, b)
+	local padw, padh = grouppadding(g)
+	local heading
+	if g.heading ~= nil and tostring(g.heading) ~= "" then
+		heading = customhud_template({}, tostring(g.heading), false)
+	end
+	local headh = 0
+	if heading then
+		headh = 10 --the heading line, and a gap under it
+	end
+	local x, y = l - padw, t - padh - headh
+	local w, h = (r - l) + padw*2, (b - t) + padh*2 + headh
+	local shape = tostring(g.shape or "none"):lower()
+	local c = g.color
+	if shape == "rectangle" or shape == "rounded" then
+		local fill = {0, 0, 0, 128}
+		if type(c) == "table" and tonumber(c[1]) then
+			fill = {tonumber(c[1]) or 0, tonumber(c[2]) or 0, tonumber(c[3]) or 0, tonumber(c[4]) or 128}
+		end
+		love.graphics.setColor(fill)
+		local radius = 0
+		if shape == "rounded" then
+			radius = math.min(4, w/2, h/2)
+		end
+		love.graphics.rectangle("fill", x*scale, y*scale, w*scale, h*scale, radius*scale, radius*scale)
+	elseif shape == "glass" then
+		local options = {}
+		if type(c) == "table" and tonumber(c[1]) then
+			options.tint = {tonumber(c[1]) or 0, tonumber(c[2]) or 0, tonumber(c[3]) or 0}
+		end
+		guiglass.panel(x*scale, y*scale, w*scale, h*scale, math.min(4, w/2, h/2)*scale, options)
+	end
+	if heading then
+		love.graphics.setColor(hudtextcolor)
+		if hudoutlined() then
+			properprintFbackground(heading, l*scale, (t - headh)*scale, true, hudtextcolor, 1)
+		else
+			properprintF(heading, l*scale, (t - headh)*scale, 1)
+		end
+	end
+	return {x, y, w, h}
+end
+
+--every group's shape, behind its elements: the elements have been measured (see measuring), so their _bounds say
+--where they go. A group with none of its elements showing isn't drawn
+local function drawgroups()
+	local bounds = {}
+	for _, el in ipairs(customhud.elements) do
+		local g = el.group
+		if g ~= nil and g ~= "" and el._bounds then
+			g = tostring(g)
+			local bb = el._bounds
+			local cur = bounds[g]
+			if not cur then
+				bounds[g] = {bb[1], bb[2], bb[1]+bb[3], bb[2]+bb[4]}
+			else
+				cur[1], cur[2] = math.min(cur[1], bb[1]), math.min(cur[2], bb[2])
+				cur[3], cur[4] = math.max(cur[3], bb[1]+bb[3]), math.max(cur[4], bb[2]+bb[4])
+			end
+		end
+	end
+	for name, bb in pairs(bounds) do
+		local g = customhud.groups[name]
+		if type(g) == "table" then
+			customhud.groupbounds[name] = drawgroup(name, g, bb[1], bb[2], bb[3], bb[4])
+		end
+	end
+end
+customhud.groupbounds = {} --where each group's shape was last drawn, for the Course Maker's preview
+
+local guardedmeasure = guarded(function(el)
+	measuring = true
+	customhud_drawelement(el)
+	measuring = false
+end, true)
+local guardeddrawgroups = guarded(drawgroups, true)
+
 --drawn by drawHUD, so it follows hudvisible, splitscreen and the levelscreen the same way the default HUD does
 function customhud_draw()
 	if not customhud_active() then
 		return
+	end
+	--the groups' shapes go behind their elements, so the elements are measured first, then the shapes are drawn, then
+	--the elements
+	customhud.groupbounds = {}
+	if next(customhud.groups) then
+		for _, el in ipairs(customhud.elements) do
+			guardedmeasure(el)
+		end
+		measuring = false --(in case one errored while measuring)
+		guardeddrawgroups()
 	end
 	for _, el in ipairs(customhud.elements) do
 		guardeddrawelement(el) --(an element that errors shows a notice, and the others are still drawn)
@@ -1398,6 +1557,9 @@ function customhud_save()
 	if customhud.hideextras then
 		table.insert(lines, '\t"hideextras": true,')
 	end
+	if next(customhud.groups) then
+		table.insert(lines, '\t"groups": ' .. encodevalue(customhud.groups, "\t") .. ",")
+	end
 	local extrakeys = {}
 	for k in pairs(customhud.extra) do
 		table.insert(extrakeys, k)
@@ -1449,7 +1611,7 @@ customhud_editor = {
 local ED = customhud_editor
 
 --the editor's text inputs and what they hold (the offset rows' amounts aren't here, see setoffsetrows)
-local INPUTS = {"customhudvalue", "customhudprefix", "customhudsuffix", "customhudx", "customhudy", "customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudstep"}
+local INPUTS = {"customhudvalue", "customhudgroup", "customhudheading", "customhudpadw", "customhudpadh", "customhudprefix", "customhudsuffix", "customhudx", "customhudy", "customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudstep"}
 
 local function setinput(name, s)
 	local e = guielements[name]
@@ -1728,6 +1890,20 @@ local function layout()
 	y = y + 14
 	pos.customhudx, pos.customhudy = y, y
 	labels[#labels+1] = {"pos", y+2, nil, true}
+	--the element's group, then that group's settings (shared by every element in it)
+	y = y + 14
+	pos.customhudgroup = y
+	labels[#labels+1] = {"group", y+2, nil, true}
+	y = y + 14
+	pos.customhudshape = y+1
+	labels[#labels+1] = {"shape", y+2, nil, true, true}
+	y = y + 14
+	pos.customhudheading = y
+	labels[#labels+1] = {"heading", y+2, nil, true, true}
+	y = y + 14
+	pos.customhudpadw, pos.customhudpadh = y, y
+	labels[#labels+1] = {"padding", y+2, nil, true, true}
+	glyphs[#glyphs+1] = {"x", cx+31, y+2, true}
 	y = y + 14
 	pos.customhudmindigits, pos.customhudmaxdigits = y, y
 	labels[#labels+1] = {"digits", y+2}
@@ -2060,7 +2236,7 @@ local function edittarget(el)
 end
 
 --the elements only the element has (not a tag): they're greyed out while a tag is being edited
-local ELEMENTONLY = {"customhudvalue", "customhudtype", "customhudalign", "customhudx", "customhudy", "customhudlocal", "customhudtostring"}
+local ELEMENTONLY = {"customhudvalue", "customhudtype", "customhudalign", "customhudx", "customhudy", "customhudlocal", "customhudtostring", "customhudgroup"}
 
 --puts the formatting of t (the element, or a tag's settings) into the formatting fields
 local function fillformatting(t)
@@ -2141,6 +2317,67 @@ local function readformatting(t, textdefault)
 	end
 end
 
+--the group fields that are the group's own (shared by every element in it), not the element's
+local GROUPFIELDS = {"customhudshape", "customhudheading", "customhudpadw", "customhudpadh"}
+
+--puts the settings of the group called name into the group fields (empty for no name, or a group without any)
+local function fillgroup(name)
+	local g = {}
+	if name and name ~= "" and type(customhud.groups[name]) == "table" then
+		g = customhud.groups[name]
+	end
+	if g.heading ~= nil then
+		setinput("customhudheading", tostring(g.heading))
+	else
+		setinput("customhudheading", "")
+	end
+	guielements["customhudshape"].var = indexof(CUSTOMHUD_SHAPES, tostring(g.shape or "none"):lower(), 1)
+	local padw, padh = grouppadding(g)
+	if g.padding == nil then
+		setinput("customhudpadw", "")
+		setinput("customhudpadh", "")
+	else
+		setinput("customhudpadw", numtext(padw))
+		setinput("customhudpadh", numtext(padh))
+	end
+end
+
+--reads the group fields into the group called name. A group with nothing set is taken out of the groups (its colour,
+--which the fields don't show, counts too)
+local function readgroup(name)
+	if not name or name == "" then
+		return
+	end
+	local g = customhud.groups[name]
+	if type(g) ~= "table" then
+		g = {}
+	end
+	local heading = guielements["customhudheading"].value
+	if heading == "" then
+		g.heading = nil
+	else
+		g.heading = heading
+	end
+	local shape = CUSTOMHUD_SHAPES[guielements["customhudshape"].var]
+	if shape == "none" then
+		g.shape = nil
+	else
+		g.shape = shape
+	end
+	local padw = tonumber(guielements["customhudpadw"].value)
+	local padh = tonumber(guielements["customhudpadh"].value)
+	if (padw and padw ~= 0) or (padh and padh ~= 0) then
+		g.padding = {padw or 0, padh or 0}
+	else
+		g.padding = nil
+	end
+	if next(g) then
+		customhud.groups[name] = g
+	else
+		customhud.groups[name] = nil
+	end
+end
+
 --puts the selected element into the fields
 local function fillfields()
 	local el = selectedelement()
@@ -2149,6 +2386,8 @@ local function fillfields()
 			setinput(name, "")
 		end
 		guielements["customhudtostring"].var = false
+		guielements["customhudshape"].var = 1
+		ED.groupname = ""
 		ED.editing = nil
 		ED.offsetmode = currentmode()
 		filloffsets({})
@@ -2169,6 +2408,13 @@ local function fillfields()
 	setinput("customhudy", numtext(y))
 	guielements["customhudlocal"].var = (el.localasset == true)
 	guielements["customhudtostring"].var = (el.tostring == true)
+	if el.group ~= nil then
+		setinput("customhudgroup", tostring(el.group))
+	else
+		setinput("customhudgroup", "")
+	end
+	ED.groupname = el.group and tostring(el.group) or ""
+	fillgroup(ED.groupname)
 	fillformatting(edittarget(el))
 end
 
@@ -2274,6 +2520,16 @@ local function readfields()
 	else
 		el.localasset = nil
 	end
+
+	--the group: the group fields go into the group the element was in when they were filled (ED.groupname). If the
+	--name has changed since, editorupdate fills them again from the group it's in now
+	local group = guielements["customhudgroup"].value
+	if group == "" then
+		el.group = nil
+	else
+		el.group = group
+	end
+	readgroup(ED.groupname)
 
 	if ED.editing then
 		--the formatting fields are the tag's: kept in el.tags while it has any, and taken out once it has none
@@ -2449,7 +2705,7 @@ function customhud_editorload()
 	end
 
 	--labels go in the left column, the fields after the longest one
-	local labelkeys = {"edit", "value", "offset", "type", "prefix", "suffix", "pos", "digits", "fallback", "round"}
+	local labelkeys = {"edit", "value", "offset", "type", "group", "shape", "heading", "padding", "prefix", "suffix", "pos", "digits", "fallback", "round"}
 	local longest = 0
 	for _, k in ipairs(labelkeys) do
 		longest = math.max(longest, utf8.len(TEXT[k] or k))
@@ -2501,6 +2757,12 @@ function customhud_editorload()
 	guielements["customhudy"] = guielement:new("input", cx+58, 0, 5, nil, "", 8)
 	guielements["customhudmindigits"] = guielement:new("input", cx, 0, 3, nil, "", 3)
 	guielements["customhudmaxdigits"] = guielement:new("input", cx+42, 0, 3, nil, "", 3)
+	--the group (with autocomplete for every group name there is), and the group's shape, heading and padding
+	guielements["customhudgroup"] = guielement:new("input", cx, 0, affixwidth, nil, "", 30)
+	guielements["customhudshape"] = guielement:new("dropdown", cx, 0, 9, dropdownfunc("customhudshape"), 1, unpack(CUSTOMHUD_SHAPES))
+	guielements["customhudheading"] = guielement:new("input", cx, 0, affixwidth, nil, "", 60)
+	guielements["customhudpadw"] = guielement:new("input", cx, 0, 3, nil, "", 4)
+	guielements["customhudpadh"] = guielement:new("input", cx+42, 0, 3, nil, "", 4)
 	guielements["customhuddefault"] = guielement:new("input", cx, 0, affixwidth, nil, "", 30)
 	guielements["customhudround"] = guielement:new("dropdown", cx, 0, 5, dropdownfunc("customhudround"), 1, unpack(CUSTOMHUD_ROUNDS))
 	guielements["customhudround"].dropup = true --(near the bottom of the column: its list opens upwards)
@@ -2608,6 +2870,11 @@ local function updateoffsetfields(has)
 		if name ~= "customhudtostring" then
 			set(name, has and not ED.editing)
 		end
+	end
+	--the group's settings need a group to go into
+	local grouped = has and not ED.editing and guielements["customhudgroup"].value ~= ""
+	for _, name in ipairs(GROUPFIELDS) do
+		set(name, grouped)
 	end
 end
 
@@ -2811,8 +3078,14 @@ function customhud_editorupdate(dt)
 		end
 		return
 	end
-	local before = customhud_encodeelement(el)
+	local before = customhud_encodeelement(el) .. encodevalue(customhud.groups, "")
 	readfields()
+	--another group name: the group fields show that group's settings now
+	local groupname = el.group and tostring(el.group) or ""
+	if groupname ~= ED.groupname then
+		ED.groupname = groupname
+		fillgroup(groupname)
+	end
 	updateediting(el)
 	--the type or convert to string changed which kind of offsets the rows are for: they show that kind now
 	local mode = currentmode()
@@ -2825,7 +3098,7 @@ function customhud_editorupdate(dt)
 		--the first read after filling the fields only tidies the element up (a type in capitals becomes lowercase and so on)
 		ED.justfilled = false
 		refreshlabels()
-	elseif customhud_encodeelement(el) ~= before then
+	elseif customhud_encodeelement(el) .. encodevalue(customhud.groups, "") ~= before then
 		ED.dirty = true
 		refreshlabels()
 	end
@@ -3198,8 +3471,35 @@ end
 
 --the suggestions for the field's text before the cursor. In the value field, a variable is put in as a tag too,
 --<var=name>, whether it was typed as a name, as a key (mariolives[) or in a tag that isn't closed yet (<var=mariol)
+--every group name there is (see customhud_groupnames) for what's typed in the group field: names starting with it
+--first, then (from 2 letters on) ones that have it anywhere in them. Each one shows how many elements are in it.
+--With nothing typed, every name is suggested
+local function groupsuggestions(text)
+	local typed = text:lower()
+	local names, counts = customhud_groupnames()
+	local starts, contains = {}, {}
+	for _, name in ipairs(names) do
+		local nl = name:lower()
+		local item = {text = name, pv = tostring(counts[name])}
+		if nl == typed then
+			--(already typed in full)
+		elseif nl:sub(1, #typed) == typed then
+			starts[#starts+1] = item
+		elseif #typed >= 2 and nl:find(typed, 1, true) then
+			contains[#contains+1] = item
+		end
+	end
+	for _, item in ipairs(contains) do
+		starts[#starts+1] = item
+	end
+	return starts
+end
+
 local function suggestions(text, vt, localasset)
 	local items = {}
+	if vt == "group" then
+		return groupsuggestions(text)
+	end
 	if (vt == "text" or vt == "concat") and not localasset then
 		return templatesuggestions(text)
 	end
@@ -3322,6 +3622,10 @@ local function typingtarget()
 		if guielements[c] and guielements[c].active and guielements[c].inputting then
 			return c
 		end
+	end
+	local g = guielements["customhudgroup"]
+	if g and g.active and g.inputting then
+		return "customhudgroup"
 	end
 	return nil
 end
@@ -3548,8 +3852,12 @@ acupdate = function(dt)
 	local wanted = false
 	--(only while the entry shows in the column, see the scrolling column further up)
 	if el and e and editor_gui_interaction_enabled() and e.y >= ED.viewtop and e.y+12 <= ED.viewbottom then
-		--a concat entry suggests variable keys (and animation numbers), whatever the type
+		--a concat entry suggests variable keys (and animation numbers), whatever the type, and the group field
+		--suggests group names
 		local vt = "concat"
+		if target == "customhudgroup" then
+			vt = "group"
+		end
 		local localasset = false
 		if target == "customhudvalue" then
 			vt = CUSTOMHUD_TYPES[guielements["customhudtype"].var]
@@ -3910,9 +4218,11 @@ local function acdraw()
 				guiglass.endround()
 			end
 			--the value it holds right now, in grey on the right, when the name leaves room for it
-			if item.done or item.anim then
+			if item.done or item.anim or item.pv then
 				local pv
-				if item.anim then
+				if item.pv then
+					pv = item.pv
+				elseif item.anim then
 					pv = preview(customhud_animnumber(item.anim))
 				else
 					pv = preview(customhud_lookup(itempath(item)))
@@ -3967,7 +4277,8 @@ function customhud_editordraw()
 		--the offsets are greyed out where they do nothing (string, text and image)
 		local offsetavailable = customhud_offsetavailable()
 		for _, l in ipairs(ED.rowlabels) do
-			if (l[3] and not offsetavailable) or (l[4] and ED.editing) then
+			local ungrouped = l[5] and guielements["customhudgroup"].value == ""
+			if (l[3] and not offsetavailable) or (l[4] and ED.editing) or ungrouped then
 				love.graphics.setColor(127, 127, 127)
 			else
 				love.graphics.setColor(255, 255, 255)
@@ -3976,6 +4287,11 @@ function customhud_editordraw()
 		end
 		love.graphics.setColor(255, 255, 255)
 		for _, g in ipairs(ED.glyphs) do
+			if g[4] and (ED.editing or guielements["customhudgroup"].value == "") then
+				love.graphics.setColor(127, 127, 127)
+			else
+				love.graphics.setColor(255, 255, 255)
+			end
 			properprintF(g[1], (g[2]-(ED.hscroll or 0))*scale, (g[3]-scroll+slideoffset(g[3]))*scale)
 		end
 
@@ -3987,6 +4303,17 @@ function customhud_editordraw()
 		guielements["customhudvalue"]:draw()
 		guielements["customhudx"]:draw()
 		guielements["customhudy"]:draw()
+		guielements["customhudgroup"]:draw()
+		love.graphics.pop()
+		--the group's settings are greyed out without a group too
+		love.graphics.push()
+		if ED.editing or guielements["customhudgroup"].value == "" then
+			graphicsalphamult = graphicsalphamult*0.5
+		end
+		guielements["customhudheading"]:draw()
+		guielements["customhudpadw"]:draw()
+		guielements["customhudpadh"]:draw()
+		guielements["customhudshape"]:draw()
 		love.graphics.pop()
 		guielements["customhudprefix"]:draw()
 		guielements["customhudsuffix"]:draw()
