@@ -10,12 +10,12 @@
 --  {element}            (a single element: replacedefault is true)
 --
 --An element:
---  value                 an image name (valuetype "image"), a literal text (valuetype "text") or a variable key:
---                        "mariocoincount", ["mariolives", 1] (the 1st of mariolives) or "objects.player.1.key".
---                        Plain names work for the usual ones: "score", "coins", "lives", "time", "world", "level",
---                        "keys" and "health" (player 1's, the same as the default HUD shows)
---                        "<animnumber=name>" is the mappack's animation number called name, and "<var=key>" is the
---                        variable key. Both tags can go anywhere in a literal text (and a concat's text) too
+--  value                 a text shown as it's written, an image name, or a variable: a whole "<var=key>" tag, like
+--                        "<var=mariocoincount>" or "<var=mariolives[1]>" (the 1st of mariolives), a whole
+--                        "<animnumber=name>" tag (the mappack's animation number called name), or a key written as a
+--                        list, ["mariolives", 1]. Only those are variables: any other value is a text of its own, so
+--                        "chocolate" shows chocolate and "marioscore" shows marioscore. Both tags can go anywhere in a
+--                        text (and a concat's text) too, and are filled in there
 --  valueoffset           numbers only: changes the value before it's rounded and shown. 2.5 adds 2.5. ["multiply", 2],
 --                        ["subtract", 1], ["divide", 4], ["mod", 10], ["pow", 2], ["min", 99] and ["max", 0] use the
 --                        amount, and "reverse" (times -1), "abs" and "sqrt" need none. A list of offsets is done one
@@ -463,17 +463,6 @@ local COMPUTED = {
 	end,
 }
 
---plain names for the usual HUD values, so "score" works without knowing it's marioscore in the game. They're suggested
---in the value field the same as any other value. (None of them is a variable of the game's own)
-COMPUTED.score = function() return marioscore end
-COMPUTED.coins = function() return mariocoincount end
-COMPUTED.lives = COMPUTED.hudlives
-COMPUTED.time = COMPUTED.hudtime
-COMPUTED.world = COMPUTED.hudworld
-COMPUTED.level = function() return mariolevel end
-COMPUTED.keys = COMPUTED.hudkeys
-COMPUTED.health = COMPUTED.hudhealth
-
 --a key's path: "mariocoincount" -> {"mariocoincount"}, "objects.player.1.key" -> {"objects", "player", 1, "key"},
 --["mariolives", 1] stays as it is
 local function keypath(key)
@@ -581,6 +570,28 @@ function customhud_lookup(key)
 		return v
 	end
 	return nil
+end
+
+--whether an element's value is a variable: a whole "<var=key>" or "<animnumber=name>" tag, or a key written in the
+--file as a list (["mariolives", 1]). Any other value is a text of its own and is shown as it's written, so "chocolate"
+--shows chocolate and "marioscore" shows marioscore (<var=marioscore> shows the score)
+function customhud_valueisvariable(value)
+	if type(value) == "table" then
+		return true
+	end
+	return type(value) == "string" and (customhud_animnumbername(value) ~= nil or customhud_varkey(value) ~= nil)
+end
+
+--an element's value: what its variable holds, or the value itself when it isn't a variable. nil without a value
+function customhud_value(el)
+	local value = el.value
+	if customhud_valueisvariable(value) then
+		return customhud_lookup(value)
+	end
+	if value == "" then
+		return nil
+	end
+	return value
 end
 
 --the round setting as a mode and a step: true -> "round", 1. "floor" -> "floor", 1. 5 -> "round", 5. [5, "floor"] -> "floor", 5
@@ -1032,11 +1043,30 @@ function customhud_migratetype(el)
 end
 
 --the type an auto element (no valuetype) is, worked out from what's entered, or nil while it's unrecognised:
--- * a variable (or tag) that exists: "number" for a number, "string" for a text, "table" for a table with a number, a
---   text, or true or false in it (a table of only tables shows nothing, so it fits no type)
--- * otherwise, a name a picture has (in the mappack's hud folder with localasset, or in the game's graphics): "image"
--- * anything else is unrecognised: a variable that doesn't exist, true or false (no type shows those), and the rest
+-- * a variable (a whole <var=...> or <animnumber=...> tag, or a list key) that exists: "number" for a number,
+--   "string" for a text, "table" for a table with a number, a text, or true or false in it (a table of only tables
+--   shows nothing, so it fits no type). One that doesn't exist, or is true or false, is unrecognised
+-- * any other value is a text of its own: "text" when there's a tag in it, "image" for a name a picture has (in the
+--   mappack's hud folder with localasset, or in the game's graphics), and "string" for the rest
 function customhud_detecttype(el)
+	if not customhud_valueisvariable(el.value) then
+		--a text of its own: a picture's name is an image, a text with a tag in it is filled in like the text type,
+		--and anything else is a string, shown as it's written
+		local name = el.value
+		if type(name) == "number" then
+			return "number"
+		elseif type(name) ~= "string" or name == "" then
+			return nil
+		end
+		local lower = name:lower()
+		if lower:find("<var=[^<>]*>") or lower:find("<animnumber=[^<>]*>") then
+			return "text"
+		end
+		if name:match("%S") and not name:find("[<>%[%]]") and getimage(name, el.localasset == true) then
+			return "image"
+		end
+		return "string"
+	end
 	local v = customhud_lookup(el.value)
 	if v ~= nil then
 		local tv = type(v)
@@ -1058,12 +1088,6 @@ function customhud_detecttype(el)
 			end
 		end
 		return nil
-	end
-	local name = el.value
-	if type(name) == "string" and name:match("%S") and not name:find("[<>%[%]]") then
-		if getimage(name, el.localasset == true) then
-			return "image"
-		end
 	end
 	return nil
 end
@@ -1213,7 +1237,7 @@ function customhud_tagsin(el)
 			end
 		end
 	end
-	if tostring(el.valuetype):lower() == "text" and el.value ~= nil then
+	if customhud_elementtype(el) == "text" and el.value ~= nil then --(picked, or detected: a text with a tag in it)
 		scan(el.value)
 	end
 	for _, o in ipairs(customhud_offsetlist(el.valueoffset)) do
@@ -1278,7 +1302,7 @@ function customhud_text(el)
 	elseif vt == nil then
 		--(auto, unrecognised: nothing, so the fallback shows)
 	else
-		local v = customhud_lookup(el.value)
+		local v = customhud_value(el) --(a variable's value, or the value as it's written)
 		if v ~= nil and v ~= false then
 			if customhud_concats(el) then
 				--the value's own text (no number offsets), then the concats around it
@@ -1551,8 +1575,11 @@ local function drawtextelement(el, x, y)
 	local linex = left + w*alignat --where each line's align point goes
 	local outlined = textoutlined(el)
 	local c = colour(el, hudtextcolor)
-	local path = keypath(el.value)
-	if path and (path[1] == "mariotime" or path[1] == "hudtime" or path[1] == "time") then
+	local path = nil
+	if customhud_valueisvariable(el.value) then
+		path = keypath(customhud_varkey(el.value) or el.value) --(the key in a <var=...> tag, or a list key)
+	end
+	if path and (path[1] == "mariotime" or path[1] == "hudtime") then
 		local timecolour = accessibility_timecolour() --low time warning (accessibility)
 		if timecolour then
 			c = timecolour
@@ -2064,13 +2091,15 @@ function customhud_keytext(path)
 	return s
 end
 
+--the value as the value field shows it. A key written as a list in the file is a variable, so it shows as its tag,
+--<var=mariolives[1]>: plain text in the field is always just text
 local function valuetext(el)
 	local v = el.value
 	if type(v) == "table" then
 		if #v == 0 then
 			return ""
 		end
-		return customhud_keytext(v)
+		return "<var=" .. customhud_keytext(v) .. ">"
 	elseif v == nil then
 		return ""
 	end
@@ -2755,10 +2784,9 @@ local function fillfields()
 	fillformatting(edittarget(el))
 end
 
---the value field as a value: "[mariolives, 1]" (or "mariolives,1") is an indexed key, {"mariolives", 1}.
---A bracket that isn't closed yet, spaces and quotes around the parts are all fine
---the value field as a value. var[n1][n2][n3] is the indexed key {"var", n1, n2, n3}. A bracket that isn't closed yet
---(while typing) is left out. The older ways still work: "[mariolives, 1]", "mariolives,1" and "objects.player.1.key"
+--the value field as a value. A whole tag, "<var=key>" or "<animnumber=name>", is a variable, kept whole (spaces around it
+--taken off). Anything else is a text of its own, kept exactly as it's typed: "chocolate", "marioscore" and
+--"mariolives[1]" are all just text. (Variables go in as tags: picking a suggestion puts one in)
 parsevalue = function(s, vt)
 	if vt == "image" or vt == "text" then
 		return s
@@ -2767,45 +2795,7 @@ parsevalue = function(s, vt)
 	if customhud_animnumbername(trimmed) or customhud_varkey(trimmed) ~= nil then
 		return trimmed --(a tag: kept whole, whatever's in it)
 	end
-	local bracket = (trimmed:sub(1, 1) == "[")
-	if not bracket and trimmed:find("%[") then
-		local root, parts, open, ok = customhud_scankey(trimmed)
-		if not ok or root == "" then
-			return s
-		end
-		if #parts == 0 then
-			return root
-		end
-		local path = {tonumber(root) or root}
-		for _, p in ipairs(parts) do
-			path[#path+1] = p
-		end
-		return path
-	end
-	if not bracket and not trimmed:find(",") then
-		return s
-	end
-	local inner = trimmed
-	if bracket then
-		inner = inner:sub(2)
-		if inner:sub(-1) == "]" then
-			inner = inner:sub(1, -2)
-		end
-	end
-	local path = {}
-	for part in inner:gmatch("[^,]+") do
-		part = part:match("^%s*(.-)%s*$")
-		local quoted = part:match('^"(.*)"$') or part:match("^'(.*)'$")
-		if quoted then
-			table.insert(path, quoted) --a quoted part is always a name, even "1"
-		elseif part ~= "" then
-			table.insert(path, tonumber(part) or part)
-		end
-	end
-	if #path == 1 and type(path[1]) == "string" then
-		return path[1] --"[marioscore]" is just marioscore
-	end
-	return path
+	return s
 end
 
 --reads the fields back into the selected element
@@ -2820,11 +2810,16 @@ local function readfields()
 	elseif tostring(el.valuetype):lower() ~= vt then
 		el.valuetype = vt
 	end
-	local value = parsevalue(guielements["customhudvalue"].value, vt)
-	if value == "" then
-		value = nil --(an empty field is no value)
+	--(a field that still shows the element's value as it was filled in keeps it as it is: a key written as a list in
+	--the file, ["mariolives", 1], shows as <var=mariolives[1]> and stays a list until it's changed)
+	local typed = guielements["customhudvalue"].value
+	if typed ~= valuetext(el) then
+		local value = parsevalue(typed, vt)
+		if value == "" then
+			value = nil --(an empty field is no value)
+		end
+		el.value = value
 	end
-	el.value = value
 
 	if guielements["customhudtostring"].var then
 		el.tostring = true

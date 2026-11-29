@@ -413,7 +413,7 @@ It can be written in three ways:
     "replacedefault": true,
     "hideextras": false,
     "elements": [
-        {"value": "marioscore", "valuetype": "number", "mindigits": 6, "position": [16, 16]}
+        {"value": "<var=marioscore>", "valuetype": "number", "mindigits": 6, "position": [16, 16]}
     ]
 }
 ```
@@ -429,7 +429,7 @@ It can be written in three ways:
 
 ```json
 {
-    "value": "mariocoincount",
+    "value": "<var=mariocoincount>",
     "valuetype": "number",
     "localasset": false,
     "position": [24, 16],
@@ -441,15 +441,15 @@ It can be written in three ways:
 ```
 
 * `value`: what the element shows.
-  * A variable key, like `"mariocoincount"`, `"marioscore"`, `"playername"` or `"mariotime"`.
-  * A plain name for one of the usual HUD values: `"score"`, `"coins"`, `"lives"`, `"time"`, `"world"`, `"level"`, `"keys"` or `"health"` (see **Extra values** below). `"score"` shows the same as `"marioscore"`, so a layout doesn't need the game's own variable names for these.
-  * An indexed key: `["mariolives", 1]` gets the 1st item of `mariolives`. It can go as deep as needed, like `["objects", "player", 1, "key"]`, and `"objects.player.1.key"` means the same.
+  * A text, shown exactly as it's written: `"chocolate"` shows `chocolate`. Any value that isn't one of the variables below is a text of its own, whatever it looks like, so `"marioscore"`, `"time"` and `"mariolives[1]"` show those words, not the score, the time or a life count.
+  * A variable, as a variable tag, `"<var=key>"`: `"<var=marioscore>"` shows the score, and `"<var=mariolives[1]>"` the 1st item of `mariolives`. The key is written the way the Course Maker takes it (`name`, `var[n1][n2]` or a dotted key), and can go as deep as needed, like `"<var=objects[player][1][key]>"`. Only a whole tag is a variable: a tag with other text around it is a text with a tag in it (see below).
+  * A variable as a key written as a list: `["mariolives", 1]` is the same as `"<var=mariolives[1]>"`. A list can't be a text, so it's always a variable.
   * An image name, with `"valuetype": "image"`. For `tickle.png`, put `"tickle"`.
   * A text shown as it is, with `"valuetype": "text"`.
   * An animation number, as `"<animnumber=name>"`: the number the mappack's animations keep under that name (with their **set number** action). The name can have anything in it except `<` and `>`, and `animnumber` can be in any capitals. A number that isn't set yet counts as not existing, so `default` shows.
-  * A variable tag, `"<var=key>"`, is the same as the variable key in it: `"<var=mariolives[1]>"` is `["mariolives", 1]`. The key is written the way the Course Maker's value field takes it (`name`, `var[n1][n2]` or a dotted key).
-  * In a text (`"valuetype": "text"`), everything is shown as it's written, except that every `<var=key>` in it is replaced by that variable's value, and every `<animnumber=name>` by that animation number, with the element's `mindigits`, `maxdigits` and `round` on their numbers. A variable that doesn't exist shows nothing, and an animation number that isn't set yet shows `0`. `"coins: <animnumber=coins>, lives: <var=mariolives[1]>"` shows `coins: 12, lives: 4`. Any other `<...=...>` is left as it is.
-  * Variable keys are only read. Functions are never called, and a key that leads to one counts as not existing.
+  * In a text (`"valuetype": "text"`, or **auto** with a tag in it), everything is shown as it's written, except that every `<var=key>` in it is replaced by that variable's value, and every `<animnumber=name>` by that animation number, with the element's `mindigits`, `maxdigits` and `round` on their numbers. A variable that doesn't exist shows nothing, and an animation number that isn't set yet shows `0`. `"coins: <animnumber=coins>, lives: <var=mariolives[1]>"` shows `coins: 12, lives: 4`. Any other `<...=...>` is left as it is.
+  * Variables are only read. Functions are never called, and a key that leads to one counts as not existing.
+  * Before this, a value was always a variable key unless the type was `"text"` or `"image"`, so a plain `"chocolate"` looked for a variable called `chocolate`, found none, and showed nothing. Plain values in older layouts aren't turned into tags when they load: a layout with `"value": "marioscore"` now shows `marioscore`. Put it in a tag, `"<var=marioscore>"`, for the score. Keys written as a list (`["mariolives", 1]`) still work, since they can't be anything else.
 * `valueoffset`: changes a number before it's rounded and shown. It only works on numbers: values with the `"text"` type are never changed, and in a table it's done to every number in it. With the `"string"` or `"image"` type, or `tostring`, it concats instead (see **Concat** below).
   * A number adds itself: `"valueoffset": 2.5` adds 2.5, and `-1` takes 1 away.
   * A method and an amount, in a list: `["add", 2.5]`, `["subtract", 1]`, `["multiply", 2]`, `["divide", 4]`, `["mod", 10]` (the remainder after dividing by 10), `["pow", 2]` (to the power of 2), `["min", 99]` (99 at most) and `["max", 0]` (0 at least). The amount can come first too: `[2, "multiply"]`.
@@ -460,11 +460,11 @@ It can be written in three ways:
   * A result that isn't a real number (dividing by 0, the square root of a negative number, mod 0) shows `default` instead, or nothing without one.
   * The method names don't care about capitals, and an unknown method, or one without its amount, leaves the value as it is.
   * More than one offset goes in a list of offsets, done one after another: `[["multiply", 2], ["add", 1], "abs"]` doubles the value, adds 1, then takes off its minus sign. Each one is written any of the ways above. A list counts as a list of offsets once there's a list in it, so `["multiply", 2]` and `[2, "multiply"]` are still one offset.
-  * **Concat:** with the `"string"` type, or `tostring`, the offsets put the text of other values around the value's text instead. A concat is `["concat", {"text": "..."}, where]`: the text is shown exactly as it's written, with its `<var=key>` and `<animnumber=name>` tags put in, and `where` is `"start"` (before the value), `"end"` (after it, and the default) or `"both"` (before and after it). For example, `["concat", {"text": "'s lives: <var=mariolives[1]>"}, "end"]` on `mariocharacter[1]` shows `mario's lives: 4`.
+  * **Concat:** with the `"string"` type, or `tostring`, the offsets put the text of other values around the value's text instead. A concat is `["concat", {"text": "..."}, where]`: the text is shown exactly as it's written, with its `<var=key>` and `<animnumber=name>` tags put in, and `where` is `"start"` (before the value), `"end"` (after it, and the default) or `"both"` (before and after it). For example, `["concat", {"text": "'s lives: <var=mariolives[1]>"}, "end"]` on `<var=mariocharacter[1]>` shows `mario's lives: 4`.
     * Concats are done one after another, the same as number offsets, so a later `"start"` goes in front of an earlier one.
     * In a concat's text, a tag's number gets the element's digits and rounding, the same as the value, a table the way the `"table"` type shows it, and text as it is. A variable that doesn't exist, or is `false`, puts in nothing, and an animation number that isn't set yet puts in `0`.
     * Earlier v1.6.0 layouts could have a variable key in place of the text: `["concat", "playername", "end"]` or `["concat", ["mariolives", 1], "end"]`. Those still work, and the Course Maker shows them as `<var=...>` tags, so the next save writes them as text.
-    * Unlike number offsets, concats are done to `default` too, when it shows and isn't empty: on `playername` with a `default` of `"none"`, `["concat", {"text": "<var=marioworld>"}, "start"]` shows `3none` while there's no player name. A number `default` gets its digits and rounding first, the same as the value. An empty `default` (`""`) stays empty.
+    * Unlike number offsets, concats are done to `default` too, when it shows and isn't empty: on `<var=playername>` with a `default` of `"none"`, `["concat", {"text": "<var=marioworld>"}, "start"]` shows `3none` while there's no player name. A number `default` gets its digits and rounding first, the same as the value. An empty `default` (`""`) stays empty.
     * `["concat", ...]` is always one offset, so a single concat can be written on its own.
     * Number offsets and concats can both be in the same list. Only the concats are used while the value is a string (the `"string"` type or `tostring`) or an image, and only the number offsets otherwise.
     * **Images:** an image's offsets are always concats, and their text is drawn beside the picture instead of being joined to a text: `"start"` on its left, `"end"` on its right and `"both"` on both sides. So `<image>*<coin count>` is an image element with `["concat", {"text": "*<var=mariocoincount>"}, "end"]`, and draws the picture with `*12` right after it.
@@ -476,9 +476,10 @@ It can be written in three ways:
       * The element's `anchor` (or the picture's `quadanchor`) places the picture and both texts together, as one block (see `anchor` below).
 * `tostring`: `true` turns the value into its text, then only concats (see **Concat** above): a number still gets its `mindigits`, `maxdigits` and `round` first, and a table is shown the way the `"table"` type shows it. Number offsets aren't done. It makes no difference with the `"string"` type (which always concats), `"text"` or `"image"`.
 * `valuetype`: `"number"`, `"string"`, `"table"`, `"image"` or `"text"`. Left out (**auto**), it's worked out from what's entered, and the element then works exactly as if that type were set:
-  * A variable (or tag) that exists is the type of its value: `"number"` for a number, `"string"` for a text (even one that's all digits, like `"42"`), and `"table"` for a table with a number, a text, or `true` or `false` in it.
-  * Otherwise, a name that a picture has is `"image"`: a picture in the mappack's `hud` folder with `localasset`, or in the game's graphics without it. A variable with the same name as a picture is the variable.
-  * Anything else stays **unrecognised**, and shows nothing (so `default` shows, if there is one): a variable that doesn't exist, `true` or `false` (no type shows those), a table of only tables, and any name that isn't a picture.
+  * A variable (a whole tag, or a list key) that exists is the type of its value: `"number"` for a number, `"string"` for a text (even one that's all digits, like `"42"`), and `"table"` for a table with a number, a text, or `true` or `false` in it.
+  * A variable that doesn't exist (or is `true`, `false` or a table of only tables) stays **unrecognised**, and shows nothing, so `default` shows if there is one.
+  * Any other value is a text of its own. With a `<var=...>` or `<animnumber=...>` tag in it, it's `"text"`, and its tags are filled in: `"coins: <var=mariocoincount>"` shows `coins: 5`. A name that a picture has is `"image"`: a picture in the mappack's `hud` folder with `localasset`, or in the game's graphics without it. Anything else is `"string"`, shown as it's written, with `mindigits` and `maxdigits` on it when it's a plain number and its offsets as concats: `"chocolate"` shows `chocolate`.
+  * With a type picked, a text value works with it too: `"5"` with `"number"` is the number 5, so its offsets and rounding work, and `"chocolate"` with `"number"` isn't a number, so `default` shows. A text with `"table"` shows nothing.
   * It's worked out again every frame, so an element can change type as its value does: a value that's a text concats, the same as the string type, and one that's a picture is drawn as one.
   * Before this, **auto** showed `true` for `true`, and a picture's name as text. Neither is recognised now.
   * `"table"` shows every key of a table with its value, as `key:value`, each on its own line (`separator` puts something else between them, and `keyseparator` changes the `:`). Lists and tables with names work the same way: `{"coins": 5, "lives": 3}` shows `coins:5` with `lives:3` on the line under it, and the list `mariolives` (3 lives for player 1 and 5 for player 2) shows `1:3` and `2:5` on two lines. With `"separator": " "`, they're all on one line again, `1:3 2:5`. Number keys come first, smallest first, then names in alphabetical order. Only numbers, text and `true` or `false` are shown: a value that's a table of its own is left out. Numbers in it follow `mindigits`, `maxdigits`, `round` and `valueoffset` one by one.
@@ -544,7 +545,7 @@ A few more fields, which the Course Maker keeps but doesn't show:
   * Tags don't have a `prefix` or `suffix` any more: write the text around the tag instead. An older layout's tag `prefix` and `suffix` are moved into the text when it loads, around every use of that tag (in a `"text"` value and in every concat's text), and taken out of the tag's settings. `"coins <var=mariocoincount>"` with a tag `prefix` of `*` becomes `"coins *<var=mariocoincount>"`, so it still shows `coins *07`. The one difference is that the moved text now shows even when the tag has nothing to show. A tag with no settings left is taken out of `tags`.
   * A tag's offsets are always number offsets.
 
-A text showing `mariotime` (or `hudtime`, or `time`) turns red and pulses with **Low time warning** (accessibility), the same as the default HUD's timer.
+A text showing `<var=mariotime>` (or `<var=hudtime>`) turns red and pulses with **Low time warning** (accessibility), the same as the default HUD's timer.
 
 **Groups**
 
@@ -586,26 +587,13 @@ Elements with the same `group` are a group. A group can have a shape behind its 
 
 **Extra values**
 
-Some things the default HUD shows aren't a single variable, so they can be used as keys too:
+Some things the default HUD shows aren't a single variable, so they can be used as keys too, in a tag like any other variable (`<var=hudtime>`):
 
 * `hudworld`: the world as the default HUD shows it, with letters for worlds over 9 when **use letters for worlds over 9** is on.
 * `hudtime`: the time left, rounded up.
 * `hudlives`: player 1's lives.
 * `hudkeys`: player 1's keys.
 * `hudhealth`: player 1's health.
-
-The usual HUD values also have plain names, so `"score"` works without knowing the game calls it `marioscore`:
-
-* `score`: the score (`marioscore`).
-* `coins`: the coin count (`mariocoincount`).
-* `lives`: player 1's lives, the same as `hudlives`.
-* `time`: the time left, rounded up, the same as `hudtime`. It turns red with **Low time warning** too.
-* `world`: the world, the same as `hudworld`.
-* `level`: the level number (`mariolevel`).
-* `keys`: player 1's keys, the same as `hudkeys`.
-* `health`: player 1's health, the same as `hudhealth`.
-
-They work wherever a variable key does: as a value, in a `<var=...>` tag, in `showif` and in a concat's text, with digits, rounding, offsets and anchors like any other number. None of them is a variable of the game's own, so they can't hide one. The value field's suggestions offer them too. Names that start with what's typed come first, so typing `sco` suggests `score`, then `marioscore`.
 
 **Animated images**
 
@@ -672,11 +660,12 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
   * With the **image** type, the rows are concats too, and their text is drawn beside the picture (see **Images** under **Concat** above). **convert to string** stays greyed out, since an image's offsets always concat.
   * All the rows are greyed out, and can't be used, while the type is **text**, since it never has an offset.
   * One offset is saved the shortest way: **add** as just the amount, **reverse**, **abs** and **sqrt** as their name, and the rest as `["method", amount]`. More than one are saved as a list of lists, one for each: `[["multiply", 2], ["add", 1], ["abs"]]`. A concat is always saved as `["concat", key, where]`, with its key the same way as the value's.
-* Indexed keys are typed as `var[n1][n2][n3]` and saved as `["var", n1, n2, n3]`. For example, `mariolives[1]` is saved as `["mariolives", 1]`, and `objects[player][1][key]` as `["objects", "player", 1, "key"]`. The field shows a saved key the same way when it's loaded again.
-  * A part is a number when it looks like one, and a name otherwise. Quotes make it a name whatever it looks like: `var["1"]` is the name `"1"`.
-  * The older ways still work: `[mariolives, 1]`, `mariolives,1` and `objects.player.1.key`.
+* The value field keeps exactly what's typed in it, as a text. Only a whole `<var=...>` or `<animnumber=...>` tag is a variable, and it's saved as the tag (spaces around it are taken off). `chocolate`, `marioscore`, `mariolives[1]` and `objects.player.1.key` are all saved as text, and shown as it.
+  * Inside a tag, indexed keys are typed as `var[n1][n2][n3]`: `<var=mariolives[1]>` or `<var=objects[player][1][key]>`. A part is a number when it looks like one, and a name otherwise. Quotes make it a name whatever it looks like: `var["1"]` is the name `"1"`.
+  * A key written as a list in the file (`["mariolives", 1]`) shows in the field as its tag, `<var=mariolives[1]>`, and stays a list in the file until the field is changed.
+  * Before this, typing `mariolives[1]`, `[mariolives, 1]`, `mariolives,1` or a plain name in the field saved a variable key. Now they're text: put them in a tag, or pick them from the suggestions.
 * The value field has **autocomplete**. While you type in it, a list of suggestions opens under it, with the same animation as a dropdown list: it pops out of the field with a jelly, each row pops in after the last, and it shrinks away the same way when it closes.
-  * Typing a name suggests the game's variables, along with the extra values (`hudworld`, `score` and the rest), but only the ones whose value the selected **type** can show. Names that start with what you've typed come first, then, from 2 letters on, names that have it anywhere in them.
+  * Typing a name suggests the game's variables, along with the extra values (`hudworld` and the rest), but only the ones whose value the selected **type** can show. Names that start with what you've typed come first, then, from 2 letters on, names that have it anywhere in them.
     * **number:** numbers, and text that's a number.
     * **string:** numbers, text, and `true` or `false`.
     * **table:** tables that have a number, a text, or `true` or `false` in them (a table of only tables shows nothing).
@@ -706,7 +695,7 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
   * **Up** and **Down** go on from the highlighted suggestion and wrap around at the ends. With nothing highlighted, **Down** starts at the first suggestion and **Up** at the last. **Enter** then puts it in.
   * **Tab** puts in the highlighted suggestion, or the first one when nothing is highlighted. **Escape** closes the list until the text changes. Clicking a suggestion puts it in too, and the field keeps typing either way.
   * The list only opens while its entry is in view in the scrolling fields. A concat entry's list is as wide as the value field's, so it runs on past the narrower entry.
-  * In the value field too, picking a variable puts it in as a tag, `<var=mariocharacter>`, whether it was typed as a name, as a key (`mariolives[`) or in a tag. Go into it the same way, with `[` before its `>`. A value typed by hand without a tag (`mariolives[1]`) still works, and is saved as a key like before.
+  * In the value field too, picking a variable puts it in as a tag, `<var=mariocharacter>`, whether it was typed as a name, as a key (`mariolives[`) or in a tag. Go into it the same way, with `[` before its `>`. A value typed by hand without a tag (`mariolives[1]`) is just text now (see above), so a variable needs its tag, or picking from the suggestions.
   * The value field takes up to 100 characters, and a concat row's entry up to 200, so there's room for a few tags.
   * Up to 8 suggestions show at once. The rest scroll exactly like a long dropdown list's options:
     * While the list is open and has more suggestions than it shows, the mouse wheel scrolls it wherever the mouse is, the same as an open dropdown. Every notch moves it 100 screen pixels (`DROPDOWN_WHEEL_PIXELS`), or less with a fine scrolling wheel or a touchpad, and it slides there on the same ease-in-out curve, in up to 0.2 seconds. A notch that comes in mid-slide moves the target further and carries on at the speed the list already has. A list that doesn't scroll leaves the wheel to the fields.
@@ -775,7 +764,7 @@ For anyone working with the HUD code:
 * A group's heading is handled by `groupheading(g)`, which gives the heading's text with its tags filled in and its width in game pixels (or `nil` and `0` without one), and `groupheadinganchor(g)`, which gives its `headinganchor` as `"left"`, `"center"` or `"right"`. `drawgroups()` runs `fitheading(g, l, r, width)` on a group's bounds before working out its `anchor`, which widens them to fit the heading, away from its anchor. `drawgroup` then draws the heading at its anchor inside them. `CUSTOMHUD_HEADINGANCHORS` lists the heading anchors, and `headinganchor` is in `CUSTOMHUD_GROUPFIELDS`. Its dropdown in the Course Maker is the GUI element `customhudheadinganchor`, one of `GROUPFIELDS`, filled by `fillgroup` and read by `readgroup`.
 * An image's anchor is worked out in `drawimageelement`: it measures the picture and its concat texts first, with the picture's top left at 0, 0, places that whole block by the anchor, then draws the picture and the texts where that puts them. The picture is drawn from its top left, without an origin offset.
 * A text element's `anchor` is worked out in `drawtextelement`, from the text `customhud_text` gives (so its offsets, concats, digits and rounding are already on it). `textanchor(el)` gives the anchor as `{ax, ay}` (or `nil` without one), and `ALIGNAT` turns `align` into how far along a line its x is (0, 0.5 or 1). The `_bounds` it gives, for the groups and the preview, are where the anchored text really is.
-* The plain names (`score`, `coins`, `lives`, `time`, `world`, `level`, `keys` and `health`) are in `COMPUTED`, next to `hudworld` and the others, so `customhud_lookup` and the suggestions' root names pick them up the same way.
+* `customhud_valueisvariable(value)` says whether a value is a variable (a whole `<var=...>` or `<animnumber=...>` tag, or a list key), and `customhud_value(element)` gives an element's value: what its variable holds, or the value as it's written. `customhud_text` and `customhud_detecttype` both go by them. `customhud_lookup` still reads any key, for `showif`, tags and the suggestions. In the Course Maker, `parsevalue` keeps a typed value as text unless it's a whole tag, and `readfields` leaves `el.value` alone while the field still shows `valuetext(el)`, so a list key isn't rewritten just by selecting its element.
 * `customhud_scankey(text)` reads `var[n1][n2]` text: it gives the root, the finished parts, the text of a bracket that isn't closed yet (or `nil`), and whether it's written right. `customhud_keytext(path)` turns `{"var", n1, n2}` back into `var[n1][n2]`.
 * `customhud_autocompletekeypressed(key)` gives the value field's suggestions the first go at Up, Down, Tab, Enter and Escape. `love.keypressed` runs it before the GUI elements get the key. `CUSTOMHUD_AUTOCOMPLETE_ROWS` (8) is how many suggestions show at once.
 * `customhud_editor.ac.marquee` holds the suggestions that are scrolling or easing back, by their place in the list, each with how far it's scrolled (`offset`), what it's doing (`phase`: `"right"`, `"waitright"`, `"left"` or `"waitleft"`) and how long it has waited. It's emptied whenever the list of suggestions changes. The text is cut to its row and faded by a small shader that works the same way as `guiglass.beginround`, from screen coordinates, so it follows the list's pop and jelly. Without shader support, long suggestions are cut short with a `.` like before.
