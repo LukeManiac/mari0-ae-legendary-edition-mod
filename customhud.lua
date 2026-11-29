@@ -1254,6 +1254,9 @@ customhud_editor = {
 	--and sideways, when something in it is wider than it (a concat row): its scrollbar goes along the bottom, at
 	--hbary, and the column's bottom moves up to hbarviewbottom to make room
 	hscroll = 0, viewright = 211, hbary = 192, hbarviewbottom = 191, fullviewbottom = 198,
+	--the column shows from viewleft (inside the panel's border), and the sideways scrollbar runs from hbarx (where the
+	--labels start) to hbarright (just before the scrollbar on the right)
+	viewleft = 7, hbarx = 10, hbarright = 208,
 	offsetrows = 0, --how many offset rows there are (always at least 1 once the tab has loaded)
 }
 
@@ -1623,12 +1626,13 @@ local function updatetabhbar()
 		return
 	end
 	local range = tabhscrollrange()
-	local view = ED.viewright
+	local view = ED.viewright - ED.viewleft --how much of the fields shows across
+	local track = ED.hbarright - ED.hbarx
 	if range ~= ED.hbarrange then
 		ED.hbarrange = range
-		local handle = math.min(view, math.max(30, math.min(1, view/(range+view))*view))
+		local handle = math.min(track, math.max(30, math.min(1, view/(range+view))*track))
 		bar.width = handle
-		bar.xrange = view - handle
+		bar.xrange = track - handle
 		bar.scrollstep = math.max(0.0001, 73/math.max(range, 1))
 		bar.wheelanim = nil
 		if range > 0 then
@@ -2228,7 +2232,7 @@ function customhud_editorload()
 	guielements["customhudscroll"] = guielement:new("scrollbar", ED.barx, ED.viewtop, 40, 8, 30, 0, "ver")
 	guielements["customhudscroll"].scrollstepdisabled = true
 	--and the sideways one, along the bottom (shift and the wheel scroll it)
-	guielements["customhudhscroll"] = guielement:new("scrollbar", 0, ED.hbary, ED.viewright, 30, 6, 0, "hor")
+	guielements["customhudhscroll"] = guielement:new("scrollbar", ED.hbarx, ED.hbary, ED.hbarright-ED.hbarx, 30, 6, 0, "hor")
 	guielements["customhudhscroll"].scrollstepdisabled = true
 	guielements["customhudhscroll"].typeable = false --(a plain scrollbar, not a slider you can type a number into)
 	ED.scroll, ED.hscroll = 0, 0
@@ -2349,7 +2353,7 @@ end
 --whether a point (screen pixels) is on the part of the left column that scrolls
 local function incolumn(mx, my)
 	local x, y = mx/scale, my/scale
-	return x >= 0 and x < ED.barx+8 and y >= ED.viewtop and y < ED.viewbottom
+	return x >= ED.viewleft and x < ED.barx+8 and y >= ED.viewtop and y < ED.viewbottom
 end
 
 --keeps the column scrolled where its scrollbar says, and only lets the mouse reach the scrolled elements on the part of
@@ -2426,6 +2430,26 @@ function customhud_editormousepressed(x, y, button)
 	if not tabopen() then
 		return false
 	end
+	--sideways wheel turns (a touchpad, or a wheel that tilts) scroll the fields sideways while the mouse is over them or
+	--their sideways scrollbar. Anywhere in the tab, they're used up here, so they never count as a click on a button or
+	--pick an option from an open dropdown
+	if (button == "wl" or button == "wr") then
+		if editor_gui_interaction_enabled() then
+			local hbar = guielements["customhudhscroll"]
+			local gy = y/scale
+			local overbar = gy >= ED.hbary and gy < ED.hbary+6 and x/scale >= ED.hbarx and x/scale < ED.hbarright
+			if hbar and hbar.active and not guielement.getopendropdown() and (incolumn(x, y) or overbar) then
+				if button == "wl" then
+					hbar:wheelscrollbar("wu") --(left: towards the start)
+				else
+					hbar:wheelscrollbar("wd")
+				end
+			end
+		end
+		ignoregui = true
+		return true
+	end
+
 	--the mouse wheel scrolls the suggestions while they're open and scroll, wherever the mouse is (the same as an open
 	--dropdown's list). Otherwise it scrolls the left column while it's over it
 	if (button == "wu" or button == "wd") and editor_gui_interaction_enabled() then
@@ -2446,7 +2470,7 @@ function customhud_editormousepressed(x, y, button)
 		if sideways then
 			bar = hbar
 		end
-		local over = incolumn(x, y) or (sideways and hbar.active and y/scale >= ED.hbary and y/scale < ED.hbary+6)
+		local over = incolumn(x, y) or (sideways and hbar.active and y/scale >= ED.hbary and y/scale < ED.hbary+6 and x/scale >= ED.hbarx and x/scale < ED.hbarright)
 		if not guielement.getopendropdown() and bar and bar.active and over then
 			bar:wheelscrollbar(button)
 			ignoregui = true
@@ -3579,7 +3603,7 @@ function customhud_editordraw()
 		--the column scrolls: everything in it is cut to the part that shows
 		local scroll = ED.scroll or 0
 		local ox, oy, ow, oh = love.graphics.getScissor()
-		love.graphics.setScissor(0, ED.viewtop*scale, ED.barx*scale, (ED.viewbottom-ED.viewtop)*scale)
+		love.graphics.setScissor(ED.viewleft*scale, ED.viewtop*scale, (ED.barx-ED.viewleft)*scale, (ED.viewbottom-ED.viewtop)*scale)
 		love.graphics.setColor(255, 255, 255)
 		--the offsets are greyed out where they do nothing (string, text and image)
 		local offsetavailable = customhud_offsetavailable()
