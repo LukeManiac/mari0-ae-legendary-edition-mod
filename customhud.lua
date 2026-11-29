@@ -11,7 +11,9 @@
 --
 --An element:
 --  value                 an image name (valuetype "image"), a literal text (valuetype "text") or a variable key:
---                        "mariocoincount", ["mariolives", 1] (the 1st of mariolives) or "objects.player.1.key"
+--                        "mariocoincount", ["mariolives", 1] (the 1st of mariolives) or "objects.player.1.key".
+--                        "<animnumber=name>" is the mappack's animation number called name, and it can go anywhere in
+--                        a literal text too
 --  valueoffset           numbers only: changes the value before it's rounded and shown. 2.5 adds 2.5. ["multiply", 2],
 --                        ["subtract", 1], ["divide", 4], ["mod", 10], ["pow", 2], ["min", 99] and ["max", 0] use the
 --                        amount, and "reverse" (times -1), "abs" and "sqrt" need none. A list of offsets is done one
@@ -431,8 +433,34 @@ local function keypath(key)
 	return path
 end
 
---looks a variable key up. Functions and other objects never count (nothing in the game is called)
+--the name in an animation number tag, "<animnumber=name>" (the whole of s, spaces around it allowed, "animnumber" in
+--any capitals), or nil when s isn't one
+function customhud_animnumbername(s)
+	if type(s) ~= "string" then
+		return nil
+	end
+	local tag, name = s:match("^%s*<(%a+)=(.-)>%s*$")
+	if tag and tag:lower() == "animnumber" and not name:find("[<>]") then
+		return name
+	end
+	return nil
+end
+
+--the value of the animation number called name (set by animations' "setnumber" action), or nil when it isn't set
+function customhud_animnumber(name)
+	if type(animationnumbers) == "table" and type(animationnumbers[name]) == "number" then
+		return animationnumbers[name]
+	end
+	return nil
+end
+
+--looks a variable key up. Functions and other objects never count (nothing in the game is called). An animation number
+--tag, "<animnumber=name>", gives that animation number
 function customhud_lookup(key)
+	local animname = customhud_animnumbername(key)
+	if animname then
+		return customhud_animnumber(animname)
+	end
 	local path = keypath(key)
 	if not path or path[1] == nil then
 		return nil
@@ -891,6 +919,17 @@ function customhud_applyconcat(el, s, o)
 	return s
 end
 
+--a literal text with every "<animnumber=name>" in it replaced by that animation number, with the element's digits and
+--rounding (0 while it isn't set)
+function customhud_animtext(el, s)
+	return (s:gsub("<(%a+)=([^<>]-)>", function(tag, name)
+		if tag:lower() ~= "animnumber" then
+			return nil --(left as it is)
+		end
+		return formatnumber(el, customhud_animnumber(name) or 0)
+	end))
+end
+
 --the text an element shows, or nil when there's nothing to show
 function customhud_text(el)
 	local vt = el.valuetype
@@ -900,7 +939,7 @@ function customhud_text(el)
 	local s
 	if vt == "text" then
 		if el.value ~= nil then
-			s = tostring(el.value)
+			s = customhud_animtext(el, tostring(el.value))
 		end
 	else
 		local v = customhud_lookup(el.value)
@@ -1786,6 +1825,9 @@ parsevalue = function(s, vt)
 		return s
 	end
 	local trimmed = s:match("^%s*(.-)%s*$")
+	if customhud_animnumbername(trimmed) then
+		return trimmed --(an animation number tag: its name can have anything in it)
+	end
 	local bracket = (trimmed:sub(1, 1) == "[")
 	if not bracket and trimmed:find("%[") then
 		local root, parts, open, ok = customhud_scankey(trimmed)
@@ -2387,63 +2429,114 @@ CUSTOMHUD_AUTOCOMPLETE_ROWS = 8 --at most this many suggestions show at once, th
 ED.ac = {items = {}, keycursor = nil, scroll = 0, dismissed = false, key = false, open = false, hover = nil}
 local AC = ED.ac
 
-local DATATYPES = {number = true, string = true, boolean = true, table = true}
+--Which values each type (CUSTOMHUD_TYPES) can show, for the suggestions. "concat" is a concat row's entry
+local function accepts(v, vt)
+	local tv = type(v)
+	if vt == "number" then
+		return tv == "number" or (tv == "string" and tonumber(v) ~= nil)
+	elseif vt == "string" then
+		return tv == "number" or tv == "string" or tv == "boolean"
+	elseif vt == "table" or vt == "auto" or vt == "concat" then
+		if tv == "table" then
+			--a table shows its numbers, text and true or false (see formattable), so it needs one of those
+			local n = 0
+			for _, w in pairs(v) do
+				local tw = type(w)
+				if tw == "number" or tw == "string" or tw == "boolean" then
+					return true
+				end
+				n = n + 1
+				if n > 64 then
+					return false
+				end
+			end
+			return false
+		end
+		return vt ~= "table" and (tv == "number" or tv == "string" or tv == "boolean")
+	end
+	return false
+end
 
---whether a table at the root of _G holds anything a HUD can show (classes and libraries only hold functions)
-local function hasdata(t)
-	if getmetatable(t) then
+--whether a value is worth suggesting for a type: the type accepts it, or it's a table with something the type accepts
+--in it, a few levels down at most (so mariolives is suggested for numbers, on the way to mariolives[1]). budget is how
+--many values it may still look at, so a huge table doesn't hold up the frame
+local function offers(v, vt, depth, budget)
+	budget[1] = budget[1] - 1
+	if budget[1] < 0 then
+		return false
+	end
+	if accepts(v, vt) then
+		return true
+	end
+	if type(v) ~= "table" or depth <= 0 then
 		return false
 	end
 	local n = 0
-	for _, v in pairs(t) do
-		local tv = type(v)
-		if tv == "number" or tv == "string" or tv == "boolean" or (tv == "table" and not getmetatable(v)) then
-			return true
+	for _, w in pairs(v) do
+		local tw = type(w)
+		if tw == "number" or tw == "string" or tw == "boolean" or tw == "table" then
+			if offers(w, vt, depth-1, budget) then
+				return true
+			end
 		end
 		n = n + 1
-		if n > 64 then
+		if n > 64 or budget[1] < 0 then
 			return false
 		end
 	end
 	return false
 end
 
---the names a value can start with: the hud keys, then every variable in the game that holds data.
---Worked out again at most once a second
-local rootcache, rootcachetime = nil, -10
-local function rootnames()
+local OFFERDEPTH = 3 --how many levels into a table it looks for something the type accepts
+local OFFERBUDGET = 400 --how many values it looks at for each suggestion, at most
+
+--the names a value can start with, for a type: the hud keys, then every variable in the game whose value the type
+--accepts, or that leads to one. Classes and libraries (tables with a metatable) never count at the root.
+--Worked out again at most once a second for each type
+local rootcache = {}
+local function rootnames(vt)
 	local now = love.timer.getTime()
-	if rootcache and now - rootcachetime < 1 then
-		return rootcache
+	local cached = rootcache[vt]
+	if cached and now - cached.time < 1 then
+		return cached.names
 	end
 	local names = {}
-	for k in pairs(COMPUTED) do
-		names[#names+1] = k
+	for k, f in pairs(COMPUTED) do
+		local ok, v = pcall(f)
+		if ok and offers(v, vt, 0, {OFFERBUDGET}) then
+			names[#names+1] = k
+		end
 	end
 	for k, v in pairs(_G) do
 		if type(k) == "string" and k:match("^[%a_][%w_]*$") and not COMPUTED[k] then
 			local tv = type(v)
-			if tv == "number" or tv == "string" or tv == "boolean" or (tv == "table" and hasdata(v)) then
-				names[#names+1] = k
+			if tv == "number" or tv == "string" or tv == "boolean" or (tv == "table" and not getmetatable(v)) then
+				if offers(v, vt, OFFERDEPTH, {OFFERBUDGET}) then
+					names[#names+1] = k
+				end
 			end
 		end
 	end
-	rootcache, rootcachetime = names, now
+	rootcache[vt] = {names = names, time = now}
 	return names
 end
 
---the keys of a table a HUD can show: every index of a list, and names that hold data
-local function tablekeys(t)
+--the keys of a table that are worth suggesting for a type: every index of a list, and names, whose value the type
+--accepts or leads to one
+local function tablekeys(t, vt)
 	local keys = {}
 	local n = #t
 	for i = 1, math.min(n, 256) do
-		keys[#keys+1] = i
+		if offers(t[i], vt, OFFERDEPTH-1, {OFFERBUDGET}) then
+			keys[#keys+1] = i
+		end
 	end
 	for k, v in pairs(t) do
-		if DATATYPES[type(v)] then
-			if type(k) == "string" and k:sub(1, 1) ~= "_" then
-				keys[#keys+1] = k
-			elseif type(k) == "number" and (k < 1 or k > n or k ~= math.floor(k)) then
+		local tv = type(v)
+		if tv == "number" or tv == "string" or tv == "boolean" or tv == "table" then
+			local named = (type(k) == "string" and k:sub(1, 1) ~= "_")
+			local odd = (type(k) == "number" and (k < 1 or k > n or k ~= math.floor(k)))
+			if (named or odd) and offers(v, vt, OFFERDEPTH-1, {OFFERBUDGET}) then
 				keys[#keys+1] = k
 			end
 		end
@@ -2527,15 +2620,109 @@ local function typedkey(text)
 	return done, partial
 end
 
+--every animation number name the mappack's animations use (their "setnumber" actions, "ifnumber" conditions and
+--"whennumber" triggers), and any that's set right now
+local ANIMNUMBERPARTS = {setnumber = true, ifnumber = true, whennumber = true}
+function customhud_animnumbernames()
+	local names, seen = {}, {}
+	local function add(name)
+		if name ~= nil then
+			name = tostring(name)
+			if name ~= "" and not seen[name] and not name:find("[<>]") then
+				seen[name] = true
+				names[#names+1] = name
+			end
+		end
+	end
+	if type(animations) == "table" then
+		for _, a in ipairs(animations) do
+			for _, list in ipairs({a.triggers, a.conditions, a.actions}) do
+				if type(list) == "table" then
+					for _, v in ipairs(list) do
+						if type(v) == "table" and ANIMNUMBERPARTS[v[1]] then
+							add(v[2])
+						end
+					end
+				end
+			end
+		end
+	end
+	if type(animationnumbers) == "table" then
+		for name in pairs(animationnumbers) do
+			add(name)
+		end
+	end
+	table.sort(names, function(a, b)
+		if a:lower() ~= b:lower() then
+			return a:lower() < b:lower()
+		end
+		return a < b
+	end)
+	return names
+end
+
+local ANIMTAG = "<animnumber="
+
+--an animation number tag being typed at the end of the text: the text before it, and the name typed so far (nil when
+--there isn't one). In a literal text (the text type) the tag can come after anything, elsewhere it's the whole field
+local function animtoken(text, vt)
+	local before, tok = text:match("^(.-)(<[^<>]*)$")
+	if not tok then
+		return nil
+	end
+	if vt ~= "text" and before:match("%S") then
+		return nil
+	end
+	local tl = tok:lower()
+	if #tl <= #ANIMTAG then
+		if ANIMTAG:sub(1, #tl) ~= tl then
+			return nil
+		end
+		return before, ""
+	end
+	if tl:sub(1, #ANIMTAG) ~= ANIMTAG then
+		return nil
+	end
+	return before, tok:sub(#ANIMTAG+1)
+end
+
+--the animation number tags for what's typed of a name: names starting with it first, then (from 2 letters on) ones
+--that have it anywhere in them
+local function animsuggestions(before, partial)
+	local typed = partial:lower()
+	local starts, contains = {}, {}
+	for _, name in ipairs(customhud_animnumbernames()) do
+		local nl = name:lower()
+		local item = {text = ANIMTAG .. name .. ">", anim = name, before = before}
+		if nl:sub(1, #typed) == typed then
+			starts[#starts+1] = item
+		elseif #typed >= 2 and nl:find(typed, 1, true) then
+			contains[#contains+1] = item
+		end
+	end
+	for _, item in ipairs(contains) do
+		starts[#starts+1] = item
+	end
+	return starts
+end
+
 --works out the suggestions for the field's text: names starting with what's typed first, then (from 2 letters on)
---ones that have it anywhere in them
+--ones that have it anywhere in them. Only what the type (vt) can show is suggested: variables whose value it accepts
+--(or that lead to one), pictures for the image type or with local asset ticked, and animation number tags while one
+--is being typed (for every type that shows numbers, the text type included)
 local function suggestions(text, vt, localasset)
 	local items = {}
+	if not localasset and vt ~= "image" and vt ~= "table" then
+		local before, partial = animtoken(text, vt)
+		if before then
+			return animsuggestions(before, partial)
+		end
+	end
 	if vt == "text" then
 		return items
 	end
 	local keys, done, partial
-	if vt == "image" then
+	if vt == "image" or localasset then
 		keys = imagenames(localasset)
 		done, partial = nil, text:match("^%s*(.-)%s*$")
 	else
@@ -2547,13 +2734,13 @@ local function suggestions(text, vt, localasset)
 			if partial == "" then
 				return items --(every variable in the game is too many to be any help)
 			end
-			keys = rootnames()
+			keys = rootnames(vt)
 		else
 			local t = customhud_lookup(done)
 			if type(t) ~= "table" then
 				return items
 			end
-			keys = tablekeys(t)
+			keys = tablekeys(t, vt)
 		end
 	end
 	local sorted = {}
@@ -2566,7 +2753,7 @@ local function suggestions(text, vt, localasset)
 	for _, k in ipairs(sorted) do
 		local ks = tostring(k)
 		local kl = ks:lower()
-		local item = {key = k, text = ks, done = done}
+		local item = {key = k, text = ks, done = done, vt = vt}
 		if kl == typed then
 			--already typed in full: only worth offering when there's more to go into
 			if done and #done == 0 and type(customhud_lookup(k)) == "table" then
@@ -2595,13 +2782,20 @@ local function itempath(item)
 end
 
 --the field with a suggestion put in: var[n1][n2]. One that leads to a table gets a "[" after it, so its keys come up next
+--the field with a suggestion put in: var[n1][n2]. One that leads to a table gets a "[" after it, so its keys come up
+--next (not for the table type, when the table itself can be shown). An animation number tag goes after the text
+--before it
 local function applysuggestion(item)
+	if item.anim then
+		return item.before .. item.text
+	end
 	if not item.done then
 		return item.text --(an image name)
 	end
 	local path = itempath(item)
 	local s = customhud_keytext(path)
-	if type(customhud_lookup(path)) == "table" then
+	local v = customhud_lookup(path)
+	if type(v) == "table" and not (item.vt == "table" and accepts(v, "table")) then
 		s = s .. "["
 	end
 	return s
@@ -2836,8 +3030,8 @@ acupdate = function(dt)
 	local wanted = false
 	--(only while the entry shows in the column, see the scrolling column further up)
 	if el and e and editor_gui_interaction_enabled() and e.y >= ED.viewtop and e.y+12 <= ED.viewbottom then
-		--a concat entry suggests variable keys, whatever the type
-		local vt = "string"
+		--a concat entry suggests variable keys (and animation numbers), whatever the type
+		local vt = "concat"
 		local localasset = false
 		if target == "customhudvalue" then
 			vt = CUSTOMHUD_TYPES[guielements["customhudtype"].var]
@@ -3195,8 +3389,13 @@ local function acdraw()
 				guiglass.endround()
 			end
 			--the value it holds right now, in grey on the right, when the name leaves room for it
-			if item.done then
-				local pv = preview(customhud_lookup(itempath(item)))
+			if item.done or item.anim then
+				local pv
+				if item.anim then
+					pv = preview(customhud_animnumber(item.anim))
+				else
+					pv = preview(customhud_lookup(itempath(item)))
+				end
 				local room = chars - utf8.len(name) - 1
 				if pv ~= "" and room >= 2 then
 					if utf8.len(pv) > room then

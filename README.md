@@ -445,6 +445,8 @@ It can be written in three ways:
   * An indexed key: `["mariolives", 1]` gets the 1st item of `mariolives`. It can go as deep as needed, like `["objects", "player", 1, "key"]`, and `"objects.player.1.key"` means the same.
   * An image name, with `"valuetype": "image"`. For `tickle.png`, put `"tickle"`.
   * A text shown as it is, with `"valuetype": "text"`.
+  * An animation number, as `"<animnumber=name>"`: the number the mappack's animations keep under that name (with their **set number** action). The name can have anything in it except `<` and `>`, and `animnumber` can be in any capitals. A number that isn't set yet counts as not existing, so `default` shows.
+  * In a text (`"valuetype": "text"`), every `<animnumber=name>` in it is replaced by that animation number, with the element's `mindigits`, `maxdigits` and `round`. A number that isn't set yet shows `0`. `"coins: <animnumber=coins>"` shows `coins: 12`. Any other `<...=...>` is left as it is.
   * Variable keys are only read. Functions are never called, and a key that leads to one counts as not existing.
 * `valueoffset`: changes a number before it's rounded and shown. It only works on numbers: values with the `"text"` or `"image"` type are never changed, and in a table it's done to every number in it. With the `"string"` type, or `tostring`, it concats instead (see **Concat** below).
   * A number adds itself: `"valueoffset": 2.5` adds 2.5, and `-1` takes 1 away.
@@ -491,7 +493,7 @@ A few more fields, which the Course Maker keeps but doesn't show:
 * `color`: `[r, g, b]`, from 0 to 255. Text uses the mappack's HUD colour by default, and images are drawn as they are.
 * `size`: how big text is, or how much an image is scaled. 1 by default.
 * `outline`: `true` or `false`, to outline this text or not, whatever **hud outline** says.
-* `showif`: a variable key. The element is only drawn while it exists and isn't `false`, `0` or empty. For example, `"showif": "objects.player.1.key"` only shows a key counter while you have a key.
+* `showif`: a variable key (or an animation number tag). The element is only drawn while it exists and isn't `false`, `0` or empty. For example, `"showif": "objects.player.1.key"` only shows a key counter while you have a key.
 * `separator`: what goes between a table's items.
 * `keyseparator`: what goes between a table's keys and their values. `:` by default.
 
@@ -561,7 +563,13 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
   * A part is a number when it looks like one, and a name otherwise. Quotes make it a name whatever it looks like: `var["1"]` is the name `"1"`.
   * The older ways still work: `[mariolives, 1]`, `mariolives,1` and `objects.player.1.key`.
 * The value field has **autocomplete**. While you type in it, a list of suggestions opens under it, with the same animation as a dropdown list: it pops out of the field with a jelly, each row pops in after the last, and it shrinks away the same way when it closes.
-  * Typing a name suggests the game's variables that hold something a HUD can show (numbers, text, true or false, and tables of them), along with the extra values (`hudworld` and the rest). Names that start with what you've typed come first, then, from 2 letters on, names that have it anywhere in them.
+  * Typing a name suggests the game's variables, along with the extra values (`hudworld` and the rest), but only the ones whose value the selected **type** can show. Names that start with what you've typed come first, then, from 2 letters on, names that have it anywhere in them.
+    * **number:** numbers, and text that's a number.
+    * **string:** numbers, text, and `true` or `false`.
+    * **table:** tables that have a number, a text, or `true` or `false` in them (a table of only tables shows nothing).
+    * **auto**, and a concat row's entry: all of those.
+    * A table the type can't show is still suggested when something it can show is inside it, up to 3 levels down, so `mariolives` is suggested for **number** on the way to `mariolives[1]`. The keys inside a table are filtered the same way.
+    * Classes and libraries are never suggested.
   * After a `[`, it suggests the keys of the table so far: every index of a list first, then its names. `objects[player][1][` lists what player 1 has.
   * Each suggestion shows what it holds right now in grey on the right: a number, a text in quotes, `true` or `false`, `[4]` for a list of 4, or `{}` for a table.
   * A suggestion too long for its row isn't cut short any more. It runs on past the row's edge and fades out there, with a gradient 8 game pixels wide (`CUSTOMHUD_FADEWIDTH`). It only fades at an edge it runs past, so a suggestion that fits has no fade, and one at its start only fades on the right.
@@ -570,7 +578,12 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
     * As it scrolls away from its start, the fade on the left grows in, and the one on the right goes as its end comes into view.
     * Once it isn't hovered any more (the mouse moves off it, or the list scrolls it away from under the mouse), it eases back to its start (`ease_out_quad`) over 0.25 seconds (`CUSTOMHUD_MARQUEEREVERTTIME`). Hovering it again waits another second before it scrolls, then it carries on to the right from wherever it eased back to.
     * A suggestion too long for its row doesn't show its value in grey, the same as before.
-  * With the image type, it suggests the pictures in the `hud` folder (with **local asset** on) or in the game's graphics. With the text type, there are no suggestions.
+  * With **local asset** ticked, it suggests the pictures in the mappack's `hud` folder, whatever the type, since a local asset is always a picture. With the image type and **local asset** unticked, it suggests the pictures in the game's graphics.
+  * Typing `<` starts an animation number tag. While it's typed (`<`, `<anim`, `<animnumber=co`...), the list shows `<animnumber=name>` for every animation number the mappack's animations use: the names in their **set number** actions, **if number** conditions and **when number** triggers, along with any that's set right now. Names starting with what's typed after the `=` come first, then (from 2 letters on) names that have it anywhere in them. Each one shows its number right now in grey, when it's set.
+    * In the value field and a concat entry, the tag is the whole field. With the text type, it can come after any text: `coins: <anim` suggests tags, and putting one in keeps `coins: ` before it.
+    * Animation numbers are suggested for every type that shows numbers: **auto**, **number**, **string**, **text** and concat entries. Not for **table** or **image**, or with **local asset** ticked.
+  * Apart from animation number tags, the text type has no suggestions.
+  * Putting in a table for the **table** type, when it can show that table, doesn't add a `[` after it.
   * The highlight works the same as in a dropdown list: it's on the suggestion under the mouse, or the one picked with **Up** and **Down** until the mouse moves. With the mouse off the list and nothing picked with the keys, nothing is highlighted.
   * **Up** and **Down** go on from the highlighted suggestion and wrap around at the ends. With nothing highlighted, **Down** starts at the first suggestion and **Up** at the last. **Enter** then puts it in.
   * **Tab** puts in the highlighted suggestion, or the first one when nothing is highlighted. **Escape** closes the list until the text changes. Clicking a suggestion puts it in too, and the field keeps typing either way.
@@ -623,6 +636,8 @@ For anyone working with the HUD code:
 * `customhud_save()` writes `hudlayout.json` with its fields in a fixed order. Fields starting with `_` (like the `_bounds` the preview uses) are never written.
 * `customhud_editorload()`, `customhud_editoractivate()`, `customhud_editorupdate(dt)`, `customhud_editordraw()`, `customhud_editormousepressed(x, y, button)` and `customhud_filedropped(file)` run the Course Maker tab.
 * `customhud_removeoffset(i)` takes row `i`'s elements out and gives the rows under it the numbers one smaller, so their elements (and what's typed in them) stay as they are. While they glide up, `customhud_editor.slides` holds the slides going on: everything from a slide's `cut` down is drawn `dy` pixels lower, less and less as it eases out.
+* `customhud_animnumbername(s)` gives the name in an animation number tag (or `nil`), `customhud_animnumber(name)` gives that animation number (from `animationnumbers`, or `nil` when it isn't set), and `customhud_animtext(element, s)` puts the animation numbers into a text. `customhud_lookup` reads tags too, so they work wherever a variable key does. `customhud_animnumbernames()` lists the names for the suggestions, from the loaded `animations` and `animationnumbers`.
+* The suggestions only offer what the type can show: `accepts(v, vt)` says whether a type can show a value, and `offers(v, vt, depth, budget)` whether a value is worth suggesting (it can be shown, or leads to something that can, up to `OFFERDEPTH` (3) levels down, looking at no more than `OFFERBUDGET` (400) values). The root names are worked out once a second for each type.
 * `customhud_scankey(text)` reads `var[n1][n2]` text: it gives the root, the finished parts, the text of a bracket that isn't closed yet (or `nil`), and whether it's written right. `customhud_keytext(path)` turns `{"var", n1, n2}` back into `var[n1][n2]`.
 * `customhud_autocompletekeypressed(key)` gives the value field's suggestions the first go at Up, Down, Tab, Enter and Escape. `love.keypressed` runs it before the GUI elements get the key. `CUSTOMHUD_AUTOCOMPLETE_ROWS` (8) is how many suggestions show at once.
 * `customhud_editor.ac.marquee` holds the suggestions that are scrolling or easing back, by their place in the list, each with how far it's scrolled (`offset`), what it's doing (`phase`: `"right"`, `"waitright"`, `"left"` or `"waitleft"`) and how long it has waited. It's emptied whenever the list of suggestions changes. The text is cut to its row and faded by a small shader that works the same way as `guiglass.beginround`, from screen coordinates, so it follows the list's pop and jelly. Without shader support, long suggestions are cut short with a `.` like before.
