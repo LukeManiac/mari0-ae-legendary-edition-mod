@@ -9288,6 +9288,13 @@ function levelfinish_uncloud(p)
 	end
 end
 
+--whether the player is on the flagpole: holding on while the others catch up, sliding down, or waiting at the bottom
+--before walking off (the flag animation, until it gives them their physics back). Nothing carries them meanwhile
+--(see carryignored)
+function mario:flagsliding()
+	return self.animation == "flag" and not self.active
+end
+
 function mario:flag()
 	if levelfinished or self.flagwaiting then
 		return

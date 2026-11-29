@@ -510,7 +510,7 @@ function snakeblock:update(dt)
 	if self.moving and self.active then
 		for i, v in pairs(self.parent.checktable) do
 			for j, w in pairs(objects[v]) do
-				if (w.active) and (not w.static) and (not w.shot) and (not w.flying) and (not w.ignoreplatform) then
+				if (w.active) and (not w.static) and (not w.shot) and (not w.flying) and (not w.ignoreplatform) and not carryignored(w) then
 					--if self.speedy ~= 0 then --vertical carry
 						if not w.jumping and inrange(w.x, self.x-w.width, self.x+self.width) then
 							if inrange(w.y, self.y - w.height - 50*dt, self.y - w.height + 50*dt) then

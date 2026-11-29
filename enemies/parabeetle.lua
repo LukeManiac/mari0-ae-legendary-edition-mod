@@ -83,7 +83,7 @@ function parabeetle:update(dt)
 	if not self.tracked then
 		--for i, v in pairs(checktable) do
 			for j, w in pairs(objects["player"]) do
-				if inrange(w.x, self.x-w.width, self.x+self.width) and not w.jumping then
+				if inrange(w.x, self.x-w.width, self.x+self.width) and not w.jumping and not carryignored(w) then
 					if inrange(w.y, self.y - w.height - 0.2, self.y - w.height + self.height) then
 						if #checkrect(w.x + self.speedx*dt,  self.y - w.height, w.width, w.height, {"exclude", w, {"parabeetle"}}) == 0 then
 							if not self.stepped then

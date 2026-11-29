@@ -54,7 +54,7 @@ function bigmole:update(dt)
 	if not self.tracked then
 		for i, v in pairs(self.checktable) do
 			for j, w in pairs(objects[v]) do
-				if (not w.ignoreplatform) and w.active then
+				if (not w.ignoreplatform) and w.active and not carryignored(w) then
 					if inrange(w.x, self.x-w.width, self.x+self.width) then
 						if w.y+w.height >= self.y-(1/16) and w.y+w.height <= self.y+(4/16) and (not w.jumping) then
 							if not checkintile(w.x+self.speedx*dt, w.y, w.width, w.height, tileentities, w, "ignoreplatforms") then

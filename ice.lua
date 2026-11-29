@@ -119,7 +119,7 @@ function ice:update(dt)
 			condition = "ignoreplatforms"
 		end
 		for j, w in pairs(objects["player"]) do
-			if inrange(w.x, self.x-w.width, self.x+self.width) then --vertical carry
+			if inrange(w.x, self.x-w.width, self.x+self.width) and not carryignored(w) then --vertical carry
 				if ((w.y == self.y - w.height) or ((w.y+w.height >= self.y-0.1 and w.y+w.height < self.y+0.1)))
 					and (not w.jumping) then
 					if not checkintile(w.x, w.y+ydiff, w.width, w.height, tileentities, w) then

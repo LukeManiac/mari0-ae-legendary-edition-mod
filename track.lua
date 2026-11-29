@@ -511,7 +511,7 @@ function trackcontroller:update(dt)
 		end
 		for i, v in pairs(checktable) do
 			for j, w in pairs(objects[v]) do
-				if (not w.ignoreplatform) then
+				if (not w.ignoreplatform) and not carryignored(w) then
 					if (not b.noplatformcarrying) and inrange(w.x, b.x-w.width, b.x+b.width) then --vertical carry
 						if ( (w.y == b.y - w.height) or 
 							( (w.y+w.height >= b.y-0.1-math.max(0,math.abs(ydiff)) and w.y+w.height-math.max(0,w.speedy*dt) <= b.y+0.2-math.min(0,ydiff)) ) )

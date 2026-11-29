@@ -138,7 +138,7 @@ function icicle:update(dt)
 				local checktable = {"player", "smallspring"}
 				for i, v in pairs(checktable) do
 					for j, w in pairs(objects[v]) do
-						if not w.jumping and inrange(w.x, self.x-w.width, self.x+self.width) then
+						if not w.jumping and not carryignored(w) and inrange(w.x, self.x-w.width, self.x+self.width) then
 							if inrange(w.y, self.y - w.height - 0.1, self.y - w.height + 0.1) then
 								local x1, y1 = math.ceil(w.x), math.ceil(self.y+1-.5)
 								local x2, y2 = math.ceil(w.x+w.width), math.ceil(self.y+1-.5)

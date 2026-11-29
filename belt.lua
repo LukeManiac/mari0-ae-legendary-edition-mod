@@ -106,7 +106,7 @@ function belt:update(dt)
 		
 		for i, v in pairs(self.checktable) do
 			for j, w in pairs(objects[v]) do
-				if w.width and (not w.ignoreplatform) and w.active and inrange(w.x, self.x-w.width, self.x+self.width) and (not w.vine) and (not w.fence) then
+				if w.width and (not w.ignoreplatform) and w.active and (not carryignored(w)) and inrange(w.x, self.x-w.width, self.x+self.width) and (not w.vine) and (not w.fence) then
 					if w.y == self.y - w.height then
 						if #checkrect(w.x+speed*dt, w.y, w.width, w.height, {"exclude", w}, true) == 0 then
 							w.oldxplatform = w.x
@@ -215,7 +215,7 @@ function belt:inertiaidle()
 		return
 	end
 	for j, w in pairs(objects["player"]) do
-		if w.width and (not w.ignoreplatform) and w.active and inrange(w.x, self.x-w.width, self.x+self.width) and (not w.vine) and (not w.fence) then
+		if w.width and (not w.ignoreplatform) and w.active and (not carryignored(w)) and inrange(w.x, self.x-w.width, self.x+self.width) and (not w.vine) and (not w.fence) then
 			if w.y == self.y - w.height then
 				inertiacarry(w, self, 0, 0)
 			end

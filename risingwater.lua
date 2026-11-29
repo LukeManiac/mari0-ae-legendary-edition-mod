@@ -161,7 +161,8 @@ function risingwater:update(dt)
 					if (not b.fence) then
 						local drybonesshell = (b.shoe and b.shoe == "drybonesshell")
 						local getshurt = true
-						if drybonesshell then
+						--(the float carries the player: not while they're on the flagpole, see carryignored)
+						if drybonesshell and not carryignored(b) then
 							if b.y < self.y then
 								local targety = false
 								if b.speedy >= 0 and self.height > b.height/2 then

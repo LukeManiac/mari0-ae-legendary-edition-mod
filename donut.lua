@@ -99,7 +99,7 @@ function donut:update(dt)
 			if (not inmap(x, y)) or (not tilequads[map[x][y][1]].collision and inmap(x, y2) and not tilequads[map[x][y2][1]].collision) then --stop players from falling through ground
 				for i, v in pairs(self.checktable) do --Make mario stay on donut when donut is falling (makes mario fall through ground)
 					for j, w in pairs(objects[v]) do
-						if ((not w.gravity) or w.gravity ~= 0) and (not w.jumping) and inrange(w.x, self.x-w.width, self.x+self.width) and not (w.speedy and passingupthrough(w, self.speedy)) then
+						if ((not w.gravity) or w.gravity ~= 0) and (not w.jumping) and (not carryignored(w)) and inrange(w.x, self.x-w.width, self.x+self.width) and not (w.speedy and passingupthrough(w, self.speedy)) then
 							if inrange(w.y, self.y - w.height - 0.1, self.y - w.height + 0.1) then
 								local x1, y1 = math.ceil(w.x+0.001), math.ceil(self.y+self.height-.5)
 								local x2, y2 = math.ceil(w.x+w.width-0.001), math.ceil(self.y+self.height-.5)

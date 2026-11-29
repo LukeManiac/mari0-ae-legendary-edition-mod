@@ -69,7 +69,7 @@ function redseesaw:update(dt)
 	local updatetable = {}
 	for i, v in pairs(self.checktable) do --Make mario stay on donut when donut is falling (makes mario fall through ground)
 		for j, w in pairs(objects[v]) do
-			if w.active and (not w.static) and (not (v == "player" and w.jumping)) and (not w.shot) and inrange(w.x+w.width/2, x1, x2) then
+			if w.active and (not w.static) and (not carryignored(w)) and (not (v == "player" and w.jumping)) and (not w.shot) and inrange(w.x+w.width/2, x1, x2) then
 				if (not (w.mask and w.mask[self.category] == true)) and (not w.ignoreplatform) then --collides?
 					local locationn = (((w.x+w.width/2)-x1)/(x2-x1)) --0-1
 					local locationn2 = ((locationn-.5)*2) -- -1 - 1

@@ -573,7 +573,7 @@ function goomba:update(dt)
 					self.pickupready = false
 					for j, w in ipairs(objects["player"]) do --Make mario stay on shyguy
 						self.pickupreadyplayers[w.playernumber] = false
-						if not w.jumping and inrange(w.x, self.x-w.width, self.x+self.width) then
+						if not w.jumping and not carryignored(w) and inrange(w.x, self.x-w.width, self.x+self.width) then
 							if w.y == self.y - w.height then
 								w.pickupready = self
 								self.pickupready = true

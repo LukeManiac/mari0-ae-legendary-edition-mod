@@ -2034,7 +2034,7 @@ function enemy:update(dt)
 		end
 		for i, v in pairs(platformtable) do
 			for j, w in pairs(objects[v]) do
-				if w.width and (not w.ignoreplatform) then
+				if w.width and (not w.ignoreplatform) and not carryignored(w) then
 					if (not self.noplatformcarrying) and inrange(w.x, self.x-w.width, self.x+self.width) then --vertical carry
 						--(moving down, it got ydiff further away from a player who landed on it: catch them anyway, like
 						--tracks do, so a fast falling platform doesn't drop the player and make them bounce on it)
