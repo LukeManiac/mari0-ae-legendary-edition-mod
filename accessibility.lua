@@ -415,9 +415,20 @@ function accessibility_landed(p)
 	end
 end
 
---the last solid ground a player stood on (pit rescue and respawn where you died): where their feet were, in which course
+--whether a player's hitbox is inside a solid tile (or a block that acts like one). Semisolids don't count, so a player
+--standing in or passing through one is fine
+local function insidesolidtile(p)
+	return checkintile(p.x, p.y, p.width, p.height, {}, p, "ignoreplatforms") ~= nil
+end
+
+--the last solid ground a player stood on (respawn where you died and respawn at previous death): where their feet were,
+--in which course. A spot where the player is inside a solid tile isn't kept (the last good one stays instead), so a
+--respawn never puts them inside a wall
 function accessibility_safeground(p)
 	if p.gravitydir ~= "down" or p.dead then
+		return
+	end
+	if insidesolidtile(p) then
 		return
 	end
 	local safe = p.a11ysafe
@@ -657,8 +668,17 @@ end
 --true while "start over" is killing the players (see accessibility_startoverupdate)
 accessibilitystartingover = false
 
+--the death "respawn at previous death" is killing the players to go back to (see accessibility_startoverupdate), or nil
+accessibilityrespawningprevious = nil
+
 --a player died for real: remember where they last stood
 function accessibility_playerdied(p)
+	if accessibilityrespawningprevious then
+		--respawn at previous death: they come back at that death (accessibility_takerespawn moves the cursor to it), and
+		--this death isn't kept, so the next press goes to the death before it
+		accessibilityrespawn = accessibilityrespawningprevious
+		return
+	end
 	if accessibilitystartingover then
 		--starting over: back to the start or the checkpoint, not where they paused, and it isn't kept as a death.
 		--"respawn at previous death" goes back to the latest death again
@@ -711,40 +731,23 @@ function accessibility_canrespawnprevious()
 	return previousdeathindex() ~= nil
 end
 
---fades out of the pause menu and loads the course being played again, in area sub (0: the main area). It isn't a death:
---lives, form, shoes and Yoshi stay, and skip course doesn't count it
-local function reloadcourse(sub)
-	sub = tonumber(sub) or 0
-	return startwarpfade(function()
-		pausemenuopen = false
-		pausedaudio = nil
-		stopmusic()
-		love.audio.stop()
-		--keep every player's form, like going through a pipe
-		updatesizes()
-		updateplayerproperties()
-		--the same way the level screen loads a course after a death (levelscreen.lua)
-		if sub ~= 0 then
-			actualsublevel = sub
-			startlevel(marioworld .. "-" .. mariolevel .. "_" .. sub)
-			mariosublevel = sub
-		else
-			mariosublevel = 0
-			actualsublevel = 0
-			startlevel(marioworld .. "-" .. mariolevel)
-		end
-	end, false, true)
-end
+--"respawn at previous death" is waiting for the pause menu to finish closing: the index of the death to go back to
+--(see accessibility_startoverupdate), or nil
+accessibilityrespawnpreviouspending = nil
 
---"respawn at previous death": loads the course again (the area of that death) with the players where they last stood
---before that death
+--"respawn at previous death": closes the pause menu, and once it has finished closing, every player dies, with their
+--respawn set to the previous death. It's a death like any other (a life is lost, and skip course counts it), and the
+--next try starts where they last stood before that death, in its area. The new death isn't kept (see
+--accessibility_playerdied)
 function accessibility_respawnprevious()
 	if not accessibility_canrespawnprevious() then
 		return false
 	end
-	local point = accessibilitydeaths[previousdeathindex()]
-	accessibilityrespawn = point --(startlevel takes it, and moves the cursor to it, see accessibility_takerespawn)
-	return reloadcourse(point.sub)
+	accessibilityrespawnpreviouspending = previousdeathindex()
+	accessibilitystartoverpending = false
+	pausemenuopen = false
+	pausedaudio = nil --(the music doesn't come back: everyone dies as soon as the menu has closed)
+	return true
 end
 
 --whether the pause menu shows "start over": in a normal course (the Course Maker's test has "stop testing level", and
@@ -775,31 +778,41 @@ function accessibility_startover()
 		return false
 	end
 	accessibilitystartoverpending = true
+	accessibilityrespawnpreviouspending = nil
 	pausemenuopen = false
 	pausedaudio = nil --(the music doesn't come back: everyone dies as soon as the menu has closed)
 	return true
 end
 
 --every frame (game_update, after the pause menu's timer): kills every player once the pause menu has finished closing
---after "start over". Opening the pause menu again before then calls it off
+--after "start over" or "respawn at previous death". Opening the pause menu again before then calls it off
 function accessibility_startoverupdate()
-	if not accessibilitystartoverpending then
+	if not accessibilitystartoverpending and not accessibilityrespawnpreviouspending then
 		return
 	end
 	if pausemenuopen then
-		accessibilitystartoverpending = false --opened again: called off, and the music comes back when it closes
+		--opened again: called off, and the music comes back when it closes
+		accessibilitystartoverpending = false
+		accessibilityrespawnpreviouspending = nil
 		pausedaudio = nil
 		return
 	end
 	if pausemenuopentimer > 0 then
 		return --still closing
 	end
+	local startover = accessibilitystartoverpending
+	local point = accessibilityrespawnpreviouspending and accessibilitydeaths[accessibilityrespawnpreviouspending]
 	accessibilitystartoverpending = false
-	if gamestate ~= "game" or levelfinished or everyonedead or warpfade then
-		playmusic() --(nothing to start over any more: the music comes back)
+	accessibilityrespawnpreviouspending = nil
+	if gamestate ~= "game" or levelfinished or everyonedead or warpfade or not (startover or point) then
+		playmusic() --(nothing to start over or go back to any more: the music comes back)
 		return
 	end
-	accessibilitystartingover = true
+	if startover then
+		accessibilitystartingover = true
+	else
+		accessibilityrespawningprevious = point
+	end
 	for i = 1, players do
 		local p = objects["player"][i]
 		if p and not p.dead then
@@ -807,6 +820,7 @@ function accessibility_startoverupdate()
 		end
 	end
 	accessibilitystartingover = false
+	accessibilityrespawningprevious = nil
 end
 
 --the area to load after everyone died, when respawning where they died (nil: as usual)
@@ -1210,6 +1224,8 @@ local INDENT = 8 --labels sit this far in from their category
 local SCROLLBAR_W = 6 --the page's scrollbar, at the right edge of its viewport
 local SLIDER_W = 80 --a slider next to its label
 local HEADER_COLOR = {140, 200, 255}
+local ITEM_GAP = 3 --space between two settings in the same category
+local CATEGORY_GAP = 6 --space between the last setting of a category and the next category's name
 
 local function T(key)
 	if TEXT and TEXT[key] then
@@ -1285,13 +1301,16 @@ local function buildlayout(columns, catcolumns)
 		for ci, cat in ipairs(CATEGORIES) do
 			if catcolumns[ci] == c then
 				if not first then
-					y = y + 3
+					y = y + CATEGORY_GAP
 				end
 				first = false
 				table.insert(layout.headers, {text = T(cat.label), x = col.x, y = y})
 				local headery = y
 				y = y + 10
 				for ii, key in ipairs(cat.items) do
+					if ii > 1 then
+						y = y + ITEM_GAP
+					end
 					local item = ITEMS[key]
 					local label = T(item.label)
 					local ww, wh = widgetsize(item)

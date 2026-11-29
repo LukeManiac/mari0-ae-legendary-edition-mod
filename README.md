@@ -419,6 +419,7 @@ Enemies killed with a Super Star now give a combo, like stomping enemies without
 The game now keeps track of every death in the course you're playing, and the pause menu can take you back to them.
 
 * Every death is kept: every player's, in every area of the course, whether **Respawn where you died** (accessibility) is on or not. Each one is where that player last stood on solid ground before dying, the same spot respawn where you died uses.
+* A spot where the player is inside a solid tile (or a block that acts like one) is never kept, so you can't be sent back into a wall. The last spot where they weren't stays instead. Semisolid tiles don't count: a spot inside one of those is kept as usual.
 * Deaths aren't kept in the Course Maker, while testing a course from it, in minigames or in the daily challenge. A death without solid ground to go back to (one in an area before you landed in it) isn't kept either.
 * They're forgotten when the course ends, on a game over, when the course is skipped and when you go back to the menu. Starting another course starts a new list.
 
@@ -428,11 +429,14 @@ While **Respawn where you died** is on, the pause menu has a **respawn at previo
 * The first press takes you back to your last death. If you've just come back at a death (by dying, or with the button), it takes you to the death before that one instead. Press it again to keep going further back.
 * Dying again adds the new death to the end of the list and brings you back there, so the next press goes to the death before it.
 * It's greyed out, and can't be pressed, while there's no earlier death to go back to: before the first death, and once you're back at the first one. It's also greyed out once the course is finished, while everyone is dead and while the screen is fading.
-* Pressing it fades to black and loads the course again in the area of that death, with the players where they stood. It doesn't count as a death: you keep your lives, your form, your shoe, helmet or Yoshi, and **skip course** doesn't count it. You come back blinking invincible, the same as with respawn where you died (see **Respawn Invincibility** below).
+* Pressing it closes the pause menu, and as soon as it has finished closing, every player dies, with their respawn set to that previous death. The music stays off while it closes.
+* It's a death like any other: you lose a life (a game over if it was your last), you lose your form, and **skip course** counts it. The course then starts again in the area of that death, with the players where they stood before it. You come back blinking invincible, the same as with respawn where you died (see **Respawn Invincibility** below).
+* The death it causes isn't added to the list, so the next press goes to the death before the one you came back at.
+* Opening the pause menu again before it has finished closing calls it off, and the music comes back when the menu closes. If the course ends while the menu is closing, nothing happens and the music comes back.
 * It isn't shown in the Course Maker, while testing a course from it, in minigames, in the daily challenge or online.
 * With the keyboard, Up and Down move through it with the other stacked buttons (see **Start Over** below). Enter presses it.
 * It's kept clear of the left column's text beside it and inside the pause box, in every language. Its label is translated into every language the game has.
-* For anyone working with the accessibility code: `accessibilitydeaths` holds the deaths, oldest first, each one `{x, y, course, sub, index}`, and `accessibilityrespawncursor` is the index of the death the players last came back at. `accessibility_respawnprevious()` is what the button runs, `accessibility_canrespawnprevious()` says whether it can be pressed and `accessibility_respawnpreviousshown()` whether it's shown. `accessibility_resetdeaths()` forgets every death.
+* For anyone working with the accessibility code: `accessibilitydeaths` holds the deaths, oldest first, each one `{x, y, course, sub, index}`, and `accessibilityrespawncursor` is the index of the death the players last came back at. `accessibility_respawnprevious()` is what the button runs: it closes the pause menu and sets `accessibilityrespawnpreviouspending` to the death's index. `accessibility_startoverupdate()` then kills every player with `die("killscript")` once the menu has finished closing, with `accessibilityrespawningprevious` set to the death while it does, so `accessibility_playerdied` sets the respawn to it instead of keeping a new death. `accessibility_canrespawnprevious()` says whether it can be pressed and `accessibility_respawnpreviousshown()` whether it's shown. `accessibility_resetdeaths()` forgets every death.
 * `pausemenu_respawnshown()` says whether the button is on the pause menu.
 
 #### 🛡️ Respawn Invincibility
@@ -484,6 +488,11 @@ For anyone working with the pause menu code:
 * The same goes for its prompts (**quit to menu?**, **quit to desktop?**, **save game?** and **save highscore?**): each one only takes input once it has finished opening, and not while it closes.
 * Everything behind the pause menu is now blurred, with the same blur as the glass, before the dark layer goes over it. The blur fades in and out with the menu. It isn't there with **Reduce transparency** (accessibility) or in flat glass quality, the same as the glass itself.
 * For anyone working with the pause menu code: `pausemenu_isopen()` says whether the pause menu counts as open (open, or still closing), and `pausemenu_takesinput()` whether it takes input (open and done opening). `pausemenuopen` itself still only says whether it's open or opening. `guiglass.blurbehind(alpha)` blurs everything drawn so far on the screen, and glass drawn after it reads the blurred picture.
+
+#### ♿ Accessibility Spacing
+
+* The accessibility settings, in both the options menu and the pause menu, now have 3 pixels of space between each setting, so the pages don't look as cramped. The gap between a category's last setting and the next category's name went from 3 to 6 pixels, so the categories still stand apart.
+* For anyone working with the accessibility code: the gaps are `ITEM_GAP` and `CATEGORY_GAP` at the top of the layout part of `accessibility.lua`.
 
 * With `modernsizechangeanimation`, a player with a Starman who changes size keeps flashing in the star's colours like before, but the colour they're on stays the same until the animation is over. The blinking keeps time, so it carries on from the same colour afterwards instead of jumping ahead. This works with `dontfreezeonsizechange` too. For anyone working with the player code: `mario:modernsizeplaying()` says whether a modern size change animation is playing on the player.
 
