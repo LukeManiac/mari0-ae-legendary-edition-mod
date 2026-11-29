@@ -603,6 +603,33 @@ local function applyround(n, r)
 end
 
 --a number as text, with mindigits and maxdigits on the part before the point
+--the digits before a decimal point (as text) with mindigits and maxdigits on them: fewer than mindigits are filled
+--with 0s at the start ("5" with 2 is "05"), and more than maxdigits lose the extra ones on the left
+function customhud_applydigits(intpart, mindigits, maxdigits)
+	maxdigits = tonumber(maxdigits)
+	if maxdigits and maxdigits >= 1 and #intpart > maxdigits then
+		intpart = intpart:sub(-math.floor(maxdigits))
+	end
+	mindigits = tonumber(mindigits)
+	if mindigits and #intpart < mindigits then
+		intpart = string.rep("0", math.floor(mindigits)-#intpart) .. intpart
+	end
+	return intpart
+end
+
+--a text that's a plain number ("5", "-12", "3.25") with mindigits and maxdigits on its digits, worked on the text
+--itself so nothing about it changes but the digits. Any other text is given back as it is
+function customhud_textdigits(s, mindigits, maxdigits)
+	if mindigits == nil and maxdigits == nil then
+		return s
+	end
+	local sign, intpart, frac = s:match("^(%-?)(%d+)(%.?%d*)$")
+	if not intpart or frac == "." then
+		return s
+	end
+	return sign .. customhud_applydigits(intpart, mindigits, maxdigits) .. frac
+end
+
 function customhud_numbertostring(n, mindigits, maxdigits)
 	if n ~= n or n == math.huge or n == -math.huge then
 		return tostring(n)
@@ -619,14 +646,7 @@ function customhud_numbertostring(n, mindigits, maxdigits)
 			intpart, frac = s, ""
 		end
 	end
-	maxdigits = tonumber(maxdigits)
-	if maxdigits and maxdigits >= 1 and #intpart > maxdigits then
-		intpart = intpart:sub(-math.floor(maxdigits))
-	end
-	mindigits = tonumber(mindigits)
-	if mindigits and #intpart < mindigits then
-		intpart = string.rep("0", math.floor(mindigits)-#intpart) .. intpart
-	end
+	intpart = customhud_applydigits(intpart, mindigits, maxdigits)
 	local s = intpart
 	if frac ~= "" then
 		s = s .. "." .. frac
@@ -890,6 +910,10 @@ local function formatvalue(el, v, offset)
 	elseif vt == "string" then
 		if type(v) == "table" then
 			return nil
+		elseif type(v) == "number" then
+			return formatnumber(el, v) --(digits and rounding, but no number offsets: the string type's offsets concat)
+		elseif type(v) == "string" then
+			return customhud_textdigits(v, el.mindigits, el.maxdigits)
 		end
 		return tostring(v)
 	elseif vt == "table" then
@@ -903,6 +927,8 @@ local function formatvalue(el, v, offset)
 		return formatnumber(el, v, offset)
 	elseif type(v) == "table" then
 		return formattable(el, v, offset)
+	elseif type(v) == "string" then
+		return customhud_textdigits(v, el.mindigits, el.maxdigits)
 	end
 	return tostring(v)
 end
@@ -1043,19 +1069,22 @@ function customhud_concatisliteral(key)
 	return type(key) == "table" and key.text ~= nil and key[1] == nil
 end
 
---the text a concat's key holds: a text of its own as it is (with its animation numbers put in), a variable's number as
---it is, a table the same way the table type shows it. Nothing when the variable doesn't exist (or is false)
+--the text a concat's key holds: a text of its own as it is, with its tags put in (their numbers with the element's
+--digits and rounding), a variable's number with the element's digits and rounding, a table the same way the table
+--type shows it. Nothing when the variable doesn't exist (or is false)
 local function concattext(el, key)
 	if customhud_concatisliteral(key) then
-		return customhud_template(el, tostring(key.text), false) --(the digits are the value's)
+		return customhud_template(el, tostring(key.text), true)
 	end
 	local v = customhud_lookup(key)
 	if v == nil or v == false then
 		return ""
 	elseif type(v) == "number" then
-		return customhud_numbertostring(v)
+		return formatnumber(el, v) or ""
 	elseif type(v) == "table" then
 		return formattable(el, v) or ""
+	elseif type(v) == "string" then
+		return customhud_textdigits(v, el.mindigits, el.maxdigits)
 	end
 	return tostring(v)
 end
@@ -1090,6 +1119,8 @@ local function tagtext(el, v, digits)
 		return customhud_numbertostring(v)
 	elseif type(v) == "table" then
 		return formattable(el, v) or ""
+	elseif type(v) == "string" and digits then
+		return customhud_textdigits(v, el.mindigits, el.maxdigits)
 	end
 	return tostring(v)
 end
@@ -1123,7 +1154,7 @@ local function settingstext(el, set, v, isanim)
 		elseif type(v) == "table" then
 			s = formattable(fel, v, set.valueoffset)
 		else
-			s = tostring(v)
+			s = customhud_textdigits(tostring(v), fel.mindigits, fel.maxdigits)
 		end
 	end
 	if s == nil then
@@ -1240,8 +1271,10 @@ function customhud_text(el)
 	if s == nil and el.default ~= nil then
 		if type(el.default) == "number" then
 			s = formatvalue(el, el.default)
-		else
+		elseif vt == "text" then
 			s = tostring(el.default)
+		else
+			s = customhud_textdigits(tostring(el.default), el.mindigits, el.maxdigits) --(a fallback of "5" is a number too)
 		end
 		--the concats go around the fallback too, as long as it isn't empty (number offsets never change it)
 		if s and s ~= "" and vt ~= "text" and customhud_concats(el) then
