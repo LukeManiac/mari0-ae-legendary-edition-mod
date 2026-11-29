@@ -6045,6 +6045,13 @@ function updatespritebatch(camx, camy)
 	end
 	createedgewrap() --edge wrapping
 	queuespritebatchupdate = false
+	--remember which camera the shared batches were built for, so a camera that moves onto another tile column or row
+	--always rebuilds them (a batch built for a camera that was then clamped back to where the last batch was built,
+	--like respawning past the axe or a camera stopper, used to be drawn shifted)
+	if not camx and not camy then
+		spritebatchX[1] = math.floor(xscroll)
+		spritebatchY[1] = math.floor(yscroll)
+	end
 end
 
 ------------------------------------------------------------
@@ -10445,6 +10452,7 @@ function camerasnap(targetx, targety, anim, nospawn)
 		return
 	end
 	local x, y = xscroll, yscroll
+	local focus --the player the camera snapped to
 
 	if targetx and targety then
 		--just snap to target
@@ -10474,6 +10482,7 @@ function camerasnap(targetx, targety, anim, nospawn)
 			end
 		end
 		local fastestplayer = objects["player"][fastestplayer]
+		focus = fastestplayer
 		if CompletelyCenteredCamera then
 			-- fully center on the focus player so load / pipe / door land correctly
 			x = (fastestplayer.x + fastestplayer.width/2) - (width*screenzoom2)/2
@@ -10498,9 +10507,32 @@ function camerasnap(targetx, targety, anim, nospawn)
 		end
 	end
 
+	--the same boundaries the camera keeps to while playing: the axe (game_updatecamera) and the camera stoppers. A snap
+	--doesn't cross a stopper, so its collide would never push the camera back out of one it was snapped into
+	if focus then
+		x = math.min(x, mapwidth-width)
+		if axex and axex >= width and x > axex-width then
+			x = axex-width
+		end
+		x = math.max(0, x)
+		y = math.max(0, math.min(y, mapheight-height-1))
+		if objects["camerastop"] then
+			local px, py = focus.x+focus.width/2, focus.y+focus.height/2
+			for _, v in pairs(objects["camerastop"]) do
+				x, y = v:snapout(x, y, width, height, px, py)
+			end
+		end
+	end
+
 	if autoscrollx or anim then
 		xscroll = math.max(0, math.min(x, mapwidth-width))
 		splitxscroll[1] = xscroll
+	end
+	--a snap always starts camera smoothing over. camerasmoothing_restore only notices a moved camera when it isn't
+	--where it was last shown, and a snap against the map's edge or the axe lands exactly there again, so the camera
+	--from before (before dying, for example) used to be put back
+	if (autoscrollx or autoscrolly or anim) and camerasmoothingstate then
+		camerasmoothingstate["shared"] = nil
 	end
 	if autoscrolly or anim then
 		yscroll = math.max(0, math.min(y, mapheight-height-1))

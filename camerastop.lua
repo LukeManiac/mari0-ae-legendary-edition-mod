@@ -126,6 +126,38 @@ function camerastop:collide(oldx, oldy)
 	end
 end
 
+--a camera snapped straight to a spot (loading a course, coming back where you died) never crosses the stopper, so
+--collide can't stop it. This moves a camera (cx, cy, vw by vh) that overlaps the stopper out of it, to the side the
+--player (px, py, their centre) is on. Only one axis moves: the one that moves the camera least
+function camerastop:snapout(cx, cy, vw, vh, px, py)
+	if not self.power then
+		return cx, cy
+	end
+	local x1, y1, w1, h1 = self.rx, self.ry-.5, self.rw, self.rh
+	if not (x1+w1 > cx and x1 < cx+vw and y1+h1 > cy and y1 < cy+vh) then
+		return cx, cy
+	end
+	local newx, newy
+	if px < x1 then
+		newx = math.max(0, x1-vw)
+	elseif px > x1+w1 then
+		newx = math.min(math.max(0, mapwidth-vw), x1+w1)
+	end
+	if py < y1 then
+		newy = math.max(0, y1-vh)
+	elseif py > y1+h1 then
+		newy = math.min(math.max(0, mapheight-1-vh), y1+h1)
+	end
+	if newx and newy then
+		if math.abs(newx-cx) <= math.abs(newy-cy) then
+			newy = nil
+		else
+			newx = nil
+		end
+	end
+	return newx or cx, newy or cy
+end
+
 function camerastop:link()
 	while #self.r >= 3 do
 		for j, w in pairs(outputs) do

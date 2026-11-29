@@ -542,6 +542,16 @@ For anyone working with the pause menu code:
   * This covers tiles, button blocks and frozen coins.
 * A minigame's `cornerslide(x, y, player)` now runs when you slide past a tile's corner on either side. Before, it only ran on the left.
 
+**Corner clipping on objects**
+
+* Objects that act like blocks now slide you past their corners too, the same way tiles do: POW blocks, conveyor belts, snake blocks, springs (big and small), ON/OFF switch buttons, clear pipes, and flip blocks with all their variants (action blocks, ON/OFF switch blocks, propeller boxes and cannon boxes).
+  * Reaching `cornerclipdist` (0.25 of a tile) or less into one of their sides slides you past it, from either side, as long as nothing solid is beside it on that side and there's room for you there.
+  * Tiles, blocks and these objects count as solid beside it. Enemies and items don't.
+  * You slide past before the object reacts, so a POW block doesn't go off, a flip block doesn't flip, an ON/OFF switch doesn't switch and there's no bump sound.
+  * Wide objects (belts and big ON/OFF switch buttons) work from their outer sides, however wide they are.
+  * It doesn't happen while Huge or Mega, with your gravity turned by gel, inside a clear pipe, or on an object you're carrying. A belt with purple gel on its bottom still catches you, and a tiny player whose middle is under a clear pipe can still go into it.
+* For anyone working with the player code: `mario:cornerclipspan(left, right, solidleft, solidright, ignoreplatforms)` is the corner clip for anything that covers `left` to `right`. `mario:cornerclip(x, ...)` now runs it for column `x`. `mario:objectcornerclip(a, b)` is the object version: `vercollision` in `physics.lua` runs it before a player moving up touches an object, and skips the collision when it returns `true`. The objects it covers are `CORNERCLIP_GROUPS` in `mario.lua`, and what counts as solid beside them is `CORNERCLIP_SOLIDS`.
+
 **Hitting a row**
 
 * Hitting your head on a row of blocks can now hit two at once. The block under your centre is hit, and so is the one beside it if its side is `multihitdist` (0.25 of a tile, in `variables.lua`) or closer to your centre.
@@ -568,9 +578,27 @@ For anyone working with the input code:
 * `PLAYERBINDS` is the list of controls checked after jump, in order. `PLAYERPRESSACTIONS` holds what each control does to the player when it's pressed (jump wags and jumps, run fires, reload takes the portals away, and so on). Change an entry there to change what a control does on both the keyboard and a controller.
 * Letting go of jump still ends the jump, except in minigames that keep jump held and during the pit rescue bounce.
 
+#### 🎨 New Looks
+
+These have new sprites:
+
+* Goombrat
+* ON/OFF switch buttons
+* Super Leaf
+* Hammer Suit
+* Frog Suit
+* Blue Shell
+* Boomerang Flower
+
 ### 🐛 Bug Fixes
 
 * **Respawn where you died** (accessibility) now works in sublevels. Before, dying in a sublevel put you at the sublevel's start (or wherever the game starts players when it has no spawn) instead of the last solid ground you stood on. Coming back into a sublevel after a death, the game checked the spot against the sublevel number before it was set, so the spot always looked like it was in another area and was thrown away.
+* Coming back where you died (or with **respawn at previous death**) where the camera had reached a boundary (the edge of the map or the axe, usually) no longer draws some tiles in the wrong place. The tiles were built for one spot, but the camera ended up on another one the game thought they'd already been built for, so most tiles were drawn shifted while coin blocks and foreground tiles stayed in place.
+  * The tiles are now built again whenever the camera lands on another tile column or row than the one they were last built for, whatever moved it there.
+  * The camera now stops at the axe when it loads, like it does while you play. Before, it could load past the axe and get pulled back on the first frame.
+  * With **Smooth camera** (accessibility), loading a course now always starts the smoothing over. It used to only start over when the camera loaded somewhere other than where it was last shown. A camera against the edge of the map or the axe loads in exactly that spot again, so the camera from before you died was put back.
+  * A camera that would load inside a camera stopper is pushed out of it, to the side you're on. Before, it stayed inside, since stoppers only stop a camera moving into them.
+  * For anyone working with the camera code: `updatespritebatch()` now sets `spritebatchX[1]` and `spritebatchY[1]` to where it built the tiles. `camerasnap` clears `camerasmoothingstate["shared"]`. `camerastop:snapout(cx, cy, vw, vh, px, py)` moves a camera out of a stopper, towards the player at `px`, `py`, and `camerasnap` runs it for every stopper.
 * **Respawn where you died** no longer drops you straight back into the enemy that killed you. See **Respawn Invincibility** below. Enemies around the checkpoint itself are no longer cleared when you don't come back there.
   * For anyone working with the accessibility code: `accessibility_takerespawn(level)` now takes the level `startlevel` is loading (`"1-2"`, or `"1-2_3"` for a sublevel) and only gives back the respawn point when it's in that course and area.
 * With `inertiaphysics` and **Jump buffer** (accessibility) both on, jumping the moment you land on a moving object no longer doubles its speed. Before, the buffered jump happened before the object could carry you, so landing counted as landing on something stationary and the game forgot your speed already had the last object's speed in it. The next time the object carried you, its speed was added on top again. Now a landing only counts as a fresh start when you're still on the ground afterwards.

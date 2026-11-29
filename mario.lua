@@ -6996,17 +6996,17 @@ local function distancetospan(x, left, right)
 	return 0
 end
 
---corner clipping: bonking a block in column x (it covers x-1 to x) while reaching cornerclipdist or less into its side,
+--corner clipping: bonking a block that covers left to right while reaching cornerclipdist or less into its side,
 --with nothing solid beside it on that side, slides the player past its corner instead. solidleft and solidright say
---whether the blocks beside it are solid. Returns "left" or "right" if the player was moved, nil if they bonk it
-function mario:cornerclip(x, solidleft, solidright, ignoreplatforms)
+--whether something solid is beside it. Returns "left" or "right" if the player was moved, nil if they bonk it
+function mario:cornerclipspan(left, right, solidleft, solidright, ignoreplatforms)
 	if self.ceilmultihitting then
 		return nil --a block hit along with another one never moves the player
 	end
-	local leftin = self.x+self.width-(x-1) --how far the player's right side reaches into the block
-	local rightin = x-self.x --how far the player's left side reaches into the block
+	local leftin = self.x+self.width-left --how far the player's right side reaches into the block
+	local rightin = right-self.x --how far the player's left side reaches into the block
 	if leftin <= cornerclipdist and not solidleft then
-		local newx = x-1-self.width
+		local newx = left-self.width
 		if #checkrect(newx, self.y, self.width, self.height, {"exclude", self}, true, ignoreplatforms) == 0 then
 			self.x = newx
 			if self.speedx > 0 then
@@ -7015,7 +7015,7 @@ function mario:cornerclip(x, solidleft, solidright, ignoreplatforms)
 			return "left"
 		end
 	elseif rightin <= cornerclipdist and not solidright then
-		local newx = x
+		local newx = right
 		if #checkrect(newx, self.y, self.width, self.height, {"exclude", self}, true, ignoreplatforms) == 0 then
 			self.x = newx
 			if self.speedx < 0 then
@@ -7025,6 +7025,70 @@ function mario:cornerclip(x, solidleft, solidright, ignoreplatforms)
 		end
 	end
 	return nil
+end
+
+--the same for a block in column x (it covers x-1 to x)
+function mario:cornerclip(x, solidleft, solidright, ignoreplatforms)
+	return self:cornerclipspan(x-1, x, solidleft, solidright, ignoreplatforms)
+end
+
+--objects that slide the player past their corner the same way tiles do (see mario:objectcornerclip)
+local CORNERCLIP_GROUPS = {}
+for _, name in ipairs({"powblock", "belt", "snakeblock", "spring", "springgreen", "smallspring", "blocktogglebutton",
+	"flipblock", "clearpipesegment"}) do
+	CORNERCLIP_GROUPS[name] = true
+end
+
+--what counts as solid beside one of those objects: tiles, blocks and the objects themselves (not enemies or items)
+local CORNERCLIP_SOLIDS = {tile = true, buttonblock = true, frozencoin = true, tilemoving = true, portalwall = true}
+for name in pairs(CORNERCLIP_GROUPS) do
+	CORNERCLIP_SOLIDS[name] = true
+end
+
+--whether something solid to a player hitting it from below sits right beside b's bottom edge, on side "left" or "right"
+function mario:cornerclipsolidbeside(b, side)
+	local px = b.x-1/2
+	if side == "right" then
+		px = b.x+b.width
+	end
+	local out = checkrect(px, b.y+b.height-1/2, 1/2, 1/2, {"exclude", self}, true, "ignoreplatforms")
+	for i = 1, #out, 2 do
+		local w = objects[out[i]][out[i+1]]
+		if w and w ~= b and CORNERCLIP_SOLIDS[out[i]] and cancollideside(w, "down", self) then
+			return true
+		end
+	end
+	return false
+end
+
+--corner clipping for objects: physics.lua's vercollision runs this before a player moving up touches one of the
+--CORNERCLIP_GROUPS objects, so a player reaching cornerclipdist or less into its side slides past its corner before
+--the object reacts (a POW block going off, a flip block flipping, a switch being pressed...). Returns true if it did
+function mario:objectcornerclip(a, b)
+	if not CORNERCLIP_GROUPS[a] or not (b.x and b.width and b.height) then
+		return false
+	end
+	if self.dead or self.gravitydir ~= "down" or self.size == 8 or self.size == 16 or self.ceilmultihitting
+		or self.clearpipe or self.pickup == b then
+		return false
+	end
+	if a == "belt" and b.getgel and b:getgel(math.floor(self.x+self.width/2)+1) == 4 then
+		return false --purple gel on its bottom: the player sticks to it, the same as before
+	end
+	local left, right = b.x, b.x+b.width
+	local leftin, rightin = self.x+self.width-left, right-self.x
+	if leftin > cornerclipdist and rightin > cornerclipdist then
+		return false --too far under it (checked first, so the solid checks only run on a near miss)
+	end
+	if a == "clearpipesegment" then
+		local c = self.x+self.width/2
+		if c > left and c < right then
+			return false --a tiny player's centre is under it: it may be an entrance that takes them in
+		end
+	end
+	local solidleft = leftin <= cornerclipdist and self:cornerclipsolidbeside(b, "left")
+	local solidright = rightin <= cornerclipdist and self:cornerclipsolidbeside(b, "right")
+	return self:cornerclipspan(left, right, solidleft, solidright, "ignoreplatforms") ~= nil
 end
 
 --the tile in column x of row y is hit from below along with another one: spikes and lava hurt, and the block reacts

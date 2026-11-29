@@ -925,6 +925,11 @@ end
 
 function vercollision(v, t, h, g, j, i, dt, dontpush, ydir)
 	if (ydir or v.speedy) < 0 then
+		--corner clipping: a player only just reaching under the side of a POW block, belt, flip block and so on slides
+		--past its corner instead, before the object reacts to being hit (see mario:objectcornerclip)
+		if v.objectcornerclip and cancollideside(t, "down", v) and v:objectcornerclip(h, t) then
+			return false
+		end
 		--move object DOWN (because it was moving up)
 		if not cancollideside(v, "up", t)then
 		elseif t.floorcollide then
