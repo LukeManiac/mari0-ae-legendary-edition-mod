@@ -31,9 +31,8 @@
 --                        see customhud_detecttype. Something that doesn't exist, or fits no type, stays unrecognised
 --                        (older files' "int", "integer" and "float" are turned into "number" when they load, and
 --                        "array" and "dictionary" into "table")
---  prefix                put before the value text, like the "*" before the coin count
---  suffix                put after the value text
---                        (older files' additionalchars and additionalcharsatend are turned into these when they load)
+--                        (older files' prefix, suffix, additionalchars and additionalcharsatend are dropped when they
+--                        load: concats do the same job)
 --  localasset            true: images come from <mappack>/hud. Otherwise from the game's graphics
 --  position              [x, y] in game pixels. Negative x or y count from the right or bottom of the screen
 --  mindigits             numbers with fewer digits are filled with 0s at the start
@@ -50,12 +49,16 @@
 --  keyseparator          tables only: what goes between a key and its value (":" by default)
 --  group                 the name of the group the element is in (see "A group" below)
 --  tags                  settings of their own for the <var=...> and <animnumber=...> tags in a text (the text type, or
---                        a concat's text), by tag: {"<var=mariocoincount>": {"mindigits": 2, "prefix": "*"}}. Each one
---                        can have valueoffset (number offsets), prefix, suffix, mindigits, maxdigits, default and round,
---                        which work the same as the element's, on that tag's value
+--                        a concat's text), by tag: {"<var=mariocoincount>": {"mindigits": 2}}. Each one can have
+--                        valueoffset (number offsets), mindigits, maxdigits, default and round, which work the same as
+--                        the element's, on that tag's value. An older tag's prefix and suffix are written into the text
+--                        around the tag when it loads
 --
 --A group (in "groups", by name) draws a shape behind its elements, around every one of them that shows:
 --  shape                 "none" (the default), "rectangle", "rounded" or "glass" (liquid glass, like the menus)
+--  anchor                "left" (the default), "center" or "right": which part of the group sits on the x its elements'
+--                        positions give (the leftmost x for left, the rightmost for right, halfway between them for
+--                        center). The whole group, shape and elements, moves sideways to keep it there as it grows
 --  heading               a line of text at the top of the shape, above the elements (tags work in it)
 --  padding               [w, h]: game pixels of room between the elements and the shape's sides, and top and bottom
 --  color                 [r, g, b] or [r, g, b, a] (0-255): the shape's fill (black, half see-through, by default),
@@ -84,10 +87,11 @@ CUSTOMHUD_TYPES = {"auto", "number", "string", "text", "table", "image"}
 CUSTOMHUD_ALIGNS = {"left", "center", "right"}
 CUSTOMHUD_ROUNDS = {"none", "round", "floor", "ceil"}
 CUSTOMHUD_SHAPES = {"none", "rectangle", "rounded", "glass"} --a group's shape
-CUSTOMHUD_GROUPFIELDS = {"heading", "shape", "padding", "color"} --what a group can have
+CUSTOMHUD_GROUPFIELDS = {"heading", "shape", "anchor", "padding", "color"} --what a group can have
+CUSTOMHUD_GROUPANCHORS = {"left", "center", "right"} --a group's anchor
 
 --the order fields are written in, so the file stays easy to read
-local FIELDORDER = {"value", "tostring", "valueoffset", "valuetype", "prefix", "suffix", "localasset", "position", "group",
+local FIELDORDER = {"value", "tostring", "valueoffset", "valuetype", "localasset", "position", "group",
 	"mindigits", "maxdigits", "default", "round", "align", "anchor", "color", "size", "outline", "showif", "separator", "keyseparator", "tags"}
 
 local ANCHORS = {
@@ -903,39 +907,57 @@ local function formatvalue(el, v, offset)
 	return tostring(v)
 end
 
---puts the element's prefix and suffix around its text
-local function addchars(el, s)
-	if el.prefix ~= nil then
-		s = tostring(el.prefix) .. s
-	end
-	if el.suffix ~= nil then
-		s = s .. tostring(el.suffix)
-	end
-	return s
-end
-
---older files used additionalchars (and additionalcharsatend: true for the end, "both" for both ends) where they now
---use prefix and suffix. They're turned into those as the layout loads, so the next save writes the new names
+--older files could have a prefix and suffix (and before them, additionalchars and additionalcharsatend) on an element.
+--Those are dropped as the layout loads, so the next save leaves them out: concats do the same job.
+--A tag's prefix and suffix are written into the text around every use of that tag instead (the text type's value and
+--every concat's text), and taken out of the tag's settings. A tag left with no settings is taken out of tags
 function customhud_migratechars(el)
-	local chars = el.additionalchars
-	local at = el.additionalcharsatend
+	el.prefix = nil
+	el.suffix = nil
 	el.additionalchars = nil
 	el.additionalcharsatend = nil
-	if chars == nil or chars == "" then
+	if type(el.tags) ~= "table" then
 		return
 	end
-	chars = tostring(chars)
-	local atstart, atend = true, false
-	if at == "both" then
-		atend = true
-	elseif at == true or at == "end" then
-		atstart, atend = false, true
+	local affixes = {}
+	for canon, set in pairs(el.tags) do
+		if type(set) == "table" and (set.prefix ~= nil or set.suffix ~= nil) then
+			affixes[canon] = {tostring(set.prefix or ""), tostring(set.suffix or "")}
+			set.prefix = nil
+			set.suffix = nil
+			if next(set) == nil then
+				el.tags[canon] = nil
+			end
+		end
 	end
-	if atstart then
-		el.prefix = tostring(el.prefix or "") .. chars
+	if next(el.tags) == nil then
+		el.tags = nil
 	end
-	if atend then
-		el.suffix = chars .. tostring(el.suffix or "")
+	if next(affixes) == nil then
+		return
+	end
+	local function fold(text)
+		return (tostring(text):gsub("<(%a+)=([^<>]-)>", function(tag, inner)
+			local a = affixes[customhud_tagcanon(tag, inner)]
+			if a then
+				return a[1] .. "<" .. tag .. "=" .. inner .. ">" .. a[2]
+			end
+			return nil
+		end))
+	end
+	if tostring(el.valuetype):lower() == "text" and type(el.value) == "string" then
+		el.value = fold(el.value)
+	end
+	local list = customhud_offsetlist(el.valueoffset)
+	local changed = false
+	for _, o in ipairs(list) do
+		if o[1] == "concat" and customhud_concatisliteral(o[2]) then
+			o[2] = {text = fold(o[2].text)}
+			changed = true
+		end
+	end
+	if changed then
+		el.valueoffset = customhud_makeoffset(list)
 	end
 end
 
@@ -1073,7 +1095,7 @@ local function tagtext(el, v, digits)
 end
 
 --the fields a tag's settings can have, the same as the element's
-CUSTOMHUD_TAGFIELDS = {"valueoffset", "prefix", "suffix", "mindigits", "maxdigits", "default", "round"}
+CUSTOMHUD_TAGFIELDS = {"valueoffset", "mindigits", "maxdigits", "default", "round"}
 
 --a tag the way it's kept in an element's tags: "<var=" or "<animnumber=" in lowercase, then what's in it without the
 --spaces around it, then ">". "<Var= mariolives[1] >" -> "<var=mariolives[1]>"
@@ -1089,10 +1111,9 @@ function customhud_tagsettings(el, canon)
 	return nil
 end
 
---a tag's value as text with its own settings: its number offsets, digits and rounding, then its prefix and suffix
---around it. A value that doesn't exist (an animation number that isn't set, a variable that isn't there) shows the
---tag's default instead, with the prefix and suffix too. Without a default, an animation number shows 0 and a variable
---shows nothing
+--a tag's value as text with its own settings: its number offsets, digits and rounding. A value that doesn't exist (an
+--animation number that isn't set, a variable that isn't there) shows the tag's default instead. Without a default, an
+--animation number shows 0 and a variable shows nothing
 local function settingstext(el, set, v, isanim)
 	local fel = {mindigits = set.mindigits, maxdigits = set.maxdigits, round = set.round, separator = el.separator, keyseparator = el.keyseparator}
 	local s
@@ -1119,7 +1140,7 @@ local function settingstext(el, set, v, isanim)
 	if s == nil then
 		return ""
 	end
-	return addchars(set, s)
+	return s
 end
 
 --every tag in an element's texts (a text type's value, and its concats' texts), in the order they're written, without
@@ -1227,10 +1248,7 @@ function customhud_text(el)
 			s = customhud_applyconcat(el, s, el.valueoffset)
 		end
 	end
-	if s == nil then
-		return nil
-	end
-	return addchars(el, s)
+	return s
 end
 
 local function shown(el)
@@ -1248,6 +1266,14 @@ end
 -- drawing
 ------------------------------------------------------------
 
+--while this is on, elements work out where they'd go (their _bounds) without drawing anything: customhud_draw does
+--that first, so the groups' shapes can be drawn behind them
+local measuring = false
+
+--how far each anchored group's elements are moved sideways (game pixels), by group name. customhud_draw works it out
+--after measuring, so measuring itself goes by the elements' own positions
+local groupshift = {}
+
 --the element's position on the screen, in game pixels
 local function elementposition(el)
 	local x, y = 0, 0
@@ -1261,6 +1287,9 @@ local function elementposition(el)
 	if y < 0 then
 		y = height*16 + y
 	end
+	if not measuring and el.group ~= nil then
+		x = x + (groupshift[tostring(el.group)] or 0)
+	end
 	return x, y
 end
 
@@ -1271,9 +1300,6 @@ local function colour(el, fallback)
 	return fallback
 end
 
---while this is on, elements work out where they'd go (their _bounds) without drawing anything: customhud_draw does
---that first, so the groups' shapes can be drawn behind them
-local measuring = false
 
 --whether a text element (or an image's concat text) is outlined: the element's own outline, or the HUD's
 local function textoutlined(el)
@@ -1582,6 +1608,27 @@ local function drawgroups()
 	for name, bb in pairs(bounds) do
 		local g = customhud.groups[name]
 		if type(g) == "table" then
+			--an anchored group moves sideways so its middle (or right edge) sits on the x its elements' positions give:
+			--halfway between the leftmost and rightmost of them for center, the rightmost for right
+			local anchor = tostring(g.anchor or "left"):lower()
+			if anchor == "center" or anchor == "right" then
+				local minx, maxx
+				for _, el in ipairs(customhud.elements) do
+					if el.group ~= nil and tostring(el.group) == name then
+						local x = elementposition(el)
+						minx = math.min(minx or x, x)
+						maxx = math.max(maxx or x, x)
+					end
+				end
+				local dx
+				if anchor == "center" then
+					dx = (minx + maxx)/2 - (bb[1] + bb[3])/2
+				else
+					dx = maxx - bb[3]
+				end
+				groupshift[name] = dx
+				bb = {bb[1] + dx, bb[2], bb[3] + dx, bb[4]}
+			end
 			customhud.groupbounds[name] = drawgroup(name, g, bb[1], bb[2], bb[3], bb[4])
 		end
 	end
@@ -1603,6 +1650,7 @@ function customhud_draw()
 	--the groups' shapes go behind their elements, so the elements are measured first, then the shapes are drawn, then
 	--the elements
 	customhud.groupbounds = {}
+	groupshift = {}
 	if next(customhud.groups) then
 		for _, el in ipairs(customhud.elements) do
 			guardedmeasure(el)
@@ -1767,7 +1815,7 @@ customhud_editor = {
 local ED = customhud_editor
 
 --the editor's text inputs and what they hold (the offset rows' amounts aren't here, see setoffsetrows)
-local INPUTS = {"customhudvalue", "customhudgroup", "customhudheading", "customhudpadw", "customhudpadh", "customhudprefix", "customhudsuffix", "customhudx", "customhudy", "customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudstep"}
+local INPUTS = {"customhudvalue", "customhudgroup", "customhudheading", "customhudpadw", "customhudpadh", "customhudx", "customhudy", "customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudstep"}
 
 local function setinput(name, s)
 	local e = guielements[name]
@@ -2010,7 +2058,7 @@ local function slideoffset(y)
 end
 
 --works out where every row goes, from the number of offset rows: value, the offset rows, the + button under them,
---then type, prefix, suffix, pos, digits, fallback and round. Every row is 14 game pixels tall
+--then type, pos, digits, fallback and round. Every row is 14 game pixels tall
 local function layout()
 	local cx = ED.cx or 70
 	local pos, labels, glyphs = {}, {}, {}
@@ -2038,12 +2086,6 @@ local function layout()
 	pos.customhudtype, pos.customhudalign = y+1, y+1
 	labels[#labels+1] = {"type", y+2, nil, true}
 	y = y + 14
-	pos.customhudprefix = y
-	labels[#labels+1] = {"prefix", y+2}
-	y = y + 14
-	pos.customhudsuffix = y
-	labels[#labels+1] = {"suffix", y+2}
-	y = y + 14
 	pos.customhudx, pos.customhudy = y, y
 	labels[#labels+1] = {"pos", y+2, nil, true}
 	--the element's group, then that group's settings (shared by every element in it)
@@ -2053,6 +2095,9 @@ local function layout()
 	y = y + 14
 	pos.customhudshape = y+1
 	labels[#labels+1] = {"shape", y+2, nil, true, true}
+	y = y + 14
+	pos.customhudgroupanchor = y+1
+	labels[#labels+1] = {"anchor", y+2, nil, true, true}
 	y = y + 14
 	pos.customhudheading = y
 	labels[#labels+1] = {"heading", y+2, nil, true, true}
@@ -2393,7 +2438,7 @@ function customhud_toggletostring(var)
 	guielements["customhudtostring"].var = (var == true)
 end
 
---what the formatting fields (offsets, prefix, suffix, digits, fallback and round) are editing: the element, or the
+--what the formatting fields (offsets, digits, fallback and round) are editing: the element, or the
 --settings of the tag picked in the edit dropdown (an empty table while that tag has none)
 local function edittarget(el)
 	if ED.editing then
@@ -2407,16 +2452,6 @@ local ELEMENTONLY = {"customhudvalue", "customhudtype", "customhudalign", "custo
 
 --puts the formatting of t (the element, or a tag's settings) into the formatting fields
 local function fillformatting(t)
-	if t.prefix ~= nil then
-		setinput("customhudprefix", tostring(t.prefix))
-	else
-		setinput("customhudprefix", "")
-	end
-	if t.suffix ~= nil then
-		setinput("customhudsuffix", tostring(t.suffix))
-	else
-		setinput("customhudsuffix", "")
-	end
 	setinput("customhudmindigits", numtext(tonumber(t.mindigits)))
 	setinput("customhudmaxdigits", numtext(tonumber(t.maxdigits)))
 	if t.default ~= nil then
@@ -2441,19 +2476,6 @@ end
 local function readformatting(t, textdefault)
 	--the offsets, done one after another (see customhud_makeoffset for how they're saved)
 	t.valueoffset = customhud_makeoffset(readoffsets(t))
-
-	local prefix = guielements["customhudprefix"].value
-	if prefix == "" then
-		t.prefix = nil
-	else
-		t.prefix = prefix
-	end
-	local suffix = guielements["customhudsuffix"].value
-	if suffix == "" then
-		t.suffix = nil
-	else
-		t.suffix = suffix
-	end
 
 	t.mindigits = tonumber(guielements["customhudmindigits"].value)
 	t.maxdigits = tonumber(guielements["customhudmaxdigits"].value)
@@ -2485,7 +2507,7 @@ local function readformatting(t, textdefault)
 end
 
 --the group fields that are the group's own (shared by every element in it), not the element's
-local GROUPFIELDS = {"customhudshape", "customhudheading", "customhudpadw", "customhudpadh"}
+local GROUPFIELDS = {"customhudshape", "customhudgroupanchor", "customhudheading", "customhudpadw", "customhudpadh"}
 
 --puts the settings of the group called name into the group fields (empty for no name, or a group without any)
 local function fillgroup(name)
@@ -2499,6 +2521,7 @@ local function fillgroup(name)
 		setinput("customhudheading", "")
 	end
 	guielements["customhudshape"].var = indexof(CUSTOMHUD_SHAPES, tostring(g.shape or "none"):lower(), 1)
+	guielements["customhudgroupanchor"].var = indexof(CUSTOMHUD_GROUPANCHORS, tostring(g.anchor or "left"):lower(), 1)
 	local padw, padh = grouppadding(g)
 	if g.padding == nil then
 		setinput("customhudpadw", "")
@@ -2531,6 +2554,12 @@ local function readgroup(name)
 	else
 		g.shape = shape
 	end
+	local anchor = CUSTOMHUD_GROUPANCHORS[guielements["customhudgroupanchor"].var]
+	if anchor == "left" then
+		g.anchor = nil
+	else
+		g.anchor = anchor
+	end
 	local padw = tonumber(guielements["customhudpadw"].value)
 	local padh = tonumber(guielements["customhudpadh"].value)
 	if (padw and padw ~= 0) or (padh and padh ~= 0) then
@@ -2554,6 +2583,7 @@ local function fillfields()
 		end
 		guielements["customhudtostring"].var = false
 		guielements["customhudshape"].var = 1
+		guielements["customhudgroupanchor"].var = 1
 		ED.groupname = ""
 		ED.editing = nil
 		ED.offsetmode = currentmode()
@@ -2834,7 +2864,7 @@ function customhud_addelement()
 		notice.new("Duplicated element " .. (insertat-1), nil, 2)
 		return
 	end
-	--a new element starts empty: no value, no offset, auto type, left, no prefix or suffix, at (0, 0), no digits,
+	--a new element starts empty: no value, no offset, auto type, left, at (0, 0), no digits,
 	--no fallback and no rounding
 	local el = {position = {0, 0}}
 	local insertat = #customhud.elements+1
@@ -2901,7 +2931,7 @@ function customhud_editorload()
 	end
 
 	--labels go in the left column, the fields after the longest one
-	local labelkeys = {"edit", "value", "offset", "type", "group", "shape", "heading", "padding", "prefix", "suffix", "pos", "digits", "fallback", "round"}
+	local labelkeys = {"edit", "value", "offset", "type", "group", "shape", "anchor", "heading", "padding", "pos", "digits", "fallback", "round"}
 	local longest = 0
 	for _, k in ipairs(labelkeys) do
 		longest = math.max(longest, utf8.len(TEXT[k] or k))
@@ -2947,20 +2977,19 @@ function customhud_editorload()
 	guielements["customhudoffsetadd"].textcolor = {0, 200, 0}
 	guielements["customhudtype"] = guielement:new("dropdown", cx, 0, 6, dropdownfunc("customhudtype"), 1, unpack(CUSTOMHUD_TYPES))
 	guielements["customhudalign"] = guielement:new("dropdown", cx+67, 0, 6, dropdownfunc("customhudalign"), 1, unpack(CUSTOMHUD_ALIGNS))
-	local affixwidth = math.max(4, math.min(16, math.floor((right-cx-5)/8)))
-	guielements["customhudprefix"] = guielement:new("input", cx, 0, affixwidth, nil, "", 16)
-	guielements["customhudsuffix"] = guielement:new("input", cx, 0, affixwidth, nil, "", 16)
+	local fieldwidth = math.max(4, math.min(16, math.floor((right-cx-5)/8)))
 	guielements["customhudx"] = guielement:new("input", cx, 0, 5, nil, "", 8)
 	guielements["customhudy"] = guielement:new("input", cx+58, 0, 5, nil, "", 8)
 	guielements["customhudmindigits"] = guielement:new("input", cx, 0, 3, nil, "", 3)
 	guielements["customhudmaxdigits"] = guielement:new("input", cx+42, 0, 3, nil, "", 3)
-	--the group (with autocomplete for every group name there is), and the group's shape, heading and padding
-	guielements["customhudgroup"] = guielement:new("input", cx, 0, affixwidth, nil, "", 30)
+	--the group (with autocomplete for every group name there is), and the group's shape, anchor, heading and padding
+	guielements["customhudgroup"] = guielement:new("input", cx, 0, fieldwidth, nil, "", 30)
 	guielements["customhudshape"] = guielement:new("dropdown", cx, 0, 9, dropdownfunc("customhudshape"), 1, unpack(CUSTOMHUD_SHAPES))
-	guielements["customhudheading"] = guielement:new("input", cx, 0, affixwidth, nil, "", 60)
+	guielements["customhudgroupanchor"] = guielement:new("dropdown", cx, 0, 6, dropdownfunc("customhudgroupanchor"), 1, unpack(CUSTOMHUD_GROUPANCHORS))
+	guielements["customhudheading"] = guielement:new("input", cx, 0, fieldwidth, nil, "", 60)
 	guielements["customhudpadw"] = guielement:new("input", cx, 0, 3, nil, "", 4)
 	guielements["customhudpadh"] = guielement:new("input", cx+42, 0, 3, nil, "", 4)
-	guielements["customhuddefault"] = guielement:new("input", cx, 0, affixwidth, nil, "", 30)
+	guielements["customhuddefault"] = guielement:new("input", cx, 0, fieldwidth, nil, "", 30)
 	guielements["customhudround"] = guielement:new("dropdown", cx, 0, 5, dropdownfunc("customhudround"), 1, unpack(CUSTOMHUD_ROUNDS))
 	guielements["customhudround"].dropup = true --(near the bottom of the column: its list opens upwards)
 	guielements["customhudstep"] = guielement:new("input", cx+68, 0, 4, nil, "", 6)
@@ -3031,7 +3060,7 @@ function customhud_offsetamountused(i)
 end
 
 --the elements that scroll with the column and are switched on whenever an element is selected
-local FIELDS = {"customhudediting", "customhudvalue", "customhudtype", "customhudalign", "customhudprefix", "customhudsuffix", "customhudx", "customhudy",
+local FIELDS = {"customhudediting", "customhudvalue", "customhudtype", "customhudalign", "customhudx", "customhudy",
 	"customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudround", "customhudstep"}
 
 --switches the offset rows on and off with the type and each row's method (they can change at any time)
@@ -4535,10 +4564,9 @@ function customhud_editordraw()
 		guielements["customhudheading"]:draw()
 		guielements["customhudpadw"]:draw()
 		guielements["customhudpadh"]:draw()
+		guielements["customhudgroupanchor"]:draw() --(under shape, so it's drawn first: an open shape list goes over it)
 		guielements["customhudshape"]:draw()
 		love.graphics.pop()
-		guielements["customhudprefix"]:draw()
-		guielements["customhudsuffix"]:draw()
 		guielements["customhudmindigits"]:draw()
 		guielements["customhudmaxdigits"]:draw()
 		guielements["customhuddefault"]:draw()

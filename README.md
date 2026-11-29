@@ -431,7 +431,6 @@ It can be written in three ways:
 {
     "value": "mariocoincount",
     "valuetype": "number",
-    "prefix": "*",
     "localasset": false,
     "position": [24, 16],
     "mindigits": 2,
@@ -471,7 +470,7 @@ It can be written in three ways:
       * The text is centred up and down on the picture, and touches it with no gap (put a space in the text for one).
       * It's drawn the way a text element is: in the element's `color`, or the HUD colour without one, with its `outline` (or **hud outline**), and at its `size`, the same as the picture's scale. `align` doesn't move it.
       * Tags in it work the same as in any concat, with the element's `tags` settings, and the **edit** dropdown lists them.
-      * It only shows while the picture does (the value's picture, or the `default` one). `prefix` and `suffix` still do nothing on an image.
+      * It only shows while the picture does (the value's picture, or the `default` one).
       * The element's place, for its group's shape and the Course Maker's red frame, covers the picture and both texts.
 * `tostring`: `true` turns the value into its text, then only concats (see **Concat** above): a number still gets its `mindigits`, `maxdigits` and `round` first, and a table is shown the way the `"table"` type shows it. Number offsets aren't done. It makes no difference with the `"string"` type (which always concats), `"text"` or `"image"`.
 * `valuetype`: `"number"`, `"string"`, `"table"`, `"image"` or `"text"`. Left out (**auto**), it's worked out from what's entered, and the element then works exactly as if that type were set:
@@ -483,10 +482,8 @@ It can be written in three ways:
   * `"table"` shows every key of a table with its value, as `key:value`, each on its own line (`separator` puts something else between them, and `keyseparator` changes the `:`). Lists and tables with names work the same way: `{"coins": 5, "lives": 3}` shows `coins:5` with `lives:3` on the line under it, and the list `mariolives` (3 lives for player 1 and 5 for player 2) shows `1:3` and `2:5` on two lines. With `"separator": " "`, they're all on one line again, `1:3 2:5`. Number keys come first, smallest first, then names in alphabetical order. Only numbers, text and `true` or `false` are shown: a value that's a table of its own is left out. Numbers in it follow `mindigits`, `maxdigits`, `round` and `valueoffset` one by one.
   * Earlier v1.6.0 layouts could use `"array"` and `"dictionary"`. Those still work: they're turned into `"table"` when the layout loads, and the next save from the Course Maker writes `"table"`. An old `"array"` now shows its keys too, like any other table.
   * Older layouts could use `"int"` (or `"integer"`) and `"float"`. Those still work: they're turned into `"number"` when the layout loads, and the next save from the Course Maker writes `"number"`. An `"int"` rounded down by itself, so one without a `round` of its own (or with `"round": false`) gets `"round": "floor"`.
-* `prefix`: put before the value, like the `*` before the coin count.
-* `suffix`: put after the value, like `" pts"` after a score.
-  * Both go around the `default` too, when that's what shows.
-  * Older layouts used `additionalchars` with `additionalcharsatend` (`true` for the end, `"both"` for both ends). Those still work: they're turned into `prefix` and `suffix` when the layout loads, and the next save from the Course Maker writes the new names.
+* `prefix` and `suffix` are gone. Text before or after a value is a concat now (see **Concat** above), or part of a `"text"` element's text, like `"*<var=mariocoincount>"`.
+  * An older layout's `prefix` and `suffix` (and the even older `additionalchars` and `additionalcharsatend`) are dropped when it loads, so the next save from the Course Maker leaves them out. Nothing is put in their place, so add a concat to an element that needs its text back.
 * `localasset`: `true` takes the image from the mappack's `hud` folder. Otherwise it comes from the game's graphics (`graphics/SMB/` first, then `graphics/`).
 * `position`: `[x, y]` in game pixels, where 400x224 is the whole screen. They can have decimals, which show at window scales above 1. A negative x or y counts from the right or bottom of the screen, so `[-16, 16]` is 16 pixels from the right edge whatever the screen's width.
 * `mindigits`: a number with fewer digits than this is filled with 0s at the start. `2` makes 7 into `07`.
@@ -513,14 +510,14 @@ A few more fields, which the Course Maker keeps but doesn't show:
 * A text with more than one line (a table, one item a line) is drawn a line at a time, 10 pixels apart (times `size`). With `align`, each line is lined up on its own: `"center"` centres every line on `position`, and `"right"` ends every line there.
 * `keyseparator`: what goes between a table's keys and their values. `:` by default.
 * `group`: the name of the group the element is in (see **Groups** below).
-* `tags`: settings of their own for the tags in the element's texts (a text type's value, and its concats' texts), so each `<var=...>` and `<animnumber=...>` in them can be shown its own way. It's a table by tag, and each tag can have `valueoffset` (number offsets), `prefix`, `suffix`, `mindigits`, `maxdigits`, `default` and `round`, which work the same as the element's, on that tag's value:
+* `tags`: settings of their own for the tags in the element's texts (a text type's value, and its concats' texts), so each `<var=...>` and `<animnumber=...>` in them can be shown its own way. It's a table by tag, and each tag can have `valueoffset` (number offsets), `mindigits`, `maxdigits`, `default` and `round`, which work the same as the element's, on that tag's value:
 
   ```json
   {
       "value": "coins <var=mariocoincount>  score <var=marioscore>  stars <animnumber=stars>",
       "valuetype": "text",
       "tags": {
-          "<var=mariocoincount>": {"prefix": "*", "mindigits": 2},
+          "<var=mariocoincount>": {"mindigits": 2},
           "<var=marioscore>": {"mindigits": 6},
           "<animnumber=stars>": {"valueoffset": ["add", 1], "default": "none"}
       }
@@ -528,8 +525,9 @@ A few more fields, which the Course Maker keeps but doesn't show:
   ```
 
   * A tag is written in `tags` with `var` or `animnumber` in lowercase and no spaces around what's in it: `<Var= mariolives[1] >` in the text uses the settings under `"<var=mariolives[1]>"`. Every use of the same tag in the element shares them.
-  * A tag with settings uses only its own digits and rounding, not the element's (or, in a concat, the value's). Its `prefix` and `suffix` go around its value, and around its `default` too.
+  * A tag with settings uses only its own digits and rounding, not the element's (or, in a concat, the value's).
   * A `default` shows when the tag's value doesn't exist: a variable that isn't there, or an animation number that isn't set. Without one, a variable shows nothing and an animation number shows `0`, the same as a tag without settings.
+  * Tags don't have a `prefix` or `suffix` any more: write the text around the tag instead. An older layout's tag `prefix` and `suffix` are moved into the text when it loads, around every use of that tag (in a `"text"` value and in every concat's text), and taken out of the tag's settings. `"coins <var=mariocoincount>"` with a tag `prefix` of `*` becomes `"coins *<var=mariocoincount>"`, so it still shows `coins *07`. The one difference is that the moved text now shows even when the tag has nothing to show. A tag with no settings left is taken out of `tags`.
   * A tag's offsets are always number offsets.
 
 A text showing `mariotime` (or `hudtime`) turns red and pulses with **Low time warning** (accessibility), the same as the default HUD's timer.
@@ -545,13 +543,21 @@ Elements with the same `group` are a group. A group can have a shape behind its 
         "scores": {"shape": "rounded", "padding": 3, "color": [0, 0, 64, 160]}
     },
     "elements": [
-        {"value": "<var=mariocoincount>", "prefix": "*", "position": [16, 16], "group": "status"},
-        {"value": "<var=mariolives[1]>", "prefix": "lives ", "position": [16, 26], "group": "status"}
+        {"value": "*<var=mariocoincount>", "valuetype": "text", "position": [16, 16], "group": "status"},
+        {"value": "lives <var=mariolives[1]>", "valuetype": "text", "position": [16, 26], "group": "status"}
     ]
 }
 ```
 
 * `shape`: `"none"` (the default: no shape), `"rectangle"`, `"rounded"` (a rectangle with rounded corners) or `"glass"` (liquid glass, the same as the menus').
+* `anchor`: `"left"` (the default), `"center"` or `"right"`. It says which part of the group stays on the x its elements' positions give, so the group can grow or shrink around that point instead of always growing to the right.
+  * `"center"` keeps the middle of the group halfway between the leftmost and rightmost x of its elements' positions. With every element at the same x (a column of lines, say), that's just their x, so `[200, 16]` and `[200, 26]` make a group centred on 200, however wide its texts get.
+  * `"right"` keeps the right edge of the group on the rightmost x of its elements' positions.
+  * `"left"` doesn't move anything: the elements are where their positions say, the same as before.
+  * The whole group moves sideways together, its shape and every element in it, so the elements keep their places in the group. It only moves sideways: up and down is still each element's own y.
+  * It goes by every element in the group, shown or not, so an element hidden by `showif` doesn't move the point. How wide the group is only counts the elements that show.
+  * It works out the group's width every frame, so a centred group stays centred while a number in it gets more digits.
+  * It works with no `shape` too, to centre or right-align a few elements together.
 * `heading`: a line of text at the top of the shape, above the group's elements, lined up with their left edge. It uses the HUD's colour and outline, and `<var=...>` and `<animnumber=...>` tags work in it.
 * `padding`: `[w, h]`, the game pixels of room between the elements and the shape's left and right sides (`w`) and its top and bottom (`h`). A single number is both.
 * `color`: `[r, g, b]` or `[r, g, b, a]`, from 0 to 255. It's the fill of a rectangle or a rounded one (black, half see-through, by default), or the tint of the glass.
@@ -602,19 +608,19 @@ Some things the default HUD shows aren't a single variable, so they can be used 
 The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen**.
 
 * The dropdown at the top picks an element. Next to it, **+** adds a new one after it, **x** deletes it, and **↑** and **↓** move it up and down the list. Elements lower in the list are drawn on top.
-* Holding **Ctrl** while pressing **+** duplicates the selected element instead of adding an empty one. The copy has everything the element has (its value, type, offsets, prefix, suffix, position, digits, fallback, rounding, tags, group and the rest), goes right after it in the list, and is selected, with a notice saying which element was duplicated. Without an element selected, **Ctrl** and **+** adds an empty one, the same as **+**.
-* A new element starts empty: no value, no offset, **auto** type, aligned left, no prefix or suffix, at (0, 0), no digits, no fallback and no rounding. It doesn't show anything until it has a value.
+* Holding **Ctrl** while pressing **+** duplicates the selected element instead of adding an empty one. The copy has everything the element has (its value, type, offsets, position, digits, fallback, rounding, tags, group and the rest), goes right after it in the list, and is selected, with a notice saying which element was duplicated. Without an element selected, **Ctrl** and **+** adds an empty one, the same as **+**.
+* A new element starts empty: no value, no offset, **auto** type, aligned left, at (0, 0), no digits, no fallback and no rounding. It doesn't show anything until it has a value.
 * **type** lists **auto**, **number**, **string**, **text**, **table** and **image**.
   * With **auto** picked, its header shows the type the value is detected as, in light blue (**number**, **string**, **table** or **image**), and just **auto** while it's unrecognised. The list itself always says **auto**.
   * The fields go by the detected type too: a value detected as a text or a picture gets concat rows, and one detected as a picture has **convert to string** greyed out.
-* Under it are the selected element's fields: **edit**, **value**, **convert to string**, **offset**, **type** and alignment, **prefix**, **suffix**, **pos** (x and y), **digits** (min and max), **fallback** (the `default`) and **round**, with the step after the `*`. The **round** list opens upwards, since it's at the bottom of the panel. **local asset** is the `localasset` checkbox, next to **save hud**.
+* Under it are the selected element's fields: **edit**, **value**, **convert to string**, **offset**, **type** and alignment, **pos** (x and y), **digits** (min and max), **fallback** (the `default`) and **round**, with the step after the `*`. The **round** list opens upwards, since it's at the bottom of the panel. **local asset** is the `localasset` checkbox, next to **save hud**.
 * The fields scroll, so there's room for as many offsets as you like. The element picker above them and **save hud** under them stay where they are.
   * A scrollbar on the right of the fields shows where you are. Its handle is as tall as the part that shows, and at least 30 pixels, the same as a long dropdown's. Drag it to scroll.
   * The mouse wheel scrolls the fields while the mouse is over them, the same way a long dropdown's list scrolls: 100 screen pixels a notch (`DROPDOWN_WHEEL_PIXELS`), sliding there in up to 0.2 seconds. While a dropdown or the value field's suggestions are open, the wheel goes to them instead.
   * Fields scrolled out of view are cut off at the edges of the scrolling part, and can't be clicked there.
   * Sideways wheel turns (a touchpad, or a wheel that tilts) never count as a click anywhere in the tab, so they can't press a button or pick an option from an open dropdown.
   * When something in the fields is wider than the column (a concat row, whose entry is as wide as the value field), a sideways scrollbar shows along the bottom of the fields, and the fields end just above it. It works the same as the one on the right, with its handle as wide as the part that shows (at least 30 pixels), easing to its new width when that changes. It runs from where the labels start to just before the scrollbar on the right, and the fields are cut off just inside the panel's border, so neither goes over it. Scroll sideways with a touchpad or a wheel that tilts, or hold **Shift** and use the mouse wheel, over the fields or over the scrollbar. Everything in the fields moves with it, labels included. Once nothing is wider than the column, it goes, and the fields scroll back to their left edge.
-* **edit**, at the top of the fields, picks what the formatting fields (**offset**, **prefix**, **suffix**, **digits**, **fallback** and **round**) are for: **element** (the element itself, the default), or one of the element's tags.
+* **edit**, at the top of the fields, picks what the formatting fields (**offset**, **digits**, **fallback** and **round**) are for: **element** (the element itself, the default), or one of the element's tags.
   * It lists every `<var=...>` and `<animnumber=...>` in the element's texts (the value with the text type, and every concat row's entry), in the order they're written, once each. After them come any tags that still have settings but aren't written anywhere now, so their settings can be seen and cleared.
   * Picking a tag fills the formatting fields with that tag's settings (or leaves them empty while it has none), and everything typed in them goes to the tag. The offset rows are number rows for a tag, whatever the element's type. **value**, **convert to string**, **type**, alignment, **pos** and **local asset** are the element's own, so they're greyed out, and can't be used, until **element** is picked again.
   * A tag with nothing set is left out of `tags` when it's saved, and an element whose tags have nothing set has no `tags` at all.
@@ -680,10 +686,10 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
   * The highlight glides to where its suggestion is and fades in and out, the same as in a dropdown, so it trails a little behind while the list scrolls.
 * Under **pos** are the element's group and that group's settings:
   * **group** is the element's `group`. It has **autocomplete** too: every group name there is (every group with settings, and every group an element is in), with how many elements are in each in grey. With nothing typed, it lists them all. Picking one puts it in.
-  * **shape**, **heading** and **padding** (w and h, after the `x`) are the group's, not the element's, so every element in the group shares them: changing them changes the group's shape around all of them. Typing another group name fills them with that group's settings.
+  * **shape**, **anchor** (**left**, **center** or **right**, under **shape**), **heading** and **padding** (w and h, after the `x`) are the group's, not the element's, so every element in the group shares them: changing them changes the group's shape around all of them. Typing another group name fills them with that group's settings.
   * They're greyed out, and can't be used, while **group** is empty. A group left with nothing set is taken out of `groups` (unless it has a `color`, which only the file sets).
   * **group** and the group's settings are greyed out while a tag is being edited, like the element's other fields.
-  * Their labels are the new `"group"`, `"shape"`, `"heading"` and `"padding"` keys in the language files, translated into every language the game has.
+  * Their labels are the new `"group"`, `"shape"`, `"anchor"`, `"heading"` and `"padding"` keys in the language files, translated into every language the game has.
 * Changes show straight away, in the preview and in the course behind the editor. Nothing is written until **save hud** is pressed. A red `*` next to it means there are unsaved changes.
 * **hide default hud** is `replacedefault`.
 * **open folder** opens the mappack's `hud` folder, and makes it if it isn't there.
@@ -692,7 +698,7 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
 * Dropping a `.png` onto the tab copies it into the `hud` folder. It replaces the picture of the selected element if that's an image, and otherwise becomes a new image element.
 * Saving with no elements left removes `hudlayout.json`, so the default HUD comes back.
 * **save text** on the other text tabs doesn't touch the custom HUD, and doesn't drop unsaved changes to it.
-* Every label is translated into every language the game has.
+* Every label is translated into every language the game has. The **prefix** and **suffix** fields are gone, along with their `"prefix"` and `"suffix"` keys in every language file.
 
 #### 🎚️ Scrollbar Handles
 
@@ -712,7 +718,7 @@ For anyone working with the HUD code:
 * `customhud_active()` says whether there's a custom HUD to draw right now (never in the daily challenge or minigames).
 * `customhud_update(dt)` moves the image animations along. `game_update` and the menu run it next to the coin animation.
 * `customhud_lookup(key)` reads a variable key, `customhud_text(element)` gives the text an element shows, and `customhud_numbertostring(n, mindigits, maxdigits)` formats a number.
-* `customhud_migratechars(element)` turns an element's `additionalchars` and `additionalcharsatend` into `prefix` and `suffix`. `customhud_migratetype(element)` turns `"int"`, `"integer"` and `"float"` into `"number"`, and `"array"`, `"dictionary"` and `"dict"` into `"table"`. `customhud_load` runs both on every element.
+* `customhud_migratechars(element)` drops an element's `prefix`, `suffix`, `additionalchars` and `additionalcharsatend`, and moves its tags' `prefix` and `suffix` into the text around those tags. `customhud_migratetype(element)` turns `"int"`, `"integer"` and `"float"` into `"number"`, and `"array"`, `"dictionary"` and `"dict"` into `"table"`. `customhud_load` runs both on every element.
 * `CUSTOMHUD_TYPES` lists the types in the order the Course Maker shows them.
 * `customhud_error(err)` shows an error as a red notice, wrapped to at most `CUSTOMHUD_ERRORWIDTH` (40) characters a line, once until `customhud_load` runs again. `customhud_draw()` draws every element on its own, so one that errors doesn't stop the rest. Every `customhud_` function the rest of the game calls (loading, saving, updating, drawing and the whole Course Maker tab) is wrapped the same way at the end of `customhud.lua`. A draw that errors pops everything it pushed and clears the scissor, so the rest of the frame draws as usual.
 * `customhud_concats(element)` says whether an element's offsets concat (the `"string"` or `"image"` type, or `tostring`). An image's concats go through `customhud_applyconcat` around a marker character, and the text on either side of it is drawn left and right of the picture by `drawimageelement`. `drawtextline` and `textlines` draw and measure text for both text and image elements. `customhud_applyconcat(element, s, valueoffset)` does every concat in a valueoffset to the text `s`, and `customhud_applyoffset` leaves concats out. In `customhud_offsetlist`, a concat is `{"concat", key, where}`.
@@ -731,7 +737,8 @@ For anyone working with the HUD code:
 * `customhud_animnumbername(s)` gives the name in an animation number tag (or `nil`), `customhud_animnumber(name)` gives that animation number (from `animationnumbers`, or `nil` when it isn't set), and `customhud_animtext(element, s)` puts the animation numbers into a text. `customhud_lookup` reads tags too, so they work wherever a variable key does. `customhud_animnumbernames()` lists the names for the suggestions, from the loaded `animations` and `animationnumbers`.
 * The suggestions only offer what the type can show: `accepts(v, vt)` says whether a type can show a value, and `offers(v, vt, depth, budget)` whether a value is worth suggesting (it can be shown, or leads to something that can, up to `OFFERDEPTH` (3) levels down, looking at no more than `OFFERBUDGET` (400) values). The root names are worked out once a second for each type.
 * `customhud_detecttype(element)` works out an auto element's type (or `nil` while it's unrecognised), and `customhud_elementtype(element)` gives the type an element is shown as: its `valuetype`, or the detected one. Drawing, `customhud_text` and `customhud_concats` all go by `customhud_elementtype`, and the Course Maker's fields by `editortype()`.
-* `customhud.groups` holds the groups' settings by name, and `customhud_groupnames()` lists every group name there is, with how many elements are in each. `customhud_draw()` measures every element first (with `measuring` on, its draw functions work out `_bounds` without drawing), then draws the groups' shapes, then the elements. `customhud.groupbounds` holds where each group's shape was last drawn. `CUSTOMHUD_SHAPES` lists the shapes in the order the Course Maker shows them.
+* `customhud.groups` holds the groups' settings by name, and `customhud_groupnames()` lists every group name there is, with how many elements are in each. `customhud_draw()` measures every element first (with `measuring` on, its draw functions work out `_bounds` without drawing), then draws the groups' shapes, then the elements. `customhud.groupbounds` holds where each group's shape was last drawn. `CUSTOMHUD_SHAPES` lists the shapes in the order the Course Maker shows them, and `CUSTOMHUD_GROUPANCHORS` the anchors.
+* A group's `anchor` is worked out in `drawgroups()`, after measuring: it keeps how far each anchored group moves in `groupshift` (by group name), and `elementposition(el)` adds it to the x of every element in that group, except while measuring. `customhud_draw()` empties it at the start of every frame. The anchor's dropdown in the Course Maker is the GUI element `customhudgroupanchor`, one of `GROUPFIELDS`.
 * `customhud_scankey(text)` reads `var[n1][n2]` text: it gives the root, the finished parts, the text of a bracket that isn't closed yet (or `nil`), and whether it's written right. `customhud_keytext(path)` turns `{"var", n1, n2}` back into `var[n1][n2]`.
 * `customhud_autocompletekeypressed(key)` gives the value field's suggestions the first go at Up, Down, Tab, Enter and Escape. `love.keypressed` runs it before the GUI elements get the key. `CUSTOMHUD_AUTOCOMPLETE_ROWS` (8) is how many suggestions show at once.
 * `customhud_editor.ac.marquee` holds the suggestions that are scrolling or easing back, by their place in the list, each with how far it's scrolled (`offset`), what it's doing (`phase`: `"right"`, `"waitright"`, `"left"` or `"waitleft"`) and how long it has waited. It's emptied whenever the list of suggestions changes. The text is cut to its row and faded by a small shader that works the same way as `guiglass.beginround`, from screen coordinates, so it follows the list's pop and jelly. Without shader support, long suggestions are cut short with a `.` like before.
