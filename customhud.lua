@@ -22,6 +22,9 @@
 --                        puts the text before, after or around the value. The text is {"text": "..."}, shown as it's
 --                        written, with <var=key> and <animnumber=name> tags in it put in:
 --                        ["concat", {"text": "'s lives: <var=mariolives[1]>"}, "end"]
+--                        An image's offsets always concat: start's text is drawn on the left of the picture and end's
+--                        on its right, centred up and down on it, so ["concat", {"text": "*<var=mariocoincount>"}, "end"]
+--                        draws the picture, then *12
 --  tostring              true: the value is turned into its text (numbers with their digits and rounding), and the
 --                        offsets only concat. The string type always works this way
 --  valuetype             "number", "string", "text", "table" or "image". Left out (auto): worked out from what's entered,
@@ -1006,9 +1009,11 @@ function customhud_elementtype(el)
 	return customhud_detecttype(el)
 end
 
---whether an element's offsets concat (the string type, detected or picked, or tostring) instead of changing a number
+--whether an element's offsets concat (the string or image type, detected or picked, or tostring) instead of changing
+--a number. An image's concats are drawn as text beside the picture
 function customhud_concats(el)
-	return customhud_elementtype(el) == "string" or el.tostring == true
+	local vt = customhud_elementtype(el)
+	return vt == "string" or vt == "image" or el.tostring == true
 end
 
 --whether a concat's key is a text of its own, {text = "..."}, instead of a variable key
@@ -1270,6 +1275,92 @@ end
 --that first, so the groups' shapes can be drawn behind them
 local measuring = false
 
+--whether a text element (or an image's concat text) is outlined: the element's own outline, or the HUD's
+local function textoutlined(el)
+	if el.outline ~= nil then
+		return (el.outline == true)
+	end
+	return hudoutlined()
+end
+
+--one line of text with its left edge at lx. Only the characters that can be on the screen are drawn: a line far longer
+--than the screen is wide (or one that's off it altogether) costs nothing for the part that isn't seen
+local function drawtextline(line, lx, ly, size, c, outlined)
+	local charw = 8*size
+	local len = utf8.len(line) or #line
+	local first = math.max(1, math.floor((-charw - lx)/charw) + 1)
+	local last = math.min(len, math.ceil((width*16 - lx)/charw) + 1)
+	local onscreen = ly + 10*size > 0 and ly < height*16
+	if line ~= "" and onscreen and first <= last then
+		local part = line
+		if first > 1 or last < len then
+			part = utf8.sub(line, first, last)
+		end
+		local px = lx + (first-1)*charw
+		if outlined then
+			properprintFbackground(part, px*scale, ly*scale, true, c, size)
+		else
+			properprintF(part, px*scale, ly*scale, size)
+		end
+	end
+end
+
+--a text split into its lines (at most CUSTOMHUD_MAXLINES), and how wide the widest one is
+local function textlines(s, size)
+	local lines = {}
+	for line in (s .. "\n"):gmatch("(.-)\n") do
+		lines[#lines+1] = line
+		if #lines >= CUSTOMHUD_MAXLINES then
+			break
+		end
+	end
+	local w = 0
+	for _, line in ipairs(lines) do
+		w = math.max(w, (utf8.len(line) or #line)*8*size)
+	end
+	return lines, w
+end
+
+--the texts an image's concats put before and after it: start goes on the left of the picture and end on its right
+--(both on both sides). Done one after another, the same as a string's concats, so a later start goes in front
+local CONCATMARK = "\0"
+local function imageconcats(el)
+	local list = customhud_offsetlist(el.valueoffset)
+	local any = false
+	for _, o in ipairs(list) do
+		if o[1] == "concat" then
+			any = true
+			break
+		end
+	end
+	if not any then
+		return "", ""
+	end
+	local s = customhud_applyconcat(el, CONCATMARK, el.valueoffset)
+	local at = s:find(CONCATMARK, 1, true)
+	return s:sub(1, at-1), s:sub(at+1)
+end
+
+--an image's concat text, drawn with its left edge at lx and centred up and down on the picture (top and h). Returns
+--its width and height
+local function drawimagetext(el, s, lx, top, h, size)
+	if s == "" then
+		return 0, 0
+	end
+	local lines, w = textlines(s, size)
+	local th = (#lines-1)*10*size + 8*size
+	if not measuring then
+		local outlined = textoutlined(el)
+		local c = colour(el, hudtextcolor)
+		local ty = top + (h - th)/2
+		love.graphics.setColor(c)
+		for i, line in ipairs(lines) do
+			drawtextline(line, lx, ty + (i-1)*10*size, size, c, outlined)
+		end
+	end
+	return w, th
+end
+
 local function drawimageelement(el, x, y)
 	local img, key, name = getimage(el.value, el.localasset == true)
 	if not img and el.default ~= nil then
@@ -1303,7 +1394,24 @@ local function drawimageelement(el, x, y)
 			love.graphics.draw(img, x*scale, y*scale, 0, size*scale, size*scale, w*anchor[1], h*anchor[2])
 		end
 	end
-	return x-w*anchor[1]*size, y-h*anchor[2]*size, w*size, h*size
+	local ileft, itop, iw, ih = x-w*anchor[1]*size, y-h*anchor[2]*size, w*size, h*size
+	local left, top, right, bottom = ileft, itop, ileft + iw, itop + ih
+	--the concats: their text on either side of the picture, centred up and down on it
+	local before, after = imageconcats(el)
+	if before ~= "" then
+		local _, bw = textlines(before, size)
+		local _, bh = drawimagetext(el, before, ileft - bw, itop, ih, size)
+		left = ileft - bw
+		top = math.min(top, itop + (ih - bh)/2)
+		bottom = math.max(bottom, itop + (ih + bh)/2)
+	end
+	if after ~= "" then
+		local aw, ah = drawimagetext(el, after, ileft + iw, itop, ih, size)
+		right = ileft + iw + aw
+		top = math.min(top, itop + (ih - ah)/2)
+		bottom = math.max(bottom, itop + (ih + ah)/2)
+	end
+	return left, top, right-left, bottom-top
 end
 
 local function drawtextelement(el, x, y)
@@ -1315,17 +1423,7 @@ local function drawtextelement(el, x, y)
 	--a text with new lines in it (a table, one item a line) is drawn a line at a time, 10 pixels apart, each line lined
 	--up on its own with align
 	--only the first CUSTOMHUD_MAXLINES lines: the rest can't be on the screen
-	local lines = {}
-	for line in (s .. "\n"):gmatch("(.-)\n") do
-		lines[#lines+1] = line
-		if #lines >= CUSTOMHUD_MAXLINES then
-			break
-		end
-	end
-	local w = 0
-	for _, line in ipairs(lines) do
-		w = math.max(w, (utf8.len(line) or #line)*8*size)
-	end
+	local lines, w = textlines(s, size)
 	local align = el.align
 	local left = x
 	if align == "center" then
@@ -1333,10 +1431,7 @@ local function drawtextelement(el, x, y)
 	elseif align == "right" then
 		left = x - w
 	end
-	local outlined = hudoutlined()
-	if el.outline ~= nil then
-		outlined = (el.outline == true)
-	end
+	local outlined = textoutlined(el)
 	local c = colour(el, hudtextcolor)
 	local path = keypath(el.value)
 	if path and (path[1] == "mariotime" or path[1] == "hudtime") then
@@ -1357,26 +1452,7 @@ local function drawtextelement(el, x, y)
 		elseif align == "right" then
 			lx = x - lw
 		end
-		local ly = y + (i-1)*10*size
-		--only the characters that can be on the screen are drawn: a line far longer than the screen is wide (or one
-		--that's off it altogether) costs nothing for the part that isn't seen
-		local charw = 8*size
-		local len = utf8.len(line) or #line
-		local first = math.max(1, math.floor((-charw - lx)/charw) + 1)
-		local last = math.min(len, math.ceil((width*16 - lx)/charw) + 1)
-		local onscreen = ly + 10*size > 0 and ly < height*16
-		if line ~= "" and onscreen and first <= last then
-			local part = line
-			if first > 1 or last < len then
-				part = utf8.sub(line, first, last)
-			end
-			local px = lx + (first-1)*charw
-			if outlined then
-				properprintFbackground(part, px*scale, ly*scale, true, c, size)
-			else
-				properprintF(part, px*scale, ly*scale, size)
-			end
-		end
+		drawtextline(line, lx, y + (i-1)*10*size, size, c, outlined)
 	end
 	return left, y, w, (#lines-1)*10*size + 8*size
 end
@@ -2133,8 +2209,8 @@ local function setoffsetrows(n, method)
 	layout()
 end
 
---which kind of offsets the rows are for right now: "concat" with the string type, or with convert to string ticked
---(not for text and image, which have no offsets), otherwise "number"
+--which kind of offsets the rows are for right now: "concat" with the string or image type (an image's concats are
+--text drawn beside it), or with convert to string ticked (not for text, which has no offsets), otherwise "number"
 --the type the editor goes by: the type dropdown's, or with auto, the type the element's value is detected as ("auto"
 --while it's unrecognised)
 local function editortype()
@@ -2151,8 +2227,8 @@ local function currentmode()
 		return "number" --(a tag's offsets are always number offsets)
 	end
 	local vt = editortype()
-	if vt == "string" then
-		return "concat"
+	if vt == "string" or vt == "image" then
+		return "concat" --(an image's concats are text drawn beside it)
 	elseif vt ~= "text" and vt ~= "image" and guielements["customhudtostring"].var == true then
 		return "concat"
 	end
@@ -2932,10 +3008,10 @@ function customhud_editorload()
 	ED.justfilled = true
 end
 
---whether the offset field can be used: only numbers have an offset, so not with the string, text and image types
+--whether the offset field can be used: not with the text type. The string and image types' offsets concat
 function customhud_offsetavailable()
 	local vt = editortype()
-	return vt ~= "text" and vt ~= "image" --(the string type's offsets concat)
+	return vt ~= "text"
 end
 
 --whether convert to string can be used: not with the string type (its offsets always concat), text or image
@@ -4420,7 +4496,7 @@ function customhud_editordraw()
 		local ox, oy, ow, oh = love.graphics.getScissor()
 		love.graphics.setScissor(ED.viewleft*scale, ED.viewtop*scale, (ED.barx-ED.viewleft)*scale, (ED.viewbottom-ED.viewtop)*scale)
 		love.graphics.setColor(255, 255, 255)
-		--the offsets are greyed out where they do nothing (string, text and image)
+		--the offsets are greyed out where they do nothing (text)
 		local offsetavailable = customhud_offsetavailable()
 		for _, l in ipairs(ED.rowlabels) do
 			local ungrouped = l[5] and guielements["customhudgroup"].value == ""
