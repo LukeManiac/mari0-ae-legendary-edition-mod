@@ -429,8 +429,7 @@ It can be written in three ways:
 {
     "value": "mariocoincount",
     "valuetype": "number",
-    "additionalchars": "*",
-    "additionalcharsatend": false,
+    "prefix": "*",
     "localasset": false,
     "position": [24, 16],
     "mindigits": 2,
@@ -458,8 +457,10 @@ It can be written in three ways:
 * `valuetype`: `"number"`, `"int"`, `"float"`, `"string"`, `"array"`, `"image"` or `"text"`. Left out, it's worked out from the value: numbers are numbers, text is text and lists are arrays.
   * `"int"` rounds down by itself, unless `round` says otherwise.
   * `"array"` puts the list's items one after another, with a space between them (`separator` changes it). Numbers in it follow `mindigits`, `maxdigits` and `round` one by one.
-* `additionalchars`: put at the start of the value, like the `*` before the coin count.
-* `additionalcharsatend`: `true` puts `additionalchars` at the end instead, and `"both"` at both the start and the end.
+* `prefix`: put before the value, like the `*` before the coin count.
+* `suffix`: put after the value, like `" pts"` after a score.
+  * Both go around the `default` too, when that's what shows.
+  * Older layouts used `additionalchars` with `additionalcharsatend` (`true` for the end, `"both"` for both ends). Those still work: they're turned into `prefix` and `suffix` when the layout loads, and the next save from the Course Maker writes the new names.
 * `localasset`: `true` takes the image from the mappack's `hud` folder. Otherwise it comes from the game's graphics (`graphics/SMB/` first, then `graphics/`).
 * `position`: `[x, y]` in game pixels, where 400x224 is the whole screen. They can have decimals, which show at window scales above 1. A negative x or y counts from the right or bottom of the screen, so `[-16, 16]` is 16 pixels from the right edge whatever the screen's width.
 * `mindigits`: a number with fewer digits than this is filled with 0s at the start. `2` makes 7 into `07`.
@@ -528,7 +529,7 @@ Some things the default HUD shows aren't a single variable, so they can be used 
 The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen**.
 
 * The dropdown at the top picks an element. Next to it, **+** adds a new one after it (a coin counter, to start from), **x** deletes it, and **↑** and **↓** move it up and down the list. Elements lower in the list are drawn on top.
-* Under it are the selected element's fields: **value**, **offset**, **type** and alignment, **chars** and where they go (**start**, **end** or **both**), **pos** (x and y), **digits** (min and max), **fallback** (the `default`) and **round**, with the step after the `*`. **local asset** is the `localasset` checkbox.
+* Under it are the selected element's fields: **value**, **offset**, **type** and alignment, **prefix**, **suffix**, **pos** (x and y), **digits** (min and max), **fallback** (the `default`) and **round**, with the step after the `*`. The **round** list opens upwards, since it's at the bottom of the panel. **local asset** is the `localasset` checkbox, next to **save hud**.
 * **offset** is a dropdown of the methods (**none**, **add**, **subtract**, **multiply**, **divide**, **reverse**, **abs**, **sqrt**, **mod**, **pow**, **min** and **max**), with the amount after it. The amount only shows for methods that use one. The whole row is greyed out, and can't be used, while the type is **string**, **text** or **image**, since those never have an offset. It's saved the shortest way: **add** as just the amount, **reverse**, **abs** and **sqrt** as their name, and the rest as `["method", amount]`.
 * Indexed keys are typed as `var[n1][n2][n3]` and saved as `["var", n1, n2, n3]`. For example, `mariolives[1]` is saved as `["mariolives", 1]`, and `objects[player][1][key]` as `["objects", "player", 1, "key"]`. The field shows a saved key the same way when it's loaded again.
   * A part is a number when it looks like one, and a name otherwise. Quotes make it a name whatever it looks like: `var["1"]` is the name `"1"`.
@@ -559,6 +560,7 @@ For anyone working with the HUD code:
 * `customhud_active()` says whether there's a custom HUD to draw right now (never in the daily challenge or minigames).
 * `customhud_update(dt)` moves the image animations along. `game_update` and the menu run it next to the coin animation.
 * `customhud_lookup(key)` reads a variable key, `customhud_text(element)` gives the text an element shows, and `customhud_numbertostring(n, mindigits, maxdigits)` formats a number.
+* `customhud_migratechars(element)` turns an element's `additionalchars` and `additionalcharsatend` into `prefix` and `suffix`. `customhud_load` runs it on every element.
 * `customhud_applyoffset(n, valueoffset)` does an offset to a number. `customhud_offsetspec(valueoffset)` gives its method and amount, and `customhud_offsetunary(method)` says whether a method works without an amount. `CUSTOMHUD_OFFSETS` lists the methods in the order the Course Maker shows them.
 * `customhud_save()` writes `hudlayout.json` with its fields in a fixed order. Fields starting with `_` (like the `_bounds` the preview uses) are never written.
 * `customhud_editorload()`, `customhud_editoractivate()`, `customhud_editorupdate(dt)`, `customhud_editordraw()`, `customhud_editormousepressed(x, y, button)` and `customhud_filedropped(file)` run the Course Maker tab.

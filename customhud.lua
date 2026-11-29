@@ -16,8 +16,9 @@
 --                        ["subtract", 1], ["divide", 4], ["mod", 10], ["pow", 2], ["min", 99] and ["max", 0] use the
 --                        amount, and "reverse" (times -1), "abs" and "sqrt" need none. Never used on default
 --  valuetype             "number", "int", "float", "string", "text", "array" or "image". Left out: worked out from the value
---  additionalchars       put at the start of the value text
---  additionalcharsatend  true: put at the end instead. "both": at both ends
+--  prefix                put before the value text, like the "*" before the coin count
+--  suffix                put after the value text
+--                        (older files' additionalchars and additionalcharsatend are turned into these when they load)
 --  localasset            true: images come from <mappack>/hud. Otherwise from the game's graphics
 --  position              [x, y] in game pixels. Negative x or y count from the right or bottom of the screen
 --  mindigits             numbers with fewer digits are filled with 0s at the start
@@ -50,11 +51,10 @@ CUSTOMHUD_QUADTIME = 0.1 --how long a frame lasts when quads.json has frames but
 
 CUSTOMHUD_TYPES = {"auto", "number", "int", "float", "string", "text", "array", "image"}
 CUSTOMHUD_ALIGNS = {"left", "center", "right"}
-CUSTOMHUD_CHARSAT = {"start", "end", "both"}
 CUSTOMHUD_ROUNDS = {"none", "round", "floor", "ceil"}
 
 --the order fields are written in, so the file stays easy to read
-local FIELDORDER = {"value", "valueoffset", "valuetype", "additionalchars", "additionalcharsatend", "localasset", "position",
+local FIELDORDER = {"value", "valueoffset", "valuetype", "prefix", "suffix", "localasset", "position",
 	"mindigits", "maxdigits", "default", "round", "align", "anchor", "color", "size", "outline", "showif", "separator"}
 
 local ANCHORS = {
@@ -176,6 +176,7 @@ function customhud_load(force)
 		end
 		for _, el in ipairs(list) do
 			if type(el) == "table" then
+				customhud_migratechars(el)
 				table.insert(customhud.elements, el)
 			end
 		end
@@ -590,19 +591,40 @@ local function formatvalue(el, v, offset)
 	return tostring(v)
 end
 
+--puts the element's prefix and suffix around its text
 local function addchars(el, s)
+	if el.prefix ~= nil then
+		s = tostring(el.prefix) .. s
+	end
+	if el.suffix ~= nil then
+		s = s .. tostring(el.suffix)
+	end
+	return s
+end
+
+--older files used additionalchars (and additionalcharsatend: true for the end, "both" for both ends) where they now
+--use prefix and suffix. They're turned into those as the layout loads, so the next save writes the new names
+function customhud_migratechars(el)
 	local chars = el.additionalchars
+	local at = el.additionalcharsatend
+	el.additionalchars = nil
+	el.additionalcharsatend = nil
 	if chars == nil or chars == "" then
-		return s
+		return
 	end
 	chars = tostring(chars)
-	local at = el.additionalcharsatend
+	local atstart, atend = true, false
 	if at == "both" then
-		return chars .. s .. chars
+		atend = true
 	elseif at == true or at == "end" then
-		return s .. chars
+		atstart, atend = false, true
 	end
-	return chars .. s
+	if atstart then
+		el.prefix = tostring(el.prefix or "") .. chars
+	end
+	if atend then
+		el.suffix = chars .. tostring(el.suffix or "")
+	end
 end
 
 --the text an element shows, or nil when there's nothing to show
@@ -905,7 +927,7 @@ customhud_editor = {
 local ED = customhud_editor
 
 --the editor's text inputs and what they hold
-local INPUTS = {"customhudvalue", "customhudoffset", "customhudchars", "customhudx", "customhudy", "customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudstep"}
+local INPUTS = {"customhudvalue", "customhudoffset", "customhudprefix", "customhudsuffix", "customhudx", "customhudy", "customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudstep"}
 
 local function setinput(name, s)
 	local e = guielements[name]
@@ -1083,18 +1105,16 @@ local function fillfields()
 	end
 	guielements["customhudtype"].var = indexof(CUSTOMHUD_TYPES, vt, 1)
 	guielements["customhudalign"].var = indexof(CUSTOMHUD_ALIGNS, el.align, 1)
-	if el.additionalchars ~= nil then
-		setinput("customhudchars", tostring(el.additionalchars))
+	if el.prefix ~= nil then
+		setinput("customhudprefix", tostring(el.prefix))
 	else
-		setinput("customhudchars", "")
+		setinput("customhudprefix", "")
 	end
-	local at = "start"
-	if el.additionalcharsatend == true or el.additionalcharsatend == "end" then
-		at = "end"
-	elseif el.additionalcharsatend == "both" then
-		at = "both"
+	if el.suffix ~= nil then
+		setinput("customhudsuffix", tostring(el.suffix))
+	else
+		setinput("customhudsuffix", "")
 	end
-	guielements["customhudcharsat"].var = indexof(CUSTOMHUD_CHARSAT, at, 1)
 	local x, y = 0, 0
 	if type(el.position) == "table" then
 		x, y = tonumber(el.position[1]) or 0, tonumber(el.position[2]) or 0
@@ -1210,19 +1230,17 @@ local function readfields()
 		el.align = align
 	end
 
-	local chars = guielements["customhudchars"].value
-	if chars == "" then
-		el.additionalchars = nil
+	local prefix = guielements["customhudprefix"].value
+	if prefix == "" then
+		el.prefix = nil
 	else
-		el.additionalchars = chars
+		el.prefix = prefix
 	end
-	local at = CUSTOMHUD_CHARSAT[guielements["customhudcharsat"].var]
-	if at == "end" then
-		el.additionalcharsatend = true
-	elseif at == "both" then
-		el.additionalcharsatend = "both"
+	local suffix = guielements["customhudsuffix"].value
+	if suffix == "" then
+		el.suffix = nil
 	else
-		el.additionalcharsatend = nil
+		el.suffix = suffix
 	end
 
 	--a half-typed position ("", "-") keeps the last one
@@ -1298,7 +1316,7 @@ function customhud_selectelement(i)
 end
 
 function customhud_addelement()
-	local el = {value = "mariocoincount", valuetype = "number", additionalchars = "*", mindigits = 2, position = {16, 16}}
+	local el = {value = "mariocoincount", valuetype = "number", prefix = "*", mindigits = 2, position = {16, 16}}
 	local insertat = #customhud.elements+1
 	if ED.selected > 0 then
 		insertat = ED.selected+1
@@ -1367,7 +1385,7 @@ function customhud_editorload()
 	end
 
 	--labels go in the left column, the fields after the longest one
-	local labelkeys = {"value", "offset", "type", "chars", "pos", "digits", "fallback", "round"}
+	local labelkeys = {"value", "offset", "type", "prefix", "suffix", "pos", "digits", "fallback", "round"}
 	local longest = 0
 	for _, k in ipairs(labelkeys) do
 		longest = math.max(longest, utf8.len(TEXT[k] or k))
@@ -1392,16 +1410,17 @@ function customhud_editorload()
 	guielements["customhudoffset"] = guielement:new("input", cx+82, 87, 5, nil, "", 12)
 	guielements["customhudtype"] = guielement:new("dropdown", cx, 102, 6, dropdownfunc("customhudtype"), 1, unpack(CUSTOMHUD_TYPES))
 	guielements["customhudalign"] = guielement:new("dropdown", cx+67, 102, 6, dropdownfunc("customhudalign"), 1, unpack(CUSTOMHUD_ALIGNS))
-	guielements["customhudchars"] = guielement:new("input", cx, 115, 6, nil, "", 16)
-	guielements["customhudcharsat"] = guielement:new("dropdown", cx+58, 116, 5, dropdownfunc("customhudcharsat"), 1, unpack(CUSTOMHUD_CHARSAT))
-	guielements["customhudx"] = guielement:new("input", cx, 129, 5, nil, "", 8)
-	guielements["customhudy"] = guielement:new("input", cx+58, 129, 5, nil, "", 8)
-	guielements["customhudmindigits"] = guielement:new("input", cx, 143, 3, nil, "", 3)
-	guielements["customhudmaxdigits"] = guielement:new("input", cx+42, 143, 3, nil, "", 3)
-	guielements["customhuddefault"] = guielement:new("input", cx, 157, math.max(4, math.min(16, math.floor((right-cx-5)/8))), nil, "", 30)
-	guielements["customhudround"] = guielement:new("dropdown", cx, 172, 5, dropdownfunc("customhudround"), 1, unpack(CUSTOMHUD_ROUNDS))
-	guielements["customhudstep"] = guielement:new("input", cx+68, 171, 4, nil, "", 6)
-	guielements["customhudlocal"] = guielement:new("checkbox", 10, 187, customhud_togglelocal, false, TEXT["local asset"])
+	local affixwidth = math.max(4, math.min(16, math.floor((right-cx-5)/8)))
+	guielements["customhudprefix"] = guielement:new("input", cx, 115, affixwidth, nil, "", 16)
+	guielements["customhudsuffix"] = guielement:new("input", cx, 129, affixwidth, nil, "", 16)
+	guielements["customhudx"] = guielement:new("input", cx, 143, 5, nil, "", 8)
+	guielements["customhudy"] = guielement:new("input", cx+58, 143, 5, nil, "", 8)
+	guielements["customhudmindigits"] = guielement:new("input", cx, 157, 3, nil, "", 3)
+	guielements["customhudmaxdigits"] = guielement:new("input", cx+42, 157, 3, nil, "", 3)
+	guielements["customhuddefault"] = guielement:new("input", cx, 171, math.max(4, math.min(16, math.floor((right-cx-5)/8))), nil, "", 30)
+	guielements["customhudround"] = guielement:new("dropdown", cx, 186, 5, dropdownfunc("customhudround"), 1, unpack(CUSTOMHUD_ROUNDS))
+	guielements["customhudround"].dropup = true --(near the bottom of the panel: its list opens upwards)
+	guielements["customhudstep"] = guielement:new("input", cx+68, 185, 4, nil, "", 6)
 
 	--right column
 	guielements["customhudreplace"] = guielement:new("checkbox", 228, 58, customhud_setreplacedefault, customhud.replacedefault, TEXT["hide default hud"])
@@ -1411,6 +1430,9 @@ function customhud_editorload()
 	guielements["customhudsave"] = guielement:new("button", 10, 201, TEXT["save hud"], customhud_save, 2)
 	guielements["customhudsave"].bordercolor = {255, 0, 0}
 	guielements["customhudsave"].bordercolorhigh = {255, 127, 127}
+	--local asset sits next to save hud, after the red * that marks unsaved changes
+	local save = guielements["customhudsave"]
+	guielements["customhudlocal"] = guielement:new("checkbox", save.x+save.width+7+16, 204, customhud_togglelocal, false, TEXT["local asset"])
 
 	for name in pairs(guielements) do
 		if name:sub(1, 9) == "customhud" and name ~= "customhudtexttab" then
@@ -1468,7 +1490,7 @@ function customhud_editoractivate()
 	guielements["customhudremove"].active = has
 	guielements["customhudup"].active = has and ED.selected > 1
 	guielements["customhuddown"].active = has and ED.selected < #customhud.elements
-	for _, name in ipairs({"customhudvalue", "customhudtype", "customhudalign", "customhudchars", "customhudcharsat", "customhudx", "customhudy",
+	for _, name in ipairs({"customhudvalue", "customhudtype", "customhudalign", "customhudprefix", "customhudsuffix", "customhudx", "customhudy",
 		"customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudround", "customhudstep", "customhudlocal"}) do
 		guielements[name].active = has
 	end
@@ -2109,13 +2131,14 @@ function customhud_editordraw()
 		love.graphics.setColor(255, 255, 255)
 		label("value", 10, 75)
 		label("type", 10, 104)
-		label("chars", 10, 117)
-		label("pos", 10, 131)
-		label("digits", 10, 145)
-		properprintF("-", (cx+31)*scale, 145*scale)
-		label("fallback", 10, 159)
-		label("round", 10, 174)
-		properprintF("*", (cx+58)*scale, 174*scale)
+		label("prefix", 10, 117)
+		label("suffix", 10, 131)
+		label("pos", 10, 145)
+		label("digits", 10, 159)
+		properprintF("-", (cx+31)*scale, 159*scale)
+		label("fallback", 10, 173)
+		label("round", 10, 188)
+		properprintF("*", (cx+58)*scale, 188*scale)
 		--the offset is greyed out where it does nothing (string, text and image). Its amount only shows for the
 		--ways that use one
 		local offsetavailable = customhud_offsetavailable()
@@ -2135,7 +2158,8 @@ function customhud_editordraw()
 		love.graphics.setColor(255, 255, 255)
 
 		guielements["customhudvalue"]:draw()
-		guielements["customhudchars"]:draw()
+		guielements["customhudprefix"]:draw()
+		guielements["customhudsuffix"]:draw()
 		guielements["customhudx"]:draw()
 		guielements["customhudy"]:draw()
 		guielements["customhudmindigits"]:draw()
@@ -2145,7 +2169,6 @@ function customhud_editordraw()
 		guielements["customhudlocal"]:draw()
 		--dropdowns last, so a closed one never sits under an input
 		guielements["customhudround"]:draw()
-		guielements["customhudcharsat"]:draw()
 		guielements["customhudalign"]:draw()
 		guielements["customhudtype"]:draw()
 	else
