@@ -12,6 +12,8 @@
 --An element:
 --  value                 an image name (valuetype "image"), a literal text (valuetype "text") or a variable key:
 --                        "mariocoincount", ["mariolives", 1] (the 1st of mariolives) or "objects.player.1.key".
+--                        Plain names work for the usual ones: "score", "coins", "lives", "time", "world", "level",
+--                        "keys" and "health" (player 1's, the same as the default HUD shows)
 --                        "<animnumber=name>" is the mappack's animation number called name, and "<var=key>" is the
 --                        variable key. Both tags can go anywhere in a literal text (and a concat's text) too
 --  valueoffset           numbers only: changes the value before it's rounded and shown. 2.5 adds 2.5. ["multiply", 2],
@@ -40,7 +42,11 @@
 --  default               used when the value doesn't exist (nil or false)
 --  round                 false, true, "floor", "ceil", 5 (to the nearest 1/5) or [5, "floor"]
 --  align                 text only: "left" (default), "center" or "right"
---  anchor                images only: overrides the quadanchor from quads.json
+--  anchor                "topleft", "center", "bottomright" and so on: which part of the element sits on its position.
+--                        Images: overrides the quadanchor from quads.json. Text: worked out from the text as it's shown,
+--                        after mindigits, maxdigits and round, so "5" with 3 mindigits is anchored as "005". Without
+--                        an anchor, a text's top sits on its y and align places it sideways. With one, align lines up
+--                        each line inside the text (and goes by the anchor's side when it isn't set)
 --  color                 [r, g, b] (0-255). Text defaults to the mappack's HUD colour, images to white
 --  size                  text size or image scale (1 by default)
 --  outline               true or false: overrides the HUD outline for this text
@@ -59,7 +65,10 @@
 --  anchor                "left" (the default), "center" or "right": which part of the group sits on the x its elements'
 --                        positions give (the leftmost x for left, the rightmost for right, halfway between them for
 --                        center). The whole group, shape and elements, moves sideways to keep it there as it grows
---  heading               a line of text at the top of the shape, above the elements (tags work in it)
+--  heading               a line of text at the top of the shape, above the elements (tags work in it). A heading wider
+--                        than the elements makes the group wider to fit it
+--  headinganchor         "left" (the default), "center" or "right": where the heading sits along the top of the group.
+--                        A heading that widens the group widens it away from this side (both ways for center)
 --  padding               [w, h]: game pixels of room between the elements and the shape's sides, and top and bottom
 --  color                 [r, g, b] or [r, g, b, a] (0-255): the shape's fill (black, half see-through, by default),
 --                        or the glass's tint
@@ -87,8 +96,9 @@ CUSTOMHUD_TYPES = {"auto", "number", "string", "text", "table", "image"}
 CUSTOMHUD_ALIGNS = {"left", "center", "right"}
 CUSTOMHUD_ROUNDS = {"none", "round", "floor", "ceil"}
 CUSTOMHUD_SHAPES = {"none", "rectangle", "rounded", "glass"} --a group's shape
-CUSTOMHUD_GROUPFIELDS = {"heading", "shape", "anchor", "padding", "color"} --what a group can have
+CUSTOMHUD_GROUPFIELDS = {"heading", "headinganchor", "shape", "anchor", "padding", "color"} --what a group can have
 CUSTOMHUD_GROUPANCHORS = {"left", "center", "right"} --a group's anchor
+CUSTOMHUD_HEADINGANCHORS = {"left", "center", "right"} --where a group's heading sits
 
 --the order fields are written in, so the file stays easy to read
 local FIELDORDER = {"value", "tostring", "valueoffset", "valuetype", "localasset", "position", "group",
@@ -450,6 +460,17 @@ local COMPUTED = {
 		return nil
 	end,
 }
+
+--plain names for the usual HUD values, so "score" works without knowing it's marioscore in the game. They're suggested
+--in the value field the same as any other value. (None of them is a variable of the game's own)
+COMPUTED.score = function() return marioscore end
+COMPUTED.coins = function() return mariocoincount end
+COMPUTED.lives = COMPUTED.hudlives
+COMPUTED.time = COMPUTED.hudtime
+COMPUTED.world = COMPUTED.hudworld
+COMPUTED.level = function() return mariolevel end
+COMPUTED.keys = COMPUTED.hudkeys
+COMPUTED.health = COMPUTED.hudhealth
 
 --a key's path: "mariocoincount" -> {"mariocoincount"}, "objects.player.1.key" -> {"objects", "player", 1, "key"},
 --["mariolives", 1] stays as it is
@@ -1473,6 +1494,18 @@ local function drawimageelement(el, x, y)
 	return left, top, right-left, bottom-top
 end
 
+--how far along a line of text its x is, by align
+local ALIGNAT = {left = 0, center = 0.5, right = 1}
+
+--a text element's anchor ({ax, ay}, the same as an image's), or nil without one: then align alone places it, with its
+--top on y
+local function textanchor(el)
+	if type(el.anchor) == "string" then
+		return ANCHORS[el.anchor:lower()]
+	end
+	return nil
+end
+
 local function drawtextelement(el, x, y)
 	local s = customhud_text(el)
 	if not s or s == "" then
@@ -1482,38 +1515,42 @@ local function drawtextelement(el, x, y)
 	--a text with new lines in it (a table, one item a line) is drawn a line at a time, 10 pixels apart, each line lined
 	--up on its own with align
 	--only the first CUSTOMHUD_MAXLINES lines: the rest can't be on the screen
+	--s already has its digits (mindigits, maxdigits and round), so the size here is the size of what's shown, and the
+	--anchor goes by that
 	local lines, w = textlines(s, size)
-	local align = el.align
-	local left = x
-	if align == "center" then
-		left = x - w/2
-	elseif align == "right" then
-		left = x - w
+	local h = (#lines-1)*10*size + 8*size
+	--how far along a line its x is: 0 for left, 0.5 for center, 1 for right
+	local alignat = ALIGNAT[el.align]
+	local left, top = x, y
+	local anchor = textanchor(el)
+	if anchor then
+		--the whole text is placed by its anchor, and each line is lined up inside it with align (or the anchor's own
+		--side, without one)
+		alignat = alignat or anchor[1]
+		left, top = x - w*anchor[1], y - h*anchor[2]
+	else
+		alignat = alignat or 0
+		left = x - w*alignat
 	end
+	local linex = left + w*alignat --where each line's align point goes
 	local outlined = textoutlined(el)
 	local c = colour(el, hudtextcolor)
 	local path = keypath(el.value)
-	if path and (path[1] == "mariotime" or path[1] == "hudtime") then
+	if path and (path[1] == "mariotime" or path[1] == "hudtime" or path[1] == "time") then
 		local timecolour = accessibility_timecolour() --low time warning (accessibility)
 		if timecolour then
 			c = timecolour
 		end
 	end
 	if measuring then
-		return left, y, w, (#lines-1)*10*size + 8*size
+		return left, top, w, h
 	end
 	love.graphics.setColor(c)
 	for i, line in ipairs(lines) do
 		local lw = (utf8.len(line) or #line)*8*size
-		local lx = x
-		if align == "center" then
-			lx = x - lw/2
-		elseif align == "right" then
-			lx = x - lw
-		end
-		drawtextline(line, lx, y + (i-1)*10*size, size, c, outlined)
+		drawtextline(line, linex - lw*alignat, top + (i-1)*10*size, size, c, outlined)
 	end
-	return left, y, w, (#lines-1)*10*size + 8*size
+	return left, top, w, h
 end
 
 function customhud_drawelement(el)
@@ -1576,13 +1613,48 @@ local function grouppadding(g)
 	return tonumber(p) or 0, tonumber(p) or 0
 end
 
---draws a group's shape (and heading) around the bounds of its elements that show, l, t to r, b (game pixels)
+--a group's heading as the text it shows (tags filled in), and how wide it is in game pixels. nil without a heading
+local function groupheading(g)
+	if g.heading == nil or tostring(g.heading) == "" then
+		return nil, 0
+	end
+	local heading = customhud_template({}, tostring(g.heading), false)
+	if heading == nil or tostring(heading) == "" then
+		return nil, 0
+	end
+	heading = tostring(heading)
+	return heading, (utf8.len(heading) or #heading)*8
+end
+
+--a group's headinganchor: "left", "center" or "right"
+local function groupheadinganchor(g)
+	local a = tostring(g.headinganchor or "left"):lower()
+	if a == "center" or a == "right" then
+		return a
+	end
+	return "left"
+end
+
+--the bounds l, r made wide enough for a heading hw wide, growing away from the heading's anchor (both ways for center)
+local function fitheading(g, l, r, hw)
+	local extra = hw - (r - l)
+	if extra <= 0 then
+		return l, r
+	end
+	local a = groupheadinganchor(g)
+	if a == "center" then
+		return l - extra/2, r + extra/2
+	elseif a == "right" then
+		return l - extra, r
+	end
+	return l, r + extra
+end
+
+--draws a group's shape (and heading) around the bounds of its elements that show, l, t to r, b (game pixels). The
+--bounds are already wide enough for the heading (see fitheading)
 local function drawgroup(name, g, l, t, r, b)
 	local padw, padh = grouppadding(g)
-	local heading
-	if g.heading ~= nil and tostring(g.heading) ~= "" then
-		heading = customhud_template({}, tostring(g.heading), false)
-	end
+	local heading, hw = groupheading(g)
 	local headh = 0
 	if heading then
 		headh = 10 --the heading line, and a gap under it
@@ -1610,11 +1682,18 @@ local function drawgroup(name, g, l, t, r, b)
 		guiglass.panel(x*scale, y*scale, w*scale, h*scale, math.min(4, w/2, h/2)*scale, options)
 	end
 	if heading then
+		local hx = l
+		local a = groupheadinganchor(g)
+		if a == "center" then
+			hx = (l + r)/2 - hw/2
+		elseif a == "right" then
+			hx = r - hw
+		end
 		love.graphics.setColor(hudtextcolor)
 		if hudoutlined() then
-			properprintFbackground(heading, l*scale, (t - headh)*scale, true, hudtextcolor, 1)
+			properprintFbackground(heading, hx*scale, (t - headh)*scale, true, hudtextcolor, 1)
 		else
-			properprintF(heading, l*scale, (t - headh)*scale, 1)
+			properprintF(heading, hx*scale, (t - headh)*scale, 1)
 		end
 	end
 	return {x, y, w, h}
@@ -1641,6 +1720,10 @@ local function drawgroups()
 	for name, bb in pairs(bounds) do
 		local g = customhud.groups[name]
 		if type(g) == "table" then
+			--a heading wider than the elements widens the group first, so anchoring goes by the whole shape
+			local _, hw = groupheading(g)
+			local fl, fr = fitheading(g, bb[1], bb[3], hw)
+			bb = {fl, bb[2], fr, bb[4]}
 			--an anchored group moves sideways so its middle (or right edge) sits on the x its elements' positions give:
 			--halfway between the leftmost and rightmost of them for center, the rightmost for right
 			local anchor = tostring(g.anchor or "left"):lower()
@@ -2132,7 +2215,7 @@ local function layout()
 	pos.customhudgroupanchor = y+1
 	labels[#labels+1] = {"anchor", y+2, nil, true, true}
 	y = y + 14
-	pos.customhudheading = y
+	pos.customhudheadinganchor, pos.customhudheading = y+1, y --(where the heading sits, then its text)
 	labels[#labels+1] = {"heading", y+2, nil, true, true}
 	y = y + 14
 	pos.customhudpadw, pos.customhudpadh = y, y
@@ -2540,7 +2623,7 @@ local function readformatting(t, textdefault)
 end
 
 --the group fields that are the group's own (shared by every element in it), not the element's
-local GROUPFIELDS = {"customhudshape", "customhudgroupanchor", "customhudheading", "customhudpadw", "customhudpadh"}
+local GROUPFIELDS = {"customhudshape", "customhudgroupanchor", "customhudheadinganchor", "customhudheading", "customhudpadw", "customhudpadh"}
 
 --puts the settings of the group called name into the group fields (empty for no name, or a group without any)
 local function fillgroup(name)
@@ -2555,6 +2638,7 @@ local function fillgroup(name)
 	end
 	guielements["customhudshape"].var = indexof(CUSTOMHUD_SHAPES, tostring(g.shape or "none"):lower(), 1)
 	guielements["customhudgroupanchor"].var = indexof(CUSTOMHUD_GROUPANCHORS, tostring(g.anchor or "left"):lower(), 1)
+	guielements["customhudheadinganchor"].var = indexof(CUSTOMHUD_HEADINGANCHORS, groupheadinganchor(g), 1)
 	local padw, padh = grouppadding(g)
 	if g.padding == nil then
 		setinput("customhudpadw", "")
@@ -2593,6 +2677,12 @@ local function readgroup(name)
 	else
 		g.anchor = anchor
 	end
+	local headinganchor = CUSTOMHUD_HEADINGANCHORS[guielements["customhudheadinganchor"].var]
+	if headinganchor == "left" then
+		g.headinganchor = nil
+	else
+		g.headinganchor = headinganchor
+	end
 	local padw = tonumber(guielements["customhudpadw"].value)
 	local padh = tonumber(guielements["customhudpadh"].value)
 	if (padw and padw ~= 0) or (padh and padh ~= 0) then
@@ -2617,6 +2707,7 @@ local function fillfields()
 		guielements["customhudtostring"].var = false
 		guielements["customhudshape"].var = 1
 		guielements["customhudgroupanchor"].var = 1
+		guielements["customhudheadinganchor"].var = 1
 		ED.groupname = ""
 		ED.editing = nil
 		ED.offsetmode = currentmode()
@@ -3019,7 +3110,10 @@ function customhud_editorload()
 	guielements["customhudgroup"] = guielement:new("input", cx, 0, fieldwidth, nil, "", 30)
 	guielements["customhudshape"] = guielement:new("dropdown", cx, 0, 9, dropdownfunc("customhudshape"), 1, unpack(CUSTOMHUD_SHAPES))
 	guielements["customhudgroupanchor"] = guielement:new("dropdown", cx, 0, 6, dropdownfunc("customhudgroupanchor"), 1, unpack(CUSTOMHUD_GROUPANCHORS))
-	guielements["customhudheading"] = guielement:new("input", cx, 0, fieldwidth, nil, "", 60)
+	--the heading row: where the heading sits (left, center or right), then its text in the rest of the row
+	guielements["customhudheadinganchor"] = guielement:new("dropdown", cx, 0, 6, dropdownfunc("customhudheadinganchor"), 1, unpack(CUSTOMHUD_HEADINGANCHORS))
+	local headingwidth = math.max(4, math.min(16, math.floor((right-(cx+67)-5)/8)))
+	guielements["customhudheading"] = guielement:new("input", cx+67, 0, headingwidth, nil, "", 60)
 	guielements["customhudpadw"] = guielement:new("input", cx, 0, 3, nil, "", 4)
 	guielements["customhudpadh"] = guielement:new("input", cx+42, 0, 3, nil, "", 4)
 	guielements["customhuddefault"] = guielement:new("input", cx, 0, fieldwidth, nil, "", 30)
@@ -4597,7 +4691,9 @@ function customhud_editordraw()
 		guielements["customhudheading"]:draw()
 		guielements["customhudpadw"]:draw()
 		guielements["customhudpadh"]:draw()
-		guielements["customhudgroupanchor"]:draw() --(under shape, so it's drawn first: an open shape list goes over it)
+		--(the lists open downwards, so the lower dropdowns are drawn first: an open list above goes over them)
+		guielements["customhudheadinganchor"]:draw()
+		guielements["customhudgroupanchor"]:draw()
 		guielements["customhudshape"]:draw()
 		love.graphics.pop()
 		guielements["customhudmindigits"]:draw()
