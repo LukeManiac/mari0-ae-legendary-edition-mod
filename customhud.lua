@@ -12,15 +12,16 @@
 --An element:
 --  value                 an image name (valuetype "image"), a literal text (valuetype "text") or a variable key:
 --                        "mariocoincount", ["mariolives", 1] (the 1st of mariolives) or "objects.player.1.key".
---                        "<animnumber=name>" is the mappack's animation number called name, and it can go anywhere in
---                        a literal text too
+--                        "<animnumber=name>" is the mappack's animation number called name, and "<var=key>" is the
+--                        variable key. Both tags can go anywhere in a literal text (and a concat's text) too
 --  valueoffset           numbers only: changes the value before it's rounded and shown. 2.5 adds 2.5. ["multiply", 2],
 --                        ["subtract", 1], ["divide", 4], ["mod", 10], ["pow", 2], ["min", 99] and ["max", 0] use the
 --                        amount, and "reverse" (times -1), "abs" and "sqrt" need none. A list of offsets is done one
 --                        after another: [["multiply", 2], ["add", 1], "abs"] (a list with a list in it). Never used on default.
 --                        With the string type, or tostring, offsets concat instead: ["concat", key, "start", "end" or "both"]
---                        puts the text of the variable key before, after or around the value. A key of {"text": "..."}
---                        is that text itself: ["concat", {"text": "'s lives"}, "end"]
+--                        puts the text before, after or around the value. The text is {"text": "..."}, shown as it's
+--                        written, with <var=key> and <animnumber=name> tags in it put in:
+--                        ["concat", {"text": "'s lives: <var=mariolives[1]>"}, "end"]
 --  tostring              true: the value is turned into its text (numbers with their digits and rounding), and the
 --                        offsets only concat. The string type always works this way
 --  valuetype             "number", "string", "text", "table" or "image". Left out: worked out from the value.
@@ -447,6 +448,36 @@ function customhud_animnumbername(s)
 	return nil
 end
 
+--the key inside a variable tag's text, "mariolives[1]" -> {"mariolives", 1}: var[n1][n2] is an indexed key, and
+--anything else is a name (or a dotted key, the older way)
+function customhud_tagkey(inner)
+	local t = tostring(inner):match("^%s*(.-)%s*$")
+	if t:find("%[") then
+		local root, parts, open, ok = customhud_scankey(t)
+		if ok and open == nil and #parts > 0 then
+			local path = {tonumber(root) or root}
+			for _, p in ipairs(parts) do
+				path[#path+1] = p
+			end
+			return path
+		end
+	end
+	return t
+end
+
+--the key in a variable tag, "<var=key>" (the whole of s, spaces around it allowed, "var" in any capitals), or nil when
+--s isn't one
+function customhud_varkey(s)
+	if type(s) ~= "string" then
+		return nil
+	end
+	local tag, inner = s:match("^%s*<(%a+)=(.-)>%s*$")
+	if tag and tag:lower() == "var" and not inner:find("[<>]") and inner:match("%S") then
+		return customhud_tagkey(inner)
+	end
+	return nil
+end
+
 --the value of the animation number called name (set by animations' "setnumber" action), or nil when it isn't set
 function customhud_animnumber(name)
 	if type(animationnumbers) == "table" and type(animationnumbers[name]) == "number" then
@@ -461,6 +492,10 @@ function customhud_lookup(key)
 	local animname = customhud_animnumbername(key)
 	if animname then
 		return customhud_animnumber(animname)
+	end
+	local varkey = customhud_varkey(key)
+	if varkey ~= nil then
+		return customhud_lookup(varkey)
 	end
 	local path = keypath(key)
 	if not path or path[1] == nil then
@@ -897,7 +932,7 @@ end
 --it is, a table the same way the table type shows it. Nothing when the variable doesn't exist (or is false)
 local function concattext(el, key)
 	if customhud_concatisliteral(key) then
-		return customhud_animtext(el, tostring(key.text))
+		return customhud_template(el, tostring(key.text), false) --(the digits are the value's)
 	end
 	local v = customhud_lookup(key)
 	if v == nil or v == false then
@@ -928,15 +963,40 @@ function customhud_applyconcat(el, s, o)
 	return s
 end
 
---a literal text with every "<animnumber=name>" in it replaced by that animation number, with the element's digits and
---rounding (0 while it isn't set)
-function customhud_animtext(el, s)
-	return (s:gsub("<(%a+)=([^<>]-)>", function(tag, name)
-		if tag:lower() ~= "animnumber" then
-			return nil --(left as it is)
+--a tag's value as text: numbers with the element's digits and rounding when digits is true (otherwise as they are),
+--tables the way the table type shows them. Nothing for a value that doesn't exist (or is false)
+local function tagtext(el, v, digits)
+	if v == nil or v == false then
+		return ""
+	elseif type(v) == "number" then
+		if digits then
+			return formatnumber(el, v) or ""
 		end
-		return formatnumber(el, customhud_animnumber(name) or 0)
+		return customhud_numbertostring(v)
+	elseif type(v) == "table" then
+		return formattable(el, v) or ""
+	end
+	return tostring(v)
+end
+
+--a text of its own (the text type, or a concat's text) as it's shown: everything in it as it's written, with every
+--"<var=key>" replaced by that variable's value and every "<animnumber=name>" by that animation number (0 while it
+--isn't set). With digits, their numbers get the element's digits and rounding. Any other <...=...> is left as it is
+function customhud_template(el, s, digits)
+	return (s:gsub("<(%a+)=([^<>]-)>", function(tag, inner)
+		local t = tag:lower()
+		if t == "animnumber" then
+			return tagtext(el, customhud_animnumber(inner) or 0, digits)
+		elseif t == "var" then
+			return tagtext(el, customhud_lookup(customhud_tagkey(inner)), digits)
+		end
+		return nil --(left as it is)
 	end))
+end
+
+--the text type's text, with its tags put in (their numbers with the element's digits and rounding)
+function customhud_animtext(el, s)
+	return customhud_template(el, s, true)
 end
 
 --the text an element shows, or nil when there's nothing to show
@@ -1695,58 +1755,21 @@ local function offsetsofmode(o, mode)
 	return list
 end
 
---whether a concat entry's text is a variable key: a name (with dots between its parts, the older way), an indexed key,
---var[n1][n2], or an animation number tag. Anything else is a text of its own
-local function concatkeyshaped(text)
-	local t = text:match("^%s*(.-)%s*$")
-	if t == "" then
-		return false
-	end
-	if customhud_animnumbername(t) then
-		return true
-	end
-	if t:match("^[%a_][%w_]*$") or t:match("^[%a_][%w_]*%.[%w_%.]*[%w_]$") then
-		return true
-	end
-	if t:find("%[") then
-		local root, parts, open, ok = customhud_scankey(t)
-		return ok and open == nil and #parts > 0 and root:match("^[%a_][%w_]*$") ~= nil
-	end
-	return false
-end
-
---a concat entry's text as a concat key: a variable key when it looks like one, otherwise a text of its own,
---{text = "..."}, kept exactly as typed (spaces and all). Quotes around it ("lives" or 'lives') make it a text whatever
---it looks like, without the quotes. nil for an empty entry (or one that's only spaces)
+--a concat entry's text as a concat key: always a text of its own, {text = "..."}, exactly as typed (spaces, quotes
+--and all). Variables go in it as <var=key> tags. nil for an empty entry
 local function concatkey(text)
-	local t = text:match("^%s*(.-)%s*$")
-	if t == "" then
+	if text == "" then
 		return nil
-	end
-	local quoted = t:match('^"(.*)"$') or t:match("^'(.*)'$")
-	if quoted and #t >= 2 then
-		return {text = quoted}
-	end
-	if concatkeyshaped(t) then
-		return parsevalue(t, "string")
 	end
 	return {text = text}
 end
 
---a concat key as its entry shows it: the inverse of concatkey. A text that would read as a key (or has spaces at its
---ends, or is only spaces) gets quotes
+--a concat key as its entry shows it: a text as it is, and a variable key from an older layout as a <var=key> tag
 local function concatentrytext(key)
 	if customhud_concatisliteral(key) then
-		local t = tostring(key.text)
-		if concatkeyshaped(t) or t:match("^%s") or t:match("%s$") or (t:match('^".*"$') or t:match("^'.*'$")) then
-			if t:find('"') then
-				return "'" .. t .. "'"
-			end
-			return '"' .. t .. '"'
-		end
-		return t
+		return tostring(key.text)
 	end
-	return valuetext({value = key})
+	return "<var=" .. valuetext({value = key}) .. ">"
 end
 
 --empties offset row i: none and no amount, no concat key and end
@@ -1944,8 +1967,8 @@ parsevalue = function(s, vt)
 		return s
 	end
 	local trimmed = s:match("^%s*(.-)%s*$")
-	if customhud_animnumbername(trimmed) then
-		return trimmed --(an animation number tag: its name can have anything in it)
+	if customhud_animnumbername(trimmed) or customhud_varkey(trimmed) ~= nil then
+		return trimmed --(a tag: kept whole, whatever's in it)
 	end
 	local bracket = (trimmed:sub(1, 1) == "[")
 	if not bracket and trimmed:find("%[") then
@@ -2872,8 +2895,42 @@ end
 --ones that have it anywhere in them. Only what the type (vt) can show is suggested: variables whose value it accepts
 --(or that lead to one), pictures for the image type or with local asset ticked, and animation number tags while one
 --is being typed (for every type that shows numbers, the text type included)
+local keysuggestions
+
+--the suggestions for a text of its own (the text type, and a concat row's entry): what's typed is shown as it is, but
+--the end of it still gets suggestions, and picking one turns it into a tag.
+-- * In an animation number tag that isn't closed yet, "<animnumber=co": animation number tags
+-- * In a variable tag that isn't closed yet, "<var=mariolives[": the keys, the same as the value field
+-- * Otherwise the word at the end, "'s lives": variables. Picking one replaces the word with <var=name>
+local function templatesuggestions(text)
+	local before, partial = animtoken(text, "text")
+	if before then
+		return animsuggestions(before, partial)
+	end
+	local tagbefore, inner = text:match("^(.-)<[vV][aA][rR]=([^<>]*)$")
+	if tagbefore then
+		local items = keysuggestions(inner, "concat")
+		for _, item in ipairs(items) do
+			item.before, item.template = tagbefore, true
+		end
+		return items
+	end
+	local wordbefore, word = text:match("^(.-)([%a_][%w_]*)$")
+	if wordbefore and not wordbefore:match("[%w_]$") and not wordbefore:match("<$") then --(not while typing a tag's name)
+		local items = keysuggestions(word, "concat")
+		for _, item in ipairs(items) do
+			item.before, item.template = wordbefore, true
+		end
+		return items
+	end
+	return {}
+end
+
 local function suggestions(text, vt, localasset)
 	local items = {}
+	if (vt == "text" or vt == "concat") and not localasset then
+		return templatesuggestions(text)
+	end
 	if not localasset and vt ~= "image" and vt ~= "table" then
 		local before, partial = animtoken(text, vt)
 		if before then
@@ -2883,9 +2940,18 @@ local function suggestions(text, vt, localasset)
 	if vt == "text" then
 		return items
 	end
-	local keys, done, partial
 	if vt == "image" or localasset then
-		keys = imagenames(localasset)
+		return keysuggestions(text, vt, imagenames(localasset))
+	end
+	return keysuggestions(text, vt)
+end
+
+--the suggestions for a variable key being typed (or, given pictures, for a picture name)
+keysuggestions = function(text, vt, pictures)
+	local items = {}
+	local keys, done, partial
+	if pictures then
+		keys = pictures
 		done, partial = nil, text:match("^%s*(.-)%s*$")
 	else
 		done, partial = typedkey(text)
@@ -2957,7 +3023,15 @@ local function applysuggestion(item)
 	local path = itempath(item)
 	local s = customhud_keytext(path)
 	local v = customhud_lookup(path)
-	if type(v) == "table" and not (item.vt == "table" and accepts(v, "table")) then
+	local drill = type(v) == "table" and not (item.vt == "table" and accepts(v, "table"))
+	if item.template then
+		--in a text of its own, a variable becomes a tag: closed, or left open after a "[" to go into a table
+		if drill then
+			return item.before .. "<var=" .. s .. "["
+		end
+		return item.before .. "<var=" .. s .. ">"
+	end
+	if drill then
 		s = s .. "["
 	end
 	return s
