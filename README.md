@@ -562,6 +562,16 @@ With `inertiaphysics` (or **Inertia physics** in accessibility), conveyor belts,
 * Getting on works the same as for other moving objects: landing on a belt or red seesaw with speed from another moving object makes your speed relative to the new one.
 * For anyone working with the object code: `belt:update`, `redseesaw:update` and `parabeetle:update` call `inertiacarry` for every player they carry. `belt:inertiaidle()` keeps the players on a switched-off belt counted as carried, at a speed of 0.
 
+#### 🪓 Axe Cutscene
+
+The axe cutscene (see **Axe Cutscene** under v1.4.0) now only grabs custom enemies that can kill the player. A custom enemy counts when any of `kills`, `killsontop`, `killsonbottom`, `killsonsides`, `killsonleft`, `killsonright` or `killsonpassive` is on at the moment the axe is grabbed.
+
+* Those are deleted when they're off screen, stopped, turned to face the player, animated and made to fall, the same as before.
+* A custom enemy with its `enemy` parameter on (`"enemy": true` in its `.json`) is never grabbed, even if it can kill the player.
+* Every other custom enemy (a platform, a decoration, a coin, an enemy that runs the mappack's logic...) is left alone, the same way as ones with `resistseverything` or `resistsenemykill`. It isn't deleted off screen and isn't stopped, turned or dropped. Like everything else, it still stands still during the freeze and while the bridge breaks, then carries on from where it stopped.
+* Built-in enemies are grabbed the same as before.
+* For anyone working with the player code: `axegrabs(kind, v)` in `mario.lua` says whether the cutscene grabs an enemy: never a custom enemy with `enemy` on, otherwise one with any of the settings in `AXE_KILLFIELDS` on. `mario:axedeleteoffscreenenemies()` and `mario:axeholdenemies()` both use it.
+
 #### 🧱 Corner Clipping and Hitting Rows
 
 **Corner clipping**

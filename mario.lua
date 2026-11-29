@@ -9532,13 +9532,37 @@ local function axeenemykeys()
 	return list
 end
 
+--the custom enemy settings that make touching it kill (or hurt) the player from some side: kills is every side
+local AXE_KILLFIELDS = {"kills", "killsontop", "killsonbottom", "killsonsides", "killsonleft", "killsonright", "killsonpassive"}
+
+--whether the axe cutscene grabs an enemy (deletes it off screen, stops it, turns it and drops it): every built-in
+--enemy, but a custom enemy only while one of AXE_KILLFIELDS is on, and never one with its "enemy" parameter on (any
+--key of a custom enemy's json ends up on it, so "enemy": true is v.enemy). Any other custom enemy (a platform, a
+--decoration, something that runs the mappack's logic...) is left alone, like a resistseverything one: only the freeze
+--and the pause while the bridge breaks stop it, then it carries on
+local function axegrabs(kind, v)
+	if kind ~= "enemy" then
+		return true
+	end
+	if v.enemy then
+		return false
+	end
+	for _, k in ipairs(AXE_KILLFIELDS) do
+		if v[k] then
+			return true
+		end
+	end
+	return false
+end
+
 --axe grabbed: every enemy that isn't on screen is deleted straight away, resistseverything / resistsenemykill ones too
+--(custom enemies only when they can kill the player, see axegrabs)
 function mario:axedeleteoffscreenenemies()
 	for _, name in ipairs(axeenemykeys()) do
 		local t = objects[name]
 		local gone = {}
 		for j, v in pairs(t) do
-			if (not v.delete) and not onscreenobj(v) then
+			if (not v.delete) and not onscreenobj(v) and axegrabs(name, v) then
 				table.insert(gone, {key = j, obj = v})
 			end
 		end
@@ -9565,12 +9589,13 @@ function mario:axedeleteoffscreenenemies()
 end
 
 --stop every enemy in place for the axe cutscene. Their AI is off from now on (see axeheld in game_update)
---resistseverything / resistsenemykill enemies are left alone and keep doing their thing
+--resistseverything / resistsenemykill enemies, and custom enemies that can't kill the player (see axegrabs), are left
+--alone and keep doing their thing
 function mario:axeholdenemies()
 	self.axeheldenemies = {}
 	for _, name in ipairs(axeenemykeys()) do
 		for j, v in pairs(objects[name]) do
-			if not (v.resistseverything or v.resistsenemykill or v.shot or v.dead or v.delete) then
+			if not (v.resistseverything or v.resistsenemykill or v.shot or v.dead or v.delete) and axegrabs(name, v) then
 				table.insert(self.axeheldenemies, {obj = v, kind = name, active = v.active, gravity = v.gravity})
 				v.axeheld = true
 				v.active = false
