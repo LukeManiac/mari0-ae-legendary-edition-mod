@@ -442,6 +442,7 @@
 			"^_Custom HUD":"",
 				"custom hud": "custom hud",
 				"value": "value",
+				"offset": "offset",
 				"type": "type",
 				"chars": "chars",
 				"pos": "pos",

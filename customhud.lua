@@ -12,6 +12,9 @@
 --An element:
 --  value                 an image name (valuetype "image"), a literal text (valuetype "text") or a variable key:
 --                        "mariocoincount", ["mariolives", 1] (the 1st of mariolives) or "objects.player.1.key"
+--  valueoffset           numbers only: changes the value before it's rounded and shown. 2.5 adds 2.5. ["multiply", 2],
+--                        ["subtract", 1], ["divide", 4], ["mod", 10], ["pow", 2], ["min", 99] and ["max", 0] use the
+--                        amount, and "reverse" (times -1), "abs" and "sqrt" need none. Never used on default
 --  valuetype             "number", "int", "float", "string", "text", "array" or "image". Left out: worked out from the value
 --  additionalchars       put at the start of the value text
 --  additionalcharsatend  true: put at the end instead. "both": at both ends
@@ -51,7 +54,7 @@ CUSTOMHUD_CHARSAT = {"start", "end", "both"}
 CUSTOMHUD_ROUNDS = {"none", "round", "floor", "ceil"}
 
 --the order fields are written in, so the file stays easy to read
-local FIELDORDER = {"value", "valuetype", "additionalchars", "additionalcharsatend", "localasset", "position",
+local FIELDORDER = {"value", "valueoffset", "valuetype", "additionalchars", "additionalcharsatend", "localasset", "position",
 	"mindigits", "maxdigits", "default", "round", "align", "anchor", "color", "size", "outline", "showif", "separator"}
 
 local ANCHORS = {
@@ -69,6 +72,9 @@ ANCHORS.left = ANCHORS.leftcenter
 ANCHORS.right = ANCHORS.rightcenter
 
 local NUMERICTYPES = {number = true, int = true, integer = true, float = true}
+
+CUSTOMHUD_OFFSETS = {"none", "add", "subtract", "multiply", "divide", "reverse", "abs", "sqrt", "mod", "pow", "min", "max"}
+local UNARYOFFSETS = {reverse = true, abs = true, sqrt = true} --(these don't use an amount)
 
 ------------------------------------------------------------
 -- paths and loading
@@ -451,14 +457,89 @@ function customhud_numbertostring(n, mindigits, maxdigits)
 	return s
 end
 
-local function formatnumber(el, n)
+--whether an offset method works without an amount
+function customhud_offsetunary(method)
+	return UNARYOFFSETS[method] == true
+end
+
+--the valueoffset setting as a method and an amount: 2.5 -> "add", 2.5. "abs" -> "abs", nil.
+--["multiply", 2] (or [2, "multiply"]) -> "multiply", 2
+function customhud_offsetspec(o)
+	if type(o) == "number" then
+		return "add", o
+	elseif type(o) == "string" then
+		return o:lower(), nil
+	elseif type(o) == "table" then
+		local method, amount
+		for _, v in ipairs(o) do
+			if type(v) == "string" then
+				method = v:lower()
+			elseif type(v) == "number" then
+				amount = v
+			end
+		end
+		return method, amount
+	end
+	return nil, nil
+end
+
+--a number with valueoffset done to it. Mod is Lua's (the result has the amount's sign), min and max keep the value
+--from going over or under the amount: ["min", 99] shows 99 at most, ["max", 0] shows 0 at least
+function customhud_applyoffset(n, o)
+	local method, amount = customhud_offsetspec(o)
+	if not method or method == "none" then
+		return n
+	end
+	if method == "reverse" then
+		return -n
+	elseif method == "abs" then
+		return math.abs(n)
+	elseif method == "sqrt" then
+		return math.sqrt(n)
+	end
+	if not amount then
+		return n --(a method that needs an amount, without one)
+	end
+	if method == "add" then
+		return n + amount
+	elseif method == "subtract" then
+		return n - amount
+	elseif method == "multiply" then
+		return n * amount
+	elseif method == "divide" then
+		return n / amount
+	elseif method == "mod" then
+		return n % amount
+	elseif method == "pow" then
+		return n ^ amount
+	elseif method == "min" then
+		return math.min(n, amount)
+	elseif method == "max" then
+		return math.max(n, amount)
+	end
+	return n
+end
+
+local function finite(n)
+	return n == n and n ~= math.huge and n ~= -math.huge
+end
+
+--offset is the element's valueoffset when n is the real value (it's never used on the default). A result that isn't a
+--real number (dividing by 0, the square root of a negative number...) gives nil, so the default shows instead
+local function formatnumber(el, n, offset)
 	local isint = (el.valuetype == "int" or el.valuetype == "integer")
+	if offset ~= nil then
+		n = customhud_applyoffset(n, offset)
+		if not finite(n) then
+			return nil
+		end
+	end
 	n = applyround(n, el.round, isint)
 	return customhud_numbertostring(n, el.mindigits, el.maxdigits)
 end
 
 --a value of any type as text, following the element's valuetype
-local function formatvalue(el, v)
+local function formatvalue(el, v, offset)
 	local vt = el.valuetype
 	if vt then
 		vt = tostring(vt):lower()
@@ -466,7 +547,7 @@ local function formatvalue(el, v)
 	if NUMERICTYPES[vt] then
 		local n = tonumber(v)
 		if n then
-			return formatnumber(el, n)
+			return formatnumber(el, n, offset)
 		end
 		return nil
 	elseif vt == "string" then
@@ -481,7 +562,10 @@ local function formatvalue(el, v)
 		local parts = {}
 		for _, item in ipairs(v) do
 			if type(item) == "number" then
-				table.insert(parts, formatnumber(el, item))
+				local s = formatnumber(el, item, offset)
+				if s then
+					table.insert(parts, s)
+				end
 			elseif type(item) ~= "table" then
 				table.insert(parts, tostring(item))
 			end
@@ -494,14 +578,14 @@ local function formatvalue(el, v)
 	end
 	--auto
 	if type(v) == "number" then
-		return formatnumber(el, v)
+		return formatnumber(el, v, offset)
 	elseif type(v) == "table" then
 		local copy = {}
 		for k, w in pairs(el) do
 			copy[k] = w
 		end
 		copy.valuetype = "array"
-		return formatvalue(copy, v)
+		return formatvalue(copy, v, offset)
 	end
 	return tostring(v)
 end
@@ -535,7 +619,7 @@ function customhud_text(el)
 	else
 		local v = customhud_lookup(el.value)
 		if v ~= nil and v ~= false then
-			s = formatvalue(el, v)
+			s = formatvalue(el, v, el.valueoffset)
 		end
 	end
 	if s == nil and el.default ~= nil then
@@ -821,7 +905,7 @@ customhud_editor = {
 local ED = customhud_editor
 
 --the editor's text inputs and what they hold
-local INPUTS = {"customhudvalue", "customhudchars", "customhudx", "customhudy", "customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudstep"}
+local INPUTS = {"customhudvalue", "customhudoffset", "customhudchars", "customhudx", "customhudy", "customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudstep"}
 
 local function setinput(name, s)
 	local e = guielements[name]
@@ -987,6 +1071,9 @@ local function fillfields()
 		return
 	end
 	setinput("customhudvalue", valuetext(el))
+	local offsetmethod, offsetamount = customhud_offsetspec(el.valueoffset)
+	guielements["customhudoffsetmethod"].var = indexof(CUSTOMHUD_OFFSETS, offsetmethod or "none", 1)
+	setinput("customhudoffset", numtext(offsetamount))
 	local vt = "auto"
 	if el.valuetype then
 		vt = tostring(el.valuetype):lower()
@@ -1094,6 +1181,27 @@ local function readfields()
 		el.valuetype = vt
 	end
 	el.value = parsevalue(guielements["customhudvalue"].value, vt)
+
+	--the offset: add is saved as just its amount (2.5), reverse, abs and sqrt as their name ("abs"), the rest as
+	--["multiply", 2]. A half-typed amount ("-", ".") keeps the last one
+	local method = CUSTOMHUD_OFFSETS[guielements["customhudoffsetmethod"].var]
+	local amounttext = guielements["customhudoffset"].value
+	local amount = tonumber(amounttext)
+	if amount == nil and not amounttext:match("^%s*$") then
+		local _, oldamount = customhud_offsetspec(el.valueoffset)
+		amount = oldamount
+	end
+	if method == "none" then
+		el.valueoffset = nil
+	elseif customhud_offsetunary(method) then
+		el.valueoffset = method
+	elseif amount == nil then
+		el.valueoffset = method --(no amount yet: does nothing until there is one)
+	elseif method == "add" then
+		el.valueoffset = amount
+	else
+		el.valueoffset = {method, amount}
+	end
 
 	local align = CUSTOMHUD_ALIGNS[guielements["customhudalign"].var]
 	if align == "left" then
@@ -1259,7 +1367,7 @@ function customhud_editorload()
 	end
 
 	--labels go in the left column, the fields after the longest one
-	local labelkeys = {"value", "type", "chars", "pos", "digits", "fallback", "round"}
+	local labelkeys = {"value", "offset", "type", "chars", "pos", "digits", "fallback", "round"}
 	local longest = 0
 	for _, k in ipairs(labelkeys) do
 		longest = math.max(longest, utf8.len(TEXT[k] or k))
@@ -1279,18 +1387,21 @@ function customhud_editorload()
 	guielements["customhuddown"] = guielement:new("button", bx+42, 57, "↓", customhud_moveelement, 1, {1})
 
 	guielements["customhudvalue"] = guielement:new("input", cx, 73, math.max(4, math.floor((right-cx-5)/8)), nil, "", 60)
-	guielements["customhudtype"] = guielement:new("dropdown", cx, 88, 6, dropdownfunc("customhudtype"), 1, unpack(CUSTOMHUD_TYPES))
-	guielements["customhudalign"] = guielement:new("dropdown", cx+67, 88, 6, dropdownfunc("customhudalign"), 1, unpack(CUSTOMHUD_ALIGNS))
-	guielements["customhudchars"] = guielement:new("input", cx, 101, 6, nil, "", 16)
-	guielements["customhudcharsat"] = guielement:new("dropdown", cx+58, 102, 5, dropdownfunc("customhudcharsat"), 1, unpack(CUSTOMHUD_CHARSAT))
-	guielements["customhudx"] = guielement:new("input", cx, 115, 5, nil, "", 8)
-	guielements["customhudy"] = guielement:new("input", cx+58, 115, 5, nil, "", 8)
-	guielements["customhudmindigits"] = guielement:new("input", cx, 129, 3, nil, "", 3)
-	guielements["customhudmaxdigits"] = guielement:new("input", cx+42, 129, 3, nil, "", 3)
-	guielements["customhuddefault"] = guielement:new("input", cx, 143, math.max(4, math.min(16, math.floor((right-cx-5)/8))), nil, "", 30)
-	guielements["customhudround"] = guielement:new("dropdown", cx, 158, 5, dropdownfunc("customhudround"), 1, unpack(CUSTOMHUD_ROUNDS))
-	guielements["customhudstep"] = guielement:new("input", cx+68, 157, 4, nil, "", 6)
-	guielements["customhudlocal"] = guielement:new("checkbox", 10, 173, customhud_togglelocal, false, TEXT["local asset"])
+	--the offset (numbers only, see customhud_offsetavailable): how, then the amount for the ways that use one
+	guielements["customhudoffsetmethod"] = guielement:new("dropdown", cx, 88, 8, dropdownfunc("customhudoffsetmethod"), 1, unpack(CUSTOMHUD_OFFSETS))
+	guielements["customhudoffset"] = guielement:new("input", cx+82, 87, 5, nil, "", 12)
+	guielements["customhudtype"] = guielement:new("dropdown", cx, 102, 6, dropdownfunc("customhudtype"), 1, unpack(CUSTOMHUD_TYPES))
+	guielements["customhudalign"] = guielement:new("dropdown", cx+67, 102, 6, dropdownfunc("customhudalign"), 1, unpack(CUSTOMHUD_ALIGNS))
+	guielements["customhudchars"] = guielement:new("input", cx, 115, 6, nil, "", 16)
+	guielements["customhudcharsat"] = guielement:new("dropdown", cx+58, 116, 5, dropdownfunc("customhudcharsat"), 1, unpack(CUSTOMHUD_CHARSAT))
+	guielements["customhudx"] = guielement:new("input", cx, 129, 5, nil, "", 8)
+	guielements["customhudy"] = guielement:new("input", cx+58, 129, 5, nil, "", 8)
+	guielements["customhudmindigits"] = guielement:new("input", cx, 143, 3, nil, "", 3)
+	guielements["customhudmaxdigits"] = guielement:new("input", cx+42, 143, 3, nil, "", 3)
+	guielements["customhuddefault"] = guielement:new("input", cx, 157, math.max(4, math.min(16, math.floor((right-cx-5)/8))), nil, "", 30)
+	guielements["customhudround"] = guielement:new("dropdown", cx, 172, 5, dropdownfunc("customhudround"), 1, unpack(CUSTOMHUD_ROUNDS))
+	guielements["customhudstep"] = guielement:new("input", cx+68, 171, 4, nil, "", 6)
+	guielements["customhudlocal"] = guielement:new("checkbox", 10, 187, customhud_togglelocal, false, TEXT["local asset"])
 
 	--right column
 	guielements["customhudreplace"] = guielement:new("checkbox", 228, 58, customhud_setreplacedefault, customhud.replacedefault, TEXT["hide default hud"])
@@ -1318,6 +1429,37 @@ function customhud_editorload()
 	ED.justfilled = true
 end
 
+--whether the offset field can be used: only numbers have an offset, so not with the string, text and image types
+function customhud_offsetavailable()
+	local vt = CUSTOMHUD_TYPES[guielements["customhudtype"].var]
+	if vt == "string" or vt == "text" or vt == "image" then
+		return false
+	end
+	return true
+end
+
+--whether the offset's amount field is used: not with none, reverse, abs or sqrt
+function customhud_offsetamountused()
+	local method = CUSTOMHUD_OFFSETS[guielements["customhudoffsetmethod"].var]
+	return method ~= "none" and not customhud_offsetunary(method)
+end
+
+--switches the offset fields on and off with the type and the method (they can change at any time)
+local function updateoffsetfields(has)
+	local available = has and customhud_offsetavailable()
+	local method = guielements["customhudoffsetmethod"]
+	local amount = guielements["customhudoffset"]
+	method.active = available
+	if not available and method.extended then
+		method:close()
+	end
+	amount.active = available and customhud_offsetamountused()
+	if not amount.active and amount.inputting then
+		amount.inputting = false
+		typingintextinput = false
+	end
+end
+
 --texttabtab runs this when the custom hud tab opens (everything else was switched off before it)
 function customhud_editoractivate()
 	local has = (ED.selected > 0 and selectedelement() ~= nil)
@@ -1330,6 +1472,7 @@ function customhud_editoractivate()
 		"customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudround", "customhudstep", "customhudlocal"}) do
 		guielements[name].active = has
 	end
+	updateoffsetfields(has)
 	guielements["customhudreplace"].active = true
 	guielements["customhudreplace"].var = customhud.replacedefault
 	guielements["customhudopenfolder"].active = true
@@ -1450,6 +1593,7 @@ function customhud_editorupdate(dt)
 	end
 	guielements["customhudup"].active = ED.selected > 1
 	guielements["customhuddown"].active = ED.selected < #customhud.elements
+	updateoffsetfields(true)
 end
 
 --a .png dropped on the tab goes into the hud folder: it replaces the selected image element's picture, or becomes a new one
@@ -1964,14 +2108,31 @@ function customhud_editordraw()
 		guielements["customhudelement"]:draw()
 		love.graphics.setColor(255, 255, 255)
 		label("value", 10, 75)
-		label("type", 10, 90)
-		label("chars", 10, 103)
-		label("pos", 10, 117)
-		label("digits", 10, 131)
-		properprintF("-", (cx+31)*scale, 131*scale)
-		label("fallback", 10, 145)
-		label("round", 10, 160)
-		properprintF("*", (cx+58)*scale, 160*scale)
+		label("type", 10, 104)
+		label("chars", 10, 117)
+		label("pos", 10, 131)
+		label("digits", 10, 145)
+		properprintF("-", (cx+31)*scale, 145*scale)
+		label("fallback", 10, 159)
+		label("round", 10, 174)
+		properprintF("*", (cx+58)*scale, 174*scale)
+		--the offset is greyed out where it does nothing (string, text and image). Its amount only shows for the
+		--ways that use one
+		local offsetavailable = customhud_offsetavailable()
+		if not offsetavailable then
+			love.graphics.setColor(127, 127, 127)
+		end
+		label("offset", 10, 89)
+		love.graphics.push() --(graphicsalphamult goes back at the pop, see accessibility.lua)
+		if not offsetavailable then
+			graphicsalphamult = graphicsalphamult*0.5
+		end
+		if customhud_offsetamountused() then
+			guielements["customhudoffset"]:draw()
+		end
+		guielements["customhudoffsetmethod"]:draw()
+		love.graphics.pop()
+		love.graphics.setColor(255, 255, 255)
 
 		guielements["customhudvalue"]:draw()
 		guielements["customhudchars"]:draw()

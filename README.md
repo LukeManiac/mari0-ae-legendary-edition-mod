@@ -446,6 +446,15 @@ It can be written in three ways:
   * An image name, with `"valuetype": "image"`. For `tickle.png`, put `"tickle"`.
   * A text shown as it is, with `"valuetype": "text"`.
   * Variable keys are only read. Functions are never called, and a key that leads to one counts as not existing.
+* `valueoffset`: changes a number before it's rounded and shown. It only works on numbers: values with the `"string"`, `"text"` or `"image"` type are never changed, and in an array it's done to every number in it.
+  * A number adds itself: `"valueoffset": 2.5` adds 2.5, and `-1` takes 1 away.
+  * A method and an amount, in a list: `["add", 2.5]`, `["subtract", 1]`, `["multiply", 2]`, `["divide", 4]`, `["mod", 10]` (the remainder after dividing by 10), `["pow", 2]` (to the power of 2), `["min", 99]` (99 at most) and `["max", 0]` (0 at least). The amount can come first too: `[2, "multiply"]`.
+  * A method on its own, for the ones that don't use an amount: `"reverse"` (times -1), `"abs"` (without its minus sign) and `"sqrt"` (the square root).
+  * `mod` works the way Lua's `%` does, so the result has the same sign as the amount.
+  * `min` and `max` are named after what they do to the value, like Lua's `math.min` and `math.max`: `["min", 99]` keeps the smaller of the value and 99.
+  * It's never done to `default`.
+  * A result that isn't a real number (dividing by 0, the square root of a negative number, mod 0) shows `default` instead, or nothing without one.
+  * The method names don't care about capitals, and an unknown method, or one without its amount, leaves the value as it is.
 * `valuetype`: `"number"`, `"int"`, `"float"`, `"string"`, `"array"`, `"image"` or `"text"`. Left out, it's worked out from the value: numbers are numbers, text is text and lists are arrays.
   * `"int"` rounds down by itself, unless `round` says otherwise.
   * `"array"` puts the list's items one after another, with a space between them (`separator` changes it). Numbers in it follow `mindigits`, `maxdigits` and `round` one by one.
@@ -519,7 +528,8 @@ Some things the default HUD shows aren't a single variable, so they can be used 
 The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen**.
 
 * The dropdown at the top picks an element. Next to it, **+** adds a new one after it (a coin counter, to start from), **x** deletes it, and **↑** and **↓** move it up and down the list. Elements lower in the list are drawn on top.
-* Under it are the selected element's fields: **value**, **type** and alignment, **chars** and where they go (**start**, **end** or **both**), **pos** (x and y), **digits** (min and max), **fallback** (the `default`) and **round**, with the step after the `*`. **local asset** is the `localasset` checkbox.
+* Under it are the selected element's fields: **value**, **offset**, **type** and alignment, **chars** and where they go (**start**, **end** or **both**), **pos** (x and y), **digits** (min and max), **fallback** (the `default`) and **round**, with the step after the `*`. **local asset** is the `localasset` checkbox.
+* **offset** is a dropdown of the methods (**none**, **add**, **subtract**, **multiply**, **divide**, **reverse**, **abs**, **sqrt**, **mod**, **pow**, **min** and **max**), with the amount after it. The amount only shows for methods that use one. The whole row is greyed out, and can't be used, while the type is **string**, **text** or **image**, since those never have an offset. It's saved the shortest way: **add** as just the amount, **reverse**, **abs** and **sqrt** as their name, and the rest as `["method", amount]`.
 * Indexed keys are typed as `var[n1][n2][n3]` and saved as `["var", n1, n2, n3]`. For example, `mariolives[1]` is saved as `["mariolives", 1]`, and `objects[player][1][key]` as `["objects", "player", 1, "key"]`. The field shows a saved key the same way when it's loaded again.
   * A part is a number when it looks like one, and a name otherwise. Quotes make it a name whatever it looks like: `var["1"]` is the name `"1"`.
   * The older ways still work: `[mariolives, 1]`, `mariolives,1` and `objects.player.1.key`.
@@ -549,6 +559,7 @@ For anyone working with the HUD code:
 * `customhud_active()` says whether there's a custom HUD to draw right now (never in the daily challenge or minigames).
 * `customhud_update(dt)` moves the image animations along. `game_update` and the menu run it next to the coin animation.
 * `customhud_lookup(key)` reads a variable key, `customhud_text(element)` gives the text an element shows, and `customhud_numbertostring(n, mindigits, maxdigits)` formats a number.
+* `customhud_applyoffset(n, valueoffset)` does an offset to a number. `customhud_offsetspec(valueoffset)` gives its method and amount, and `customhud_offsetunary(method)` says whether a method works without an amount. `CUSTOMHUD_OFFSETS` lists the methods in the order the Course Maker shows them.
 * `customhud_save()` writes `hudlayout.json` with its fields in a fixed order. Fields starting with `_` (like the `_bounds` the preview uses) are never written.
 * `customhud_editorload()`, `customhud_editoractivate()`, `customhud_editorupdate(dt)`, `customhud_editordraw()`, `customhud_editormousepressed(x, y, button)` and `customhud_filedropped(file)` run the Course Maker tab.
 * `customhud_scankey(text)` reads `var[n1][n2]` text: it gives the root, the finished parts, the text of a bracket that isn't closed yet (or `nil`), and whether it's written right. `customhud_keytext(path)` turns `{"var", n1, n2}` back into `var[n1][n2]`.

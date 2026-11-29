@@ -405,6 +405,7 @@
 			"^_Custom HUD":"",
 				"custom hud": "propra hud",
 				"value": "valoro",
+				"offset": "deŝovo",
 				"type": "tipo",
 				"chars": "signoj",
 				"pos": "pozicio",

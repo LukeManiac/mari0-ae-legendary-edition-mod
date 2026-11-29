@@ -411,6 +411,7 @@
 			"^_Custom HUD":"",
 				"custom hud": "özel hud",
 				"value": "değer",
+				"offset": "ofset",
 				"type": "tür",
 				"chars": "karakter",
 				"pos": "konum",

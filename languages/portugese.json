@@ -411,6 +411,7 @@
 			"^_Custom HUD":"",
 				"custom hud": "hud própria",
 				"value": "valor",
+				"offset": "ajuste",
 				"chars": "caract.",
 				"pos": "pos",
 				"digits": "dígitos",

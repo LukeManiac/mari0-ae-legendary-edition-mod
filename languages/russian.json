@@ -411,6 +411,7 @@
 				"^_Custom HUD":"",
 					"custom hud": "свой hud",
 					"value": "значение",
+					"offset": "сдвиг",
 					"type": "тип",
 					"chars": "символы",
 					"pos": "позиция",

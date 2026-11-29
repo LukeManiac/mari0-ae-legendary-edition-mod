@@ -418,6 +418,7 @@
 			"^_Custom HUD":"",
 				"custom hud": "hud propio",
 				"value": "valor",
+				"offset": "ajuste",
 				"type": "tipo",
 				"chars": "caract.",
 				"pos": "pos",
