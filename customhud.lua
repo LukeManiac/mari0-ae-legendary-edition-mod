@@ -15,7 +15,11 @@
 --  valueoffset           numbers only: changes the value before it's rounded and shown. 2.5 adds 2.5. ["multiply", 2],
 --                        ["subtract", 1], ["divide", 4], ["mod", 10], ["pow", 2], ["min", 99] and ["max", 0] use the
 --                        amount, and "reverse" (times -1), "abs" and "sqrt" need none. A list of offsets is done one
---                        after another: [["multiply", 2], ["add", 1], "abs"] (a list with a list in it). Never used on default
+--                        after another: [["multiply", 2], ["add", 1], "abs"] (a list with a list in it). Never used on default.
+--                        With the string type, or tostring, offsets concat instead: ["concat", key, "start", "end" or "both"]
+--                        puts the text of the variable key before, after or around the value
+--  tostring              true: the value is turned into its text (numbers with their digits and rounding), and the
+--                        offsets only concat. The string type always works this way
 --  valuetype             "number", "string", "text", "table" or "image". Left out: worked out from the value.
 --                        (older files' "int", "integer" and "float" are turned into "number" when they load, and
 --                        "array" and "dictionary" into "table")
@@ -59,7 +63,7 @@ CUSTOMHUD_ALIGNS = {"left", "center", "right"}
 CUSTOMHUD_ROUNDS = {"none", "round", "floor", "ceil"}
 
 --the order fields are written in, so the file stays easy to read
-local FIELDORDER = {"value", "valueoffset", "valuetype", "prefix", "suffix", "localasset", "position",
+local FIELDORDER = {"value", "tostring", "valueoffset", "valuetype", "prefix", "suffix", "localasset", "position",
 	"mindigits", "maxdigits", "default", "round", "align", "anchor", "color", "size", "outline", "showif", "separator", "keyseparator"}
 
 local ANCHORS = {
@@ -81,6 +85,7 @@ local OLDNUMERICTYPES = {int = true, integer = true, float = true}
 --older types that are just "table" now: lists and other tables are shown the same way
 local OLDTABLETYPES = {array = true, dictionary = true, dict = true}
 
+CUSTOMHUD_CONCATATS = {"start", "end", "both"} --where a concat puts its text
 CUSTOMHUD_OFFSETS = {"none", "add", "subtract", "multiply", "divide", "reverse", "abs", "sqrt", "mod", "pow", "min", "max"}
 local UNARYOFFSETS = {reverse = true, abs = true, sqrt = true} --(these don't use an amount)
 
@@ -564,8 +569,14 @@ end
 
 --whether a valueoffset is a list of offsets instead of one: a list with a list in it, like [["multiply", 2], ["add", 1]].
 --(["multiply", 2] and [2, "multiply"] are one offset)
+--a concat offset: ["concat", key, where]. Its key can be a list itself (["mariolives", 1]), so it's never read as a list
+--of offsets
+local function isconcat(o)
+	return type(o) == "table" and type(o[1]) == "string" and o[1]:lower() == "concat"
+end
+
 local function offsetismulti(o)
-	if type(o) ~= "table" then
+	if type(o) ~= "table" or isconcat(o) then
 		return false
 	end
 	for _, v in ipairs(o) do
@@ -577,7 +588,7 @@ local function offsetismulti(o)
 end
 
 --every offset of a valueoffset, in the order they're done, as {method, amount} (amount is nil for the ones without
---one). nil and "none" give none
+--one), or {"concat", key, where} for a concat. nil and "none" give none, and so does a concat without a key
 function customhud_offsetlist(o)
 	local list = {}
 	local items = {o}
@@ -585,9 +596,19 @@ function customhud_offsetlist(o)
 		items = o
 	end
 	for _, item in ipairs(items) do
-		local method, amount = customhud_offsetspec(item)
-		if method and method ~= "none" then
-			list[#list+1] = {method, amount}
+		if isconcat(item) then
+			local where = tostring(item[3] or "end"):lower()
+			if where ~= "start" and where ~= "both" then
+				where = "end"
+			end
+			if item[2] ~= nil and item[2] ~= "" then
+				list[#list+1] = {"concat", item[2], where}
+			end
+		else
+			local method, amount = customhud_offsetspec(item)
+			if method and method ~= "none" then
+				list[#list+1] = {method, amount}
+			end
 		end
 	end
 	return list
@@ -601,7 +622,9 @@ function customhud_makeoffset(list)
 	end
 	if #list == 1 then
 		local method, amount = list[1][1], list[1][2]
-		if UNARYOFFSETS[method] or amount == nil then
+		if method == "concat" then
+			return {"concat", amount, list[1][3]}
+		elseif UNARYOFFSETS[method] or amount == nil then
 			return method
 		elseif method == "add" then
 			return amount
@@ -610,7 +633,9 @@ function customhud_makeoffset(list)
 	end
 	local out = {}
 	for i, o in ipairs(list) do
-		if UNARYOFFSETS[o[1]] or o[2] == nil then
+		if o[1] == "concat" then
+			out[i] = {"concat", o[2], o[3]}
+		elseif UNARYOFFSETS[o[1]] or o[2] == nil then
 			out[i] = {o[1]}
 		else
 			out[i] = {o[1], o[2]}
@@ -652,10 +677,12 @@ local function applyoneoffset(n, method, amount)
 	return n
 end
 
---a number with valueoffset done to it: every offset in it, one after another
+--a number with valueoffset done to it: every offset in it, one after another (concats are left out)
 function customhud_applyoffset(n, o)
 	for _, offset in ipairs(customhud_offsetlist(o)) do
-		n = applyoneoffset(n, offset[1], offset[2])
+		if offset[1] ~= "concat" then
+			n = applyoneoffset(n, offset[1], offset[2])
+		end
 	end
 	return n
 end
@@ -827,6 +854,43 @@ function customhud_migratetype(el)
 	el.valuetype = "number"
 end
 
+--whether an element's offsets concat (the string type, or tostring) instead of changing a number
+function customhud_concats(el)
+	return tostring(el.valuetype):lower() == "string" or el.tostring == true
+end
+
+--the text a concat's key holds: numbers as they are, tables the same way the table type shows them. Nothing when the
+--key doesn't exist (or is false)
+local function concattext(el, key)
+	local v = customhud_lookup(key)
+	if v == nil or v == false then
+		return ""
+	elseif type(v) == "number" then
+		return customhud_numbertostring(v)
+	elseif type(v) == "table" then
+		return formattable(el, v) or ""
+	end
+	return tostring(v)
+end
+
+--s with every concat in valueoffset done to it, one after another: start puts the key's text before it, end after it
+--and both on both sides. Number offsets are left out
+function customhud_applyconcat(el, s, o)
+	for _, offset in ipairs(customhud_offsetlist(o)) do
+		if offset[1] == "concat" then
+			local t = concattext(el, offset[2])
+			if offset[3] == "start" then
+				s = t .. s
+			elseif offset[3] == "both" then
+				s = t .. s .. t
+			else
+				s = s .. t
+			end
+		end
+	end
+	return s
+end
+
 --the text an element shows, or nil when there's nothing to show
 function customhud_text(el)
 	local vt = el.valuetype
@@ -841,7 +905,15 @@ function customhud_text(el)
 	else
 		local v = customhud_lookup(el.value)
 		if v ~= nil and v ~= false then
-			s = formatvalue(el, v, el.valueoffset)
+			if customhud_concats(el) then
+				--the value's own text (no number offsets), then the concats around it
+				s = formatvalue(el, v)
+				if s then
+					s = customhud_applyconcat(el, s, el.valueoffset)
+				end
+			else
+				s = formatvalue(el, v, el.valueoffset)
+			end
 		end
 	end
 	if s == nil and el.default ~= nil then
@@ -849,6 +921,10 @@ function customhud_text(el)
 			s = formatvalue(el, el.default)
 		else
 			s = tostring(el.default)
+		end
+		--the concats go around the fallback too, as long as it isn't empty (number offsets never change it)
+		if s and s ~= "" and vt ~= "text" and customhud_concats(el) then
+			s = customhud_applyconcat(el, s, el.valueoffset)
 		end
 	end
 	if s == nil then
@@ -1304,6 +1380,36 @@ local function offsetnames(i)
 	return "customhudoffsetmethod" .. i, "customhudoffset" .. i, "customhudoffsetx" .. i
 end
 
+--the names of offset row i's concat entry and its start/end/both dropdown. A row shows these instead of its method and
+--amount while the offsets concat (the string type, or convert to string)
+local parsevalue --(the value field's text as a value, further down)
+
+local function concatnames(i)
+	return "customhudconcat" .. i, "customhudconcatat" .. i
+end
+
+--every element of offset row i, both kinds, the x last
+local function rownames(i)
+	local m, a, x = offsetnames(i)
+	local c, at = concatnames(i)
+	return {m, a, c, at, x}
+end
+
+--switches an element off without leaving a list open or a cursor typing in it
+local function switchoff(e)
+	if not e then
+		return
+	end
+	if e.type == "dropdown" and e.extended then
+		e:close()
+	end
+	if e.type == "input" and e.inputting then
+		e.inputting = false
+		typingintextinput = false
+	end
+	e.active = false
+end
+
 --every element that scrolls with the left column, with where it is when the column isn't scrolled (set by layout)
 ED.pos = {}
 ED.rowlabels = {} --{text key, y, offset}: the labels left of the fields
@@ -1337,10 +1443,14 @@ local function layout()
 	local y = 73
 	pos.customhudvalue = y
 	labels[#labels+1] = {"value", y+2}
+	y = y + 14
+	pos.customhudtostring = y+2 --the convert to string checkbox, under the value
 	for i = 1, ED.offsetrows do
 		y = y + 14
 		local m, a, x = offsetnames(i)
+		local c, at = concatnames(i)
 		pos[m], pos[a], pos[x] = y+1, y, y
+		pos[c], pos[at] = y, y+1
 		if i == 1 then
 			labels[#labels+1] = {"offset", y+2, true}
 		end
@@ -1434,75 +1544,127 @@ local function setoffsetrows(n, method)
 	local old = ED.offsetrows or 0
 	for i = old+1, n do
 		local m, a, x = offsetnames(i)
+		local c, at = concatnames(i)
 		guielements[m] = guielement:new("dropdown", ED.cx, 0, 8, dropdownfunc(m), method or 1, unpack(CUSTOMHUD_OFFSETS))
 		guielements[a] = guielement:new("input", ED.cx+82, 0, ED.offsetamountw or 3, nil, "", 12)
-		guielements[x] = guielement:new("button", 0, 0, "x", customhud_removeoffset, 1, {i})
+		guielements[c] = guielement:new("input", ED.cx, 0, ED.concatw or 4, nil, "", 60)
+		guielements[at] = guielement:new("dropdown", ED.concatatx or ED.cx+50, 0, 5, dropdownfunc(at), indexof(CUSTOMHUD_CONCATATS, "end", 2), unpack(CUSTOMHUD_CONCATATS))
+		guielements[x] = guielement:new("button", ED.numberxx or 0, 0, "x", customhud_removeoffset, 1, {i})
 		guielements[x].textcolor = {200, 0, 0}
-		guielements[x].x = guielements[a].x + guielements[a].width*8 + 5 + 3
-		guielements[m].active, guielements[a].active, guielements[x].active = false, false, false
+		for _, name in ipairs(rownames(i)) do
+			guielements[name].active = false
+		end
 	end
 	for i = n+1, old do
-		local m, a, x = offsetnames(i)
-		if guielements[m] then
-			guielements[m]:close()
-			guielements[m].active = false
+		for _, name in ipairs(rownames(i)) do
+			switchoff(guielements[name])
+			guielements[name] = nil
 		end
-		if guielements[a] and guielements[a].inputting then
-			guielements[a].inputting = false
-			typingintextinput = false
-		end
-		guielements[m], guielements[a], guielements[x] = nil, nil, nil
 	end
 	ED.offsetrows = n
 	layout()
 end
 
---puts a list of {method, amount} into the offset rows (one empty row for an empty list)
-local function filloffsets(list)
-	ED.slides = {} --(the rows are put back from scratch, so nothing is mid-slide)
-	setoffsetrows(#list)
-	for i = 1, ED.offsetrows do
-		local m, a = offsetnames(i)
-		local o = list[i]
-		if o then
-			guielements[m].var = indexof(CUSTOMHUD_OFFSETS, o[1], 1)
-			setinput(a, numtext(o[2]))
-			guielements[a].lastgood = o[2]
-		else
-			guielements[m].var = 1
-			setinput(a, "")
-			guielements[a].lastgood = nil
-		end
+--which kind of offsets the rows are for right now: "concat" with the string type, or with convert to string ticked
+--(not for text and image, which have no offsets), otherwise "number"
+local function currentmode()
+	local vt = CUSTOMHUD_TYPES[guielements["customhudtype"].var]
+	if vt == "string" then
+		return "concat"
+	elseif vt ~= "text" and vt ~= "image" and guielements["customhudtostring"].var == true then
+		return "concat"
 	end
+	return "number"
 end
 
---the offset rows as a list of {method, amount}. Rows on none are left out. A half-typed amount ("-", ".") keeps the
---last one the row had
-local function readoffsets()
+--the offsets of one kind ("concat" or "number") in a valueoffset
+local function offsetsofmode(o, mode)
 	local list = {}
-	for i = 1, ED.offsetrows do
-		local m, a = offsetnames(i)
-		local method = CUSTOMHUD_OFFSETS[guielements[m].var]
-		local e = guielements[a]
-		local amount = tonumber(e.value)
-		if amount then
-			e.lastgood = amount
-		elseif e.value:match("^%s*$") then
-			e.lastgood = nil
-		else
-			amount = e.lastgood
-		end
-		if method and method ~= "none" then
-			if customhud_offsetunary(method) then
-				amount = nil
-			end
-			list[#list+1] = {method, amount}
+	for _, offset in ipairs(customhud_offsetlist(o)) do
+		if (offset[1] == "concat") == (mode == "concat") then
+			list[#list+1] = offset
 		end
 	end
 	return list
 end
 
---the + under the offset rows: a new row on add, at the end
+--empties offset row i: none and no amount, no concat key and end
+local function clearrow(i)
+	local m, a = offsetnames(i)
+	local c, at = concatnames(i)
+	guielements[m].var = 1
+	setinput(a, "")
+	guielements[a].lastgood = nil
+	setinput(c, "")
+	guielements[at].var = indexof(CUSTOMHUD_CONCATATS, "end", 2)
+end
+
+--puts a list of offsets of the rows' kind (ED.offsetmode) into the rows (one empty row for an empty list)
+local function filloffsets(list)
+	ED.slides = {} --(the rows are put back from scratch, so nothing is mid-slide)
+	setoffsetrows(#list)
+	for i = 1, ED.offsetrows do
+		clearrow(i)
+		local m, a = offsetnames(i)
+		local c, at = concatnames(i)
+		local o = list[i]
+		if o and o[1] == "concat" then
+			setinput(c, valuetext({value = o[2]}))
+			guielements[at].var = indexof(CUSTOMHUD_CONCATATS, o[3], 2)
+		elseif o then
+			guielements[m].var = indexof(CUSTOMHUD_OFFSETS, o[1], 1)
+			setinput(a, numtext(o[2]))
+			guielements[a].lastgood = o[2]
+		end
+	end
+end
+
+--the element's offsets with the rows read into them: the rows give the offsets of their kind, and the other kind's
+--(left from before the type or convert to string changed) are kept as they are, for when it changes back.
+--Number rows on none are left out, and a half-typed amount ("-", ".") keeps the last one the row had. Concat rows
+--without a key are left out
+local function readoffsets(el)
+	local concat = (ED.offsetmode == "concat")
+	local list = {}
+	for _, o in ipairs(customhud_offsetlist(el.valueoffset)) do
+		if (o[1] == "concat") ~= concat then
+			list[#list+1] = o
+		end
+	end
+	for i = 1, ED.offsetrows do
+		local m, a = offsetnames(i)
+		local c, at = concatnames(i)
+		if concat then
+			local text = guielements[c].value:match("^%s*(.-)%s*$")
+			if text ~= "" then
+				local key = parsevalue(text, "string")
+				if key ~= nil and key ~= "" then
+					list[#list+1] = {"concat", key, CUSTOMHUD_CONCATATS[guielements[at].var] or "end"}
+				end
+			end
+		else
+			local method = CUSTOMHUD_OFFSETS[guielements[m].var]
+			local e = guielements[a]
+			local amount = tonumber(e.value)
+			if amount then
+				e.lastgood = amount
+			elseif e.value:match("^%s*$") then
+				e.lastgood = nil
+			else
+				amount = e.lastgood
+			end
+			if method and method ~= "none" then
+				if customhud_offsetunary(method) then
+					amount = nil
+				end
+				list[#list+1] = {method, amount}
+			end
+		end
+	end
+	return list
+end
+
+--the + under the offset rows: a new row at the end, on add (or an empty concat at the end)
 function customhud_addoffset()
 	ED.slides = {} --(the new row moves everything under the rows down, so slides going on finish straight away)
 	setoffsetrows(ED.offsetrows+1, indexof(CUSTOMHUD_OFFSETS, "add", 1))
@@ -1510,39 +1672,37 @@ function customhud_addoffset()
 end
 
 --a row's x: takes that row's offset out, and the rows under it (and everything under them) move up into the gap, easing
---out (ease_out_quad) over CUSTOMHUD_OFFSETSLIDETIME. The last row left is only emptied, back to none
+--out (ease_out_quad) over CUSTOMHUD_OFFSETSLIDETIME. The last row left is only emptied
 function customhud_removeoffset(i)
 	local n = ED.offsetrows
 	if i < 1 or i > n then
 		return
 	end
 	if n == 1 then
-		local m, a = offsetnames(1)
-		guielements[m].var = 1
-		setinput(a, "")
-		guielements[a].lastgood = nil
+		clearrow(1)
 		return
 	end
 	--the row's own elements go
-	local m, a = offsetnames(i)
-	guielements[m]:close()
-	guielements[m].active = false
-	if guielements[a].inputting then
-		guielements[a].inputting = false
-		typingintextinput = false
+	for _, name in ipairs(rownames(i)) do
+		switchoff(guielements[name])
 	end
-	local cut = ED.pos[a] --where the row was: everything from here down moves up
+	local cut = ED.pos[(select(2, offsetnames(i)))] --where the row was: everything from here down moves up
 	--the rows under it take the numbers one smaller. (They're put over the existing keys, then the last row's keys are
 	--cleared, so no new key is made in guielements while the editor goes through it for this click)
 	for j = i, n-1 do
-		local mj, aj, xj = offsetnames(j)
-		local mk, ak, xk = offsetnames(j+1)
-		guielements[mj], guielements[aj], guielements[xj] = guielements[mk], guielements[ak], guielements[xk]
-		guielements[mj].func = dropdownfunc(mj) --(its function sets the dropdown by its name)
+		local namesj, namesk = rownames(j), rownames(j+1)
+		for k = 1, #namesj do
+			guielements[namesj[k]] = guielements[namesk[k]]
+		end
+		local mj, _, xj = offsetnames(j)
+		local _, atj = concatnames(j)
+		guielements[mj].func = dropdownfunc(mj) --(a dropdown's function sets it by its name)
+		guielements[atj].func = dropdownfunc(atj)
 		guielements[xj].arguments = {j}
 	end
-	local mn, an, xn = offsetnames(n)
-	guielements[mn], guielements[an], guielements[xn] = nil, nil, nil
+	for _, name in ipairs(rownames(n)) do
+		guielements[name] = nil
+	end
 	ED.offsetrows = n-1
 	--a slide already going on further down is moved up with the rest
 	for _, slide in ipairs(ED.slides) do
@@ -1557,6 +1717,10 @@ function customhud_removeoffset(i)
 	ED.barrange = nil
 end
 
+function customhud_toggletostring(var)
+	guielements["customhudtostring"].var = (var == true)
+end
+
 --puts the selected element into the fields
 local function fillfields()
 	local el = selectedelement()
@@ -1564,11 +1728,12 @@ local function fillfields()
 		for _, name in ipairs(INPUTS) do
 			setinput(name, "")
 		end
+		guielements["customhudtostring"].var = false
+		ED.offsetmode = currentmode()
 		filloffsets({})
 		return
 	end
 	setinput("customhudvalue", valuetext(el))
-	filloffsets(customhud_offsetlist(el.valueoffset))
 	local vt = "auto"
 	if el.valuetype then
 		vt = tostring(el.valuetype):lower()
@@ -1606,13 +1771,17 @@ local function fillfields()
 		setinput("customhudstep", numtext(step))
 	end
 	guielements["customhudlocal"].var = (el.localasset == true)
+	guielements["customhudtostring"].var = (el.tostring == true)
+	--the rows show the offsets of the kind the type and convert to string give (see currentmode)
+	ED.offsetmode = currentmode()
+	filloffsets(offsetsofmode(el.valueoffset, ED.offsetmode))
 end
 
 --the value field as a value: "[mariolives, 1]" (or "mariolives,1") is an indexed key, {"mariolives", 1}.
 --A bracket that isn't closed yet, spaces and quotes around the parts are all fine
 --the value field as a value. var[n1][n2][n3] is the indexed key {"var", n1, n2, n3}. A bracket that isn't closed yet
 --(while typing) is left out. The older ways still work: "[mariolives, 1]", "mariolives,1" and "objects.player.1.key"
-local function parsevalue(s, vt)
+parsevalue = function(s, vt)
 	if vt == "image" or vt == "text" then
 		return s
 	end
@@ -1676,8 +1845,14 @@ local function readfields()
 	end
 	el.value = value
 
+	if guielements["customhudtostring"].var then
+		el.tostring = true
+	else
+		el.tostring = nil
+	end
+
 	--the offsets, done one after another (see customhud_makeoffset for how they're saved)
-	el.valueoffset = customhud_makeoffset(readoffsets())
+	el.valueoffset = customhud_makeoffset(readoffsets(el))
 
 	local align = CUSTOMHUD_ALIGNS[guielements["customhudalign"].var]
 	if align == "left" then
@@ -1859,9 +2034,17 @@ function customhud_editorload()
 	--the offsets (numbers only, see customhud_offsetavailable): one row each, how, then the amount for the ways that
 	--use one, then x to take the row out. + under them adds one
 	ED.offsetamountw = math.max(2, math.floor((right - (cx+82) - 5 - 3 - 13)/8))
+	ED.numberxx = cx+82 + ED.offsetamountw*8+5 + 3 --where a number row's x goes
+	--a concat row: the entry, then its start/end/both dropdown (5 characters wide), then the x
+	ED.concatw = math.max(3, math.floor((right - cx - 5 - 4 - 53 - 3 - 13)/8))
+	ED.concatatx = cx + ED.concatw*8+5 + 4
+	ED.concatxx = ED.concatatx + 53 + 3
+	--convert to string, under the value: the value is turned into its text, and the offsets concat
+	guielements["customhudtostring"] = guielement:new("checkbox", cx, 0, customhud_toggletostring, false, TEXT["convert to string"])
 	for i = 1, ED.offsetrows or 0 do --(rows from an earlier editor load)
-		local m, a, x = offsetnames(i)
-		guielements[m], guielements[a], guielements[x] = nil, nil, nil
+		for _, name in ipairs(rownames(i)) do
+			guielements[name] = nil
+		end
 	end
 	ED.offsetrows = 0
 	guielements["customhudoffsetadd"] = guielement:new("button", cx, 0, "+", customhud_addoffset, 1)
@@ -1922,10 +2105,13 @@ end
 --whether the offset field can be used: only numbers have an offset, so not with the string, text and image types
 function customhud_offsetavailable()
 	local vt = CUSTOMHUD_TYPES[guielements["customhudtype"].var]
-	if vt == "string" or vt == "text" or vt == "image" then
-		return false
-	end
-	return true
+	return vt ~= "text" and vt ~= "image" --(the string type's offsets concat)
+end
+
+--whether convert to string can be used: not with the string type (its offsets always concat), text or image
+function customhud_tostringavailable()
+	local vt = CUSTOMHUD_TYPES[guielements["customhudtype"].var]
+	return vt ~= "string" and vt ~= "text" and vt ~= "image"
 end
 
 --whether offset row i's amount field is used (row 1 when i is left out): not with none, reverse, abs or sqrt
@@ -1945,21 +2131,31 @@ local FIELDS = {"customhudvalue", "customhudtype", "customhudalign", "customhudp
 --switches the offset rows on and off with the type and each row's method (they can change at any time)
 local function updateoffsetfields(has)
 	local available = has and customhud_offsetavailable()
+	local concat = (ED.offsetmode == "concat")
+	--each row shows its method and amount, or its concat entry and start/end/both, for the kind it's for
+	local function set(name, on)
+		if on then
+			guielements[name].active = true
+		elseif guielements[name].active or guielements[name].inputting or guielements[name].extended then
+			switchoff(guielements[name])
+		end
+	end
 	for i = 1, ED.offsetrows do
 		local m, a, x = offsetnames(i)
-		local method, amount = guielements[m], guielements[a]
-		method.active = available
-		if not available and method.extended then
-			method:close()
-		end
-		amount.active = available and customhud_offsetamountused(i)
-		if not amount.active and amount.inputting then
-			amount.inputting = false
-			typingintextinput = false
-		end
+		local c, at = concatnames(i)
+		set(m, available and not concat)
+		set(a, available and not concat and customhud_offsetamountused(i))
+		set(c, available and concat)
+		set(at, available and concat)
 		guielements[x].active = available
+		if concat then
+			guielements[x].x = ED.concatxx
+		else
+			guielements[x].x = ED.numberxx
+		end
 	end
 	guielements["customhudoffsetadd"].active = available
+	set("customhudtostring", has and customhud_tostringavailable())
 end
 
 --texttabtab runs this when the custom hud tab opens (everything else was switched off before it)
@@ -2125,6 +2321,13 @@ function customhud_editorupdate(dt)
 	end
 	local before = customhud_encodeelement(el)
 	readfields()
+	--the type or convert to string changed which kind of offsets the rows are for: they show that kind now
+	local mode = currentmode()
+	if mode ~= ED.offsetmode then
+		ED.offsetmode = mode
+		filloffsets(offsetsofmode(el.valueoffset, mode))
+		ED.barrange = nil
+	end
 	if ED.justfilled then
 		--the first read after filling the fields only tidies the element up (a type in capitals becomes lowercase and so on)
 		ED.justfilled = false
@@ -2402,8 +2605,25 @@ local function applysuggestion(item)
 	return s
 end
 
+--the entry the suggestions are for: the value field, or a concat row's entry (whichever was typed in last). Kept after
+--typing stops, so the list can shrink away under it
 local function valueinput()
-	return guielements["customhudvalue"]
+	return guielements[AC.target or "customhudvalue"] or guielements["customhudvalue"]
+end
+
+--the entry being typed in that has suggestions, or nil: the value field, or a concat row's entry
+local function typingtarget()
+	local e = guielements["customhudvalue"]
+	if e and e.active and e.inputting then
+		return "customhudvalue"
+	end
+	for i = 1, ED.offsetrows or 0 do
+		local c = concatnames(i)
+		if guielements[c] and guielements[c].active and guielements[c].inputting then
+			return c
+		end
+	end
+	return nil
 end
 
 local AC_ROWH = 10 --a suggestion's height, in game pixels
@@ -2423,11 +2643,12 @@ local function scrollrange()
 	return math.max(0, (#AC.items - rowcount())*AC_ROWH)
 end
 
---where the list sits, in game pixels: right under the value field, as wide as it
+--where the list sits, in game pixels: right under its entry, as wide as the value field (a concat entry is narrower,
+--so its list runs on past it)
 local function acbox(count)
 	local e = valueinput()
 	local x, y = e.x, e.y + 14
-	local w = e.width*8 + 5
+	local w = math.max(e.width, guielements["customhudvalue"].width)*8 + 5
 	local h = count*AC_ROWH + 2
 	return x, y, w, h
 end
@@ -2596,7 +2817,7 @@ function customhud_autocompleteaccept(i)
 	if not item then
 		return false
 	end
-	setinput("customhudvalue", applysuggestion(item))
+	setinput(AC.target or "customhudvalue", applysuggestion(item))
 	AC.keycursor = nil
 	resetscroll()
 	AC.key = false --(work the list out again for the new text)
@@ -2604,14 +2825,23 @@ function customhud_autocompleteaccept(i)
 end
 
 acupdate = function(dt)
-	local e = valueinput()
+	local target = typingtarget()
+	if target then
+		AC.target = target
+	end
+	local e = target and guielements[target]
 	local el = selectedelement()
 	local wanted = false
-	--(only while the value field shows in the column, see the scrolling column further up)
-	if el and e and e.active and e.inputting and editor_gui_interaction_enabled() and e.y >= ED.viewtop and e.y+12 <= ED.viewbottom then
-		local vt = CUSTOMHUD_TYPES[guielements["customhudtype"].var]
-		local localasset = (guielements["customhudlocal"].var == true)
-		local key = vt .. "|" .. tostring(localasset) .. "|" .. e.value
+	--(only while the entry shows in the column, see the scrolling column further up)
+	if el and e and editor_gui_interaction_enabled() and e.y >= ED.viewtop and e.y+12 <= ED.viewbottom then
+		--a concat entry suggests variable keys, whatever the type
+		local vt = "string"
+		local localasset = false
+		if target == "customhudvalue" then
+			vt = CUSTOMHUD_TYPES[guielements["customhudtype"].var]
+			localasset = (guielements["customhudlocal"].var == true)
+		end
+		local key = target .. "|" .. vt .. "|" .. tostring(localasset) .. "|" .. e.value
 		if key ~= AC.key then
 			AC.key = key
 			AC.items = suggestions(e.value, vt, localasset)
@@ -3042,9 +3272,13 @@ function customhud_editordraw()
 		if not offsetavailable then
 			graphicsalphamult = graphicsalphamult*0.5
 		end
+		local concat = (ED.offsetmode == "concat")
 		for i = 1, ED.offsetrows do
 			local _, a, x = offsetnames(i)
-			if customhud_offsetamountused(i) then
+			local c = concatnames(i)
+			if concat then
+				guielements[c]:draw()
+			elseif customhud_offsetamountused(i) then
 				guielements[a]:draw()
 			end
 			guielements[x]:draw()
@@ -3058,8 +3292,19 @@ function customhud_editordraw()
 			graphicsalphamult = graphicsalphamult*0.5
 		end
 		for i = ED.offsetrows, 1, -1 do
-			guielements[(offsetnames(i))]:draw()
+			if concat then
+				guielements[select(2, concatnames(i))]:draw()
+			else
+				guielements[(offsetnames(i))]:draw()
+			end
 		end
+		love.graphics.pop()
+		--convert to string, greyed out where it does nothing (string, text and image)
+		love.graphics.push()
+		if not customhud_tostringavailable() then
+			graphicsalphamult = graphicsalphamult*0.5
+		end
+		guielements["customhudtostring"]:draw()
 		love.graphics.pop()
 		love.graphics.setColor(255, 255, 255)
 		guielements["customhudalign"]:draw()
