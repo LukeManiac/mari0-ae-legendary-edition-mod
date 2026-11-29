@@ -14,9 +14,11 @@
 --                        "mariocoincount", ["mariolives", 1] (the 1st of mariolives) or "objects.player.1.key"
 --  valueoffset           numbers only: changes the value before it's rounded and shown. 2.5 adds 2.5. ["multiply", 2],
 --                        ["subtract", 1], ["divide", 4], ["mod", 10], ["pow", 2], ["min", 99] and ["max", 0] use the
---                        amount, and "reverse" (times -1), "abs" and "sqrt" need none. Never used on default
---  valuetype             "number", "string", "text", "array", "dictionary" or "image". Left out: worked out from the value.
---                        (older files' "int", "integer" and "float" are turned into "number" when they load)
+--                        amount, and "reverse" (times -1), "abs" and "sqrt" need none. A list of offsets is done one
+--                        after another: [["multiply", 2], ["add", 1], "abs"] (a list with a list in it). Never used on default
+--  valuetype             "number", "string", "text", "table" or "image". Left out: worked out from the value.
+--                        (older files' "int", "integer" and "float" are turned into "number" when they load, and
+--                        "array" and "dictionary" into "table")
 --  prefix                put before the value text, like the "*" before the coin count
 --  suffix                put after the value text
 --                        (older files' additionalchars and additionalcharsatend are turned into these when they load)
@@ -32,8 +34,8 @@
 --  size                  text size or image scale (1 by default)
 --  outline               true or false: overrides the HUD outline for this text
 --  showif                a variable key: the element is only drawn while it's truthy, and not 0 or ""
---  separator             arrays and dictionaries: what goes between the items (" " by default)
---  keyseparator          dictionaries only: what goes between a key and its value (":" by default)
+--  separator             tables only: what goes between the items (" " by default)
+--  keyseparator          tables only: what goes between a key and its value (":" by default)
 
 customhud = {
 	elements = {},
@@ -45,15 +47,14 @@ customhud = {
 	quadcache = {}, --built frames by image key
 	timer = 0,
 	loadedfor = false,
+	errors = {}, --errors already shown as a notice, so the same one isn't shown every frame
 }
 
 CUSTOMHUD_FILE = "hudlayout.json"
 CUSTOMHUD_FOLDER = "hud"
 CUSTOMHUD_QUADTIME = 0.1 --how long a frame lasts when quads.json has frames but no quadtime
 
-CUSTOMHUD_TYPES = {"auto", "number", "string", "text", "array", "dictionary", "image"}
---what the type dropdown shows while it's closed (it's too narrow for "dictionary"). The open list shows the full names
-CUSTOMHUD_TYPESHORT = {"auto", "number", "string", "text", "array", "dict", "image"}
+CUSTOMHUD_TYPES = {"auto", "number", "string", "text", "table", "image"}
 CUSTOMHUD_ALIGNS = {"left", "center", "right"}
 CUSTOMHUD_ROUNDS = {"none", "round", "floor", "ceil"}
 
@@ -77,9 +78,85 @@ ANCHORS.right = ANCHORS.rightcenter
 
 --older types that are just "number" now. customhud_migratetype turns them into it when the layout loads
 local OLDNUMERICTYPES = {int = true, integer = true, float = true}
+--older types that are just "table" now: lists and other tables are shown the same way
+local OLDTABLETYPES = {array = true, dictionary = true, dict = true}
 
 CUSTOMHUD_OFFSETS = {"none", "add", "subtract", "multiply", "divide", "reverse", "abs", "sqrt", "mod", "pow", "min", "max"}
 local UNARYOFFSETS = {reverse = true, abs = true, sqrt = true} --(these don't use an amount)
+
+------------------------------------------------------------
+-- errors
+------------------------------------------------------------
+
+--splits a text into lines of at most maxchars characters, at spaces. A word longer than a line is cut up
+local function wraptext(text, maxchars)
+	local lines, line = {}, ""
+	for found in tostring(text):gmatch("%S+") do
+		local word = found
+		while utf8.len(word) > maxchars do
+			if line ~= "" then
+				table.insert(lines, line)
+				line = ""
+			end
+			local cut = utf8.offset(word, maxchars+1)
+			table.insert(lines, word:sub(1, cut-1))
+			word = word:sub(cut)
+		end
+		if line == "" then
+			line = word
+		elseif utf8.len(line) + 1 + utf8.len(word) <= maxchars then
+			line = line .. " " .. word
+		else
+			table.insert(lines, line)
+			line = word
+		end
+	end
+	if line ~= "" then
+		table.insert(lines, line)
+	end
+	return table.concat(lines, "\n")
+end
+
+--shows an error as a red notice, wrapped to fit the screen, instead of crashing. Each error is only shown once until
+--the custom HUD is loaded again, so one that happens every frame doesn't fill the screen with notices
+function customhud_error(err)
+	local msg = tostring(err)
+	if customhud.errors[msg] then
+		return
+	end
+	customhud.errors[msg] = true
+	local maxchars = math.max(10, math.min(CUSTOMHUD_ERRORWIDTH, math.floor(((width or 25)*16-10)/8)))
+	print("custom hud error: " .. msg)
+	local text = "custom hud error: " .. msg
+	local ok, wrapped = pcall(wraptext, text, maxchars) --(text that isn't valid UTF-8 can't be wrapped: it's shown as it is)
+	if ok then
+		text = wrapped
+	end
+	notice.new(text, notice.red, 6)
+end
+
+CUSTOMHUD_ERRORWIDTH = 40 --the most characters in a line of an error notice
+
+--runs f(...) and shows a notice instead of crashing if it errors. With draw, everything it pushed is popped and the
+--scissor is cleared, so the rest of the frame draws as usual
+local function guarded(f, draw)
+	return function(...)
+		local depth = draw and love.graphics.getStackDepth()
+		local results = {pcall(f, ...)}
+		if results[1] then
+			return unpack(results, 2, table.maxn(results))
+		end
+		if draw then
+			while love.graphics.getStackDepth() > depth do
+				love.graphics.pop()
+			end
+			love.graphics.setScissor()
+			love.graphics.setColor(255, 255, 255)
+		end
+		customhud_error(results[2])
+		return nil
+	end
+end
 
 ------------------------------------------------------------
 -- paths and loading
@@ -151,6 +228,7 @@ function customhud_load(force)
 	customhud.hideextras = false
 	customhud.extra = {}
 	customhud.quads = {}
+	customhud.errors = {}
 	customhud_clearimages()
 	customhud.loadedfor = false
 	if not (mappackfolder and mappack) then
@@ -484,13 +562,66 @@ function customhud_offsetspec(o)
 	return nil, nil
 end
 
---a number with valueoffset done to it. Mod is Lua's (the result has the amount's sign), min and max keep the value
---from going over or under the amount: ["min", 99] shows 99 at most, ["max", 0] shows 0 at least
-function customhud_applyoffset(n, o)
-	local method, amount = customhud_offsetspec(o)
-	if not method or method == "none" then
-		return n
+--whether a valueoffset is a list of offsets instead of one: a list with a list in it, like [["multiply", 2], ["add", 1]].
+--(["multiply", 2] and [2, "multiply"] are one offset)
+local function offsetismulti(o)
+	if type(o) ~= "table" then
+		return false
 	end
+	for _, v in ipairs(o) do
+		if type(v) == "table" then
+			return true
+		end
+	end
+	return false
+end
+
+--every offset of a valueoffset, in the order they're done, as {method, amount} (amount is nil for the ones without
+--one). nil and "none" give none
+function customhud_offsetlist(o)
+	local list = {}
+	local items = {o}
+	if offsetismulti(o) then
+		items = o
+	end
+	for _, item in ipairs(items) do
+		local method, amount = customhud_offsetspec(item)
+		if method and method ~= "none" then
+			list[#list+1] = {method, amount}
+		end
+	end
+	return list
+end
+
+--a list of {method, amount} as a valueoffset, the shortest way: nothing is nil, one offset is 2.5 (add), "abs" or
+--["multiply", 2], and more than one are each a list, [["add", 2.5], ["abs"]], so they're never read as one offset
+function customhud_makeoffset(list)
+	if #list == 0 then
+		return nil
+	end
+	if #list == 1 then
+		local method, amount = list[1][1], list[1][2]
+		if UNARYOFFSETS[method] or amount == nil then
+			return method
+		elseif method == "add" then
+			return amount
+		end
+		return {method, amount}
+	end
+	local out = {}
+	for i, o in ipairs(list) do
+		if UNARYOFFSETS[o[1]] or o[2] == nil then
+			out[i] = {o[1]}
+		else
+			out[i] = {o[1], o[2]}
+		end
+	end
+	return out
+end
+
+--one offset done to a number. Mod is Lua's (the result has the amount's sign), min and max keep the value from going
+--over or under the amount: ["min", 99] shows 99 at most, ["max", 0] shows 0 at least
+local function applyoneoffset(n, method, amount)
 	if method == "reverse" then
 		return -n
 	elseif method == "abs" then
@@ -521,6 +652,14 @@ function customhud_applyoffset(n, o)
 	return n
 end
 
+--a number with valueoffset done to it: every offset in it, one after another
+function customhud_applyoffset(n, o)
+	for _, offset in ipairs(customhud_offsetlist(o)) do
+		n = applyoneoffset(n, offset[1], offset[2])
+	end
+	return n
+end
+
 local function finite(n)
 	return n == n and n ~= math.huge and n ~= -math.huge
 end
@@ -538,7 +677,7 @@ local function formatnumber(el, n, offset)
 	return customhud_numbertostring(n, el.mindigits, el.maxdigits)
 end
 
---what goes between an array's or a dictionary's items
+--what goes between a table's items
 local function itemseparator(el)
 	if el.separator ~= nil then
 		return tostring(el.separator)
@@ -546,8 +685,8 @@ local function itemseparator(el)
 	return " "
 end
 
---a dictionary's keys in a fixed order: numbers first, smallest first, then names alphabetically
-local function dictionaryorder(a, b)
+--a table's keys in a fixed order: numbers first, smallest first, then names alphabetically
+local function tableorder(a, b)
 	local ta, tb = type(a), type(b)
 	if ta ~= tb then
 		return ta == "number"
@@ -555,7 +694,48 @@ local function dictionaryorder(a, b)
 	if ta == "number" then
 		return a < b
 	end
-	return a:lower() < b:lower()
+	local la, lb = a:lower(), b:lower()
+	if la ~= lb then
+		return la < lb
+	end
+	return a < b
+end
+
+--a table as text: every key with its value, "key:value", so a list ({5, 3}) shows "1:5 2:3" the same way a table with
+--names ({coins = 5}) shows "coins:5". Only numbers, text and true or false are shown: a table inside it is left out
+local function formattable(el, v, offset)
+	local keysep = ":"
+	if el.keyseparator ~= nil then
+		keysep = tostring(el.keyseparator)
+	end
+	local keys = {}
+	for k, item in pairs(v) do
+		local tk, ti = type(k), type(item)
+		if (tk == "number" or tk == "string") and (ti == "number" or ti == "string" or ti == "boolean") then
+			keys[#keys+1] = k
+		end
+	end
+	table.sort(keys, tableorder)
+	local parts = {}
+	for _, k in ipairs(keys) do
+		local item = v[k]
+		local s
+		if type(item) == "number" then
+			s = formatnumber(el, item, offset)
+		else
+			s = tostring(item)
+		end
+		if s then
+			local ks
+			if type(k) == "number" then
+				ks = customhud_numbertostring(k)
+			else
+				ks = k
+			end
+			table.insert(parts, ks .. keysep .. s)
+		end
+	end
+	return table.concat(parts, itemseparator(el))
 end
 
 --a value of any type as text, following the element's valuetype
@@ -575,67 +755,17 @@ local function formatvalue(el, v, offset)
 			return nil
 		end
 		return tostring(v)
-	elseif vt == "array" then
+	elseif vt == "table" then
 		if type(v) ~= "table" then
 			return nil
 		end
-		local parts = {}
-		for _, item in ipairs(v) do
-			if type(item) == "number" then
-				local s = formatnumber(el, item, offset)
-				if s then
-					table.insert(parts, s)
-				end
-			elseif type(item) ~= "table" then
-				table.insert(parts, tostring(item))
-			end
-		end
-		return table.concat(parts, itemseparator(el))
-	elseif vt == "dictionary" then
-		if type(v) ~= "table" then
-			return nil
-		end
-		local keysep = ":"
-		if el.keyseparator ~= nil then
-			keysep = tostring(el.keyseparator)
-		end
-		local keys = {}
-		for k, item in pairs(v) do
-			local tk, ti = type(k), type(item)
-			if (tk == "number" or tk == "string") and (ti == "number" or ti == "string" or ti == "boolean") then
-				keys[#keys+1] = k
-			end
-		end
-		table.sort(keys, dictionaryorder)
-		local parts = {}
-		for _, k in ipairs(keys) do
-			local item = v[k]
-			local s
-			if type(item) == "number" then
-				s = formatnumber(el, item, offset)
-			else
-				s = tostring(item)
-			end
-			if s then
-				table.insert(parts, tostring(k) .. keysep .. s)
-			end
-		end
-		return table.concat(parts, itemseparator(el))
+		return formattable(el, v, offset)
 	end
-	--auto: lists are arrays, other tables are dictionaries
+	--auto
 	if type(v) == "number" then
 		return formatnumber(el, v, offset)
 	elseif type(v) == "table" then
-		local copy = {}
-		for k, w in pairs(el) do
-			copy[k] = w
-		end
-		if isarray(v) then
-			copy.valuetype = "array"
-		else
-			copy.valuetype = "dictionary"
-		end
-		return formatvalue(copy, v, offset)
+		return formattable(el, v, offset)
 	end
 	return tostring(v)
 end
@@ -676,13 +806,18 @@ function customhud_migratechars(el)
 	end
 end
 
---older files used "int", "integer" and "float" as types. They're all "number" now: "float" already was one, and an
+--older files used "array", "dictionary" (and "dict") as types. Both are "table" now, which shows every table the same way.
+--They also used "int", "integer" and "float" as types. They're all "number" now: "float" already was one, and an
 --int rounded down by itself, so it becomes a number with "round": "floor" (unless it already had a round of its own)
 function customhud_migratetype(el)
 	if el.valuetype == nil then
 		return
 	end
 	local vt = tostring(el.valuetype):lower()
+	if OLDTABLETYPES[vt] then
+		el.valuetype = "table"
+		return
+	end
 	if not OLDNUMERICTYPES[vt] then
 		return
 	end
@@ -843,13 +978,15 @@ function customhud_drawelement(el)
 	end
 end
 
+local guardeddrawelement = guarded(function(el) customhud_drawelement(el) end, true)
+
 --drawn by drawHUD, so it follows hudvisible, splitscreen and the levelscreen the same way the default HUD does
 function customhud_draw()
 	if not customhud_active() then
 		return
 	end
 	for _, el in ipairs(customhud.elements) do
-		customhud_drawelement(el)
+		guardeddrawelement(el) --(an element that errors shows a notice, and the others are still drawn)
 	end
 	love.graphics.setColor(hudtextcolor)
 end
@@ -987,12 +1124,16 @@ customhud_editor = {
 	labels = "",
 	--the preview, in game pixels
 	px = 228, py = 113, pw = 144, ph = 81, ps = 0.36,
+	--the left column scrolls between viewtop and viewbottom (game pixels), with its scrollbar at barx
+	viewtop = 72, viewbottom = 198, right = 208, barx = 212,
+	scroll = 0,
+	offsetrows = 0, --how many offset rows there are (always at least 1 once the tab has loaded)
 }
 
 local ED = customhud_editor
 
---the editor's text inputs and what they hold
-local INPUTS = {"customhudvalue", "customhudoffset", "customhudprefix", "customhudsuffix", "customhudx", "customhudy", "customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudstep"}
+--the editor's text inputs and what they hold (the offset rows' amounts aren't here, see setoffsetrows)
+local INPUTS = {"customhudvalue", "customhudprefix", "customhudsuffix", "customhudx", "customhudy", "customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudstep"}
 
 local function setinput(name, s)
 	local e = guielements[name]
@@ -1148,6 +1289,222 @@ local function refreshlabels()
 	end
 end
 
+------------------------------------------------------------
+-- course maker: offset rows and the scrolling column
+------------------------------------------------------------
+
+local function dropdownfunc(name)
+	return function(i)
+		guielements[name].var = i
+	end
+end
+
+--the names of offset row i's method dropdown, amount input and x button
+local function offsetnames(i)
+	return "customhudoffsetmethod" .. i, "customhudoffset" .. i, "customhudoffsetx" .. i
+end
+
+--every element that scrolls with the left column, with where it is when the column isn't scrolled (set by layout)
+ED.pos = {}
+ED.rowlabels = {} --{text key, y, offset}: the labels left of the fields
+ED.glyphs = {} --{text, x, y}: the "-" between the digits and the "*" before the round step
+ED.contentbottom = 198
+
+--works out where every row goes, from the number of offset rows: value, the offset rows, the + button under them,
+--then type, prefix, suffix, pos, digits, fallback and round. Every row is 14 game pixels tall
+local function layout()
+	local cx = ED.cx or 70
+	local pos, labels, glyphs = {}, {}, {}
+	local y = 73
+	pos.customhudvalue = y
+	labels[#labels+1] = {"value", y+2}
+	for i = 1, ED.offsetrows do
+		y = y + 14
+		local m, a, x = offsetnames(i)
+		pos[m], pos[a], pos[x] = y+1, y, y
+		if i == 1 then
+			labels[#labels+1] = {"offset", y+2, true}
+		end
+	end
+	y = y + 14
+	pos.customhudoffsetadd = y
+	y = y + 14
+	pos.customhudtype, pos.customhudalign = y+1, y+1
+	labels[#labels+1] = {"type", y+2}
+	y = y + 14
+	pos.customhudprefix = y
+	labels[#labels+1] = {"prefix", y+2}
+	y = y + 14
+	pos.customhudsuffix = y
+	labels[#labels+1] = {"suffix", y+2}
+	y = y + 14
+	pos.customhudx, pos.customhudy = y, y
+	labels[#labels+1] = {"pos", y+2}
+	y = y + 14
+	pos.customhudmindigits, pos.customhudmaxdigits = y, y
+	labels[#labels+1] = {"digits", y+2}
+	glyphs[#glyphs+1] = {"-", cx+31, y+2}
+	y = y + 14
+	pos.customhuddefault = y
+	labels[#labels+1] = {"fallback", y+2}
+	y = y + 14
+	pos.customhudround, pos.customhudstep = y+1, y
+	labels[#labels+1] = {"round", y+3}
+	glyphs[#glyphs+1] = {"*", cx+58, y+3}
+	ED.pos, ED.rowlabels, ED.glyphs = pos, labels, glyphs
+	ED.contentbottom = y + 13
+	ED.placedscroll = nil --(placed again on the next update)
+end
+
+--how far the left column can scroll, in game pixels
+local function tabscrollrange()
+	return math.max(0, ED.contentbottom - ED.viewbottom)
+end
+
+--moves every scrolled element to where the scroll puts it
+local function placeall()
+	local scroll = ED.scroll or 0
+	for name, by in pairs(ED.pos) do
+		local e = guielements[name]
+		if e then
+			e.y = by - scroll
+			if e.type == "dropdown" and not e.extended then
+				e:updatePos() --(works out again whether its list fits under it)
+			end
+		end
+	end
+	ED.placedscroll = scroll
+end
+
+--the scrollbar's handle is as tall as the part of the column that shows, at least 30 game pixels, the same as a long
+--dropdown's. Keeps the column scrolled by the same number of pixels when the content grows or shrinks
+local function updatetabbar()
+	local bar = guielements["customhudscroll"]
+	if not bar then
+		return
+	end
+	local range = tabscrollrange()
+	local view = ED.viewbottom - ED.viewtop
+	if range ~= ED.barrange then
+		ED.barrange = range
+		local handle = math.min(view, math.max(30, math.min(1, view/(range+view))*view))
+		bar.height = handle
+		bar.yrange = view - handle
+		bar.scrollstep = math.max(0.0001, 73/math.max(range, 1)) --a wheel notch moves DROPDOWN_WHEEL_PIXELS screen pixels
+		bar.wheelanim = nil
+		if range > 0 then
+			bar.value = math.max(0, math.min(1, (ED.scroll or 0)/range))
+		else
+			bar.value = 0
+		end
+	end
+	ED.scroll = bar.value*range
+end
+
+--makes or removes offset rows so there are n of them (at least 1). New rows start on the method with index method
+--(1, none, by default) and no amount
+local function setoffsetrows(n, method)
+	n = math.max(1, n)
+	local old = ED.offsetrows or 0
+	for i = old+1, n do
+		local m, a, x = offsetnames(i)
+		guielements[m] = guielement:new("dropdown", ED.cx, 0, 8, dropdownfunc(m), method or 1, unpack(CUSTOMHUD_OFFSETS))
+		guielements[a] = guielement:new("input", ED.cx+82, 0, ED.offsetamountw or 3, nil, "", 12)
+		guielements[x] = guielement:new("button", 0, 0, "x", customhud_removeoffset, 1, {i})
+		guielements[x].textcolor = {200, 0, 0}
+		guielements[x].x = guielements[a].x + guielements[a].width*8 + 5 + 3
+		guielements[m].active, guielements[a].active, guielements[x].active = false, false, false
+	end
+	for i = n+1, old do
+		local m, a, x = offsetnames(i)
+		if guielements[m] then
+			guielements[m]:close()
+			guielements[m].active = false
+		end
+		if guielements[a] and guielements[a].inputting then
+			guielements[a].inputting = false
+			typingintextinput = false
+		end
+		guielements[m], guielements[a], guielements[x] = nil, nil, nil
+	end
+	ED.offsetrows = n
+	layout()
+end
+
+--puts a list of {method, amount} into the offset rows (one empty row for an empty list)
+local function filloffsets(list)
+	setoffsetrows(#list)
+	for i = 1, ED.offsetrows do
+		local m, a = offsetnames(i)
+		local o = list[i]
+		if o then
+			guielements[m].var = indexof(CUSTOMHUD_OFFSETS, o[1], 1)
+			setinput(a, numtext(o[2]))
+			guielements[a].lastgood = o[2]
+		else
+			guielements[m].var = 1
+			setinput(a, "")
+			guielements[a].lastgood = nil
+		end
+	end
+end
+
+--the offset rows as a list of {method, amount}. Rows on none are left out. A half-typed amount ("-", ".") keeps the
+--last one the row had
+local function readoffsets()
+	local list = {}
+	for i = 1, ED.offsetrows do
+		local m, a = offsetnames(i)
+		local method = CUSTOMHUD_OFFSETS[guielements[m].var]
+		local e = guielements[a]
+		local amount = tonumber(e.value)
+		if amount then
+			e.lastgood = amount
+		elseif e.value:match("^%s*$") then
+			e.lastgood = nil
+		else
+			amount = e.lastgood
+		end
+		if method and method ~= "none" then
+			if customhud_offsetunary(method) then
+				amount = nil
+			end
+			list[#list+1] = {method, amount}
+		end
+	end
+	return list
+end
+
+--the + under the offset rows: a new row on add, at the end
+function customhud_addoffset()
+	setoffsetrows(ED.offsetrows+1, indexof(CUSTOMHUD_OFFSETS, "add", 1))
+	ED.barrange = nil
+end
+
+--a row's x: takes the row out and moves the ones under it up. The last row left is only emptied
+function customhud_removeoffset(i)
+	local n = ED.offsetrows
+	if i < 1 or i > n then
+		return
+	end
+	for j = i, n-1 do
+		local m, a = offsetnames(j)
+		local m2, a2 = offsetnames(j+1)
+		guielements[m].var = guielements[m2].var
+		setinput(a, guielements[a2].value)
+		guielements[a].lastgood = guielements[a2].lastgood
+	end
+	if n > 1 then
+		setoffsetrows(n-1)
+	else
+		local m, a = offsetnames(1)
+		guielements[m].var = 1
+		setinput(a, "")
+		guielements[a].lastgood = nil
+	end
+	ED.barrange = nil
+end
+
 --puts the selected element into the fields
 local function fillfields()
 	local el = selectedelement()
@@ -1155,12 +1512,11 @@ local function fillfields()
 		for _, name in ipairs(INPUTS) do
 			setinput(name, "")
 		end
+		filloffsets({})
 		return
 	end
 	setinput("customhudvalue", valuetext(el))
-	local offsetmethod, offsetamount = customhud_offsetspec(el.valueoffset)
-	guielements["customhudoffsetmethod"].var = indexof(CUSTOMHUD_OFFSETS, offsetmethod or "none", 1)
-	setinput("customhudoffset", numtext(offsetamount))
+	filloffsets(customhud_offsetlist(el.valueoffset))
 	local vt = "auto"
 	if el.valuetype then
 		vt = tostring(el.valuetype):lower()
@@ -1262,28 +1618,14 @@ local function readfields()
 	elseif tostring(el.valuetype):lower() ~= vt then
 		el.valuetype = vt
 	end
-	el.value = parsevalue(guielements["customhudvalue"].value, vt)
+	local value = parsevalue(guielements["customhudvalue"].value, vt)
+	if value == "" then
+		value = nil --(an empty field is no value)
+	end
+	el.value = value
 
-	--the offset: add is saved as just its amount (2.5), reverse, abs and sqrt as their name ("abs"), the rest as
-	--["multiply", 2]. A half-typed amount ("-", ".") keeps the last one
-	local method = CUSTOMHUD_OFFSETS[guielements["customhudoffsetmethod"].var]
-	local amounttext = guielements["customhudoffset"].value
-	local amount = tonumber(amounttext)
-	if amount == nil and not amounttext:match("^%s*$") then
-		local _, oldamount = customhud_offsetspec(el.valueoffset)
-		amount = oldamount
-	end
-	if method == "none" then
-		el.valueoffset = nil
-	elseif customhud_offsetunary(method) then
-		el.valueoffset = method
-	elseif amount == nil then
-		el.valueoffset = method --(no amount yet: does nothing until there is one)
-	elseif method == "add" then
-		el.valueoffset = amount
-	else
-		el.valueoffset = {method, amount}
-	end
+	--the offsets, done one after another (see customhud_makeoffset for how they're saved)
+	el.valueoffset = customhud_makeoffset(readoffsets())
 
 	local align = CUSTOMHUD_ALIGNS[guielements["customhudalign"].var]
 	if align == "left" then
@@ -1322,7 +1664,7 @@ local function readfields()
 	el.maxdigits = tonumber(guielements["customhudmaxdigits"].value)
 
 	local d = guielements["customhuddefault"].value
-	local textdefault = (vt == "string" or vt == "text" or vt == "image" or vt == "array" or vt == "dictionary")
+	local textdefault = (vt == "string" or vt == "text" or vt == "image" or vt == "table")
 	if d == "" then
 		el.default = nil
 	elseif tonumber(d) and not textdefault then
@@ -1374,7 +1716,9 @@ function customhud_selectelement(i)
 end
 
 function customhud_addelement()
-	local el = {value = "mariocoincount", valuetype = "number", prefix = "*", mindigits = 2, position = {16, 16}}
+	--a new element starts empty: no value, no offset, auto type, left, no prefix or suffix, at (0, 0), no digits,
+	--no fallback and no rounding
+	local el = {position = {0, 0}}
 	local insertat = #customhud.elements+1
 	if ED.selected > 0 then
 		insertat = ED.selected+1
@@ -1411,12 +1755,6 @@ function customhud_setreplacedefault(var)
 	ED.dirty = true
 end
 
-local function dropdownfunc(name)
-	return function(i)
-		guielements[name].var = i
-	end
-end
-
 function customhud_togglelocal(var)
 	guielements["customhudlocal"].var = (var == true)
 end
@@ -1428,12 +1766,14 @@ function customhud_openfolder()
 	openfile(customhud_folder())
 end
 
+--the tab's refresh data button: fades to black and shows an overlay, like the other refresh data buttons
 function customhud_refresh()
+	renderoverlay("refreshing custom hud data...")
 	local keep = ED.selected
 	customhud_load(true)
 	ED.dirty = false
 	selectindex(keep)
-	notice.new("Reloaded custom hud", nil, 2)
+	notice.new("Refreshed custom hud data", nil, 2)
 end
 
 --builds the fields. editor_load runs it after the other text tabs' elements
@@ -1450,10 +1790,10 @@ function customhud_editorload()
 	end
 	local cx = 10 + longest*8 + 6
 	ED.cx = cx
-	local right = 220 --the left column ends here, the preview column starts at 228
+	local right = ED.right --the fields end here, then the column's scrollbar, then the preview column at 228
 
-	--element picker: dropdown, then +, x, up and down
-	local bx = right-13*4-4
+	--element picker: dropdown, then +, x, up and down (they don't scroll)
+	local bx = 220-13*4-4
 	guielements["customhudelement"] = guielement:new("dropdown", 10, 58, math.floor((bx-4-10-13)/8), customhud_selectelement, 1, "-")
 	guielements["customhudadd"] = guielement:new("button", bx, 57, "+", customhud_addelement, 1)
 	guielements["customhudadd"].textcolor = {0, 200, 0}
@@ -1462,26 +1802,41 @@ function customhud_editorload()
 	guielements["customhudup"] = guielement:new("button", bx+28, 57, "↑", customhud_moveelement, 1, {-1})
 	guielements["customhuddown"] = guielement:new("button", bx+42, 57, "↓", customhud_moveelement, 1, {1})
 
-	guielements["customhudvalue"] = guielement:new("input", cx, 73, math.max(4, math.floor((right-cx-5)/8)), nil, "", 60)
-	--the offset (numbers only, see customhud_offsetavailable): how, then the amount for the ways that use one
-	guielements["customhudoffsetmethod"] = guielement:new("dropdown", cx, 88, 8, dropdownfunc("customhudoffsetmethod"), 1, unpack(CUSTOMHUD_OFFSETS))
-	guielements["customhudoffset"] = guielement:new("input", cx+82, 87, 5, nil, "", 12)
-	guielements["customhudtype"] = guielement:new("dropdown", cx, 102, 6, dropdownfunc("customhudtype"), 1, unpack(CUSTOMHUD_TYPES))
-	--too narrow for "dictionary": it shows "dict" while closed, and the open list is wide enough for the full names
-	guielements["customhudtype"].displayentries = CUSTOMHUD_TYPESHORT
-	guielements["customhudtype"].wideopen = false
-	guielements["customhudalign"] = guielement:new("dropdown", cx+67, 102, 6, dropdownfunc("customhudalign"), 1, unpack(CUSTOMHUD_ALIGNS))
+	--everything under the picker scrolls (layout and placeall put it in place)
+	guielements["customhudvalue"] = guielement:new("input", cx, 0, math.max(4, math.floor((right-cx-5)/8)), nil, "", 60)
+	--the offsets (numbers only, see customhud_offsetavailable): one row each, how, then the amount for the ways that
+	--use one, then x to take the row out. + under them adds one
+	ED.offsetamountw = math.max(2, math.floor((right - (cx+82) - 5 - 3 - 13)/8))
+	for i = 1, ED.offsetrows or 0 do --(rows from an earlier editor load)
+		local m, a, x = offsetnames(i)
+		guielements[m], guielements[a], guielements[x] = nil, nil, nil
+	end
+	ED.offsetrows = 0
+	guielements["customhudoffsetadd"] = guielement:new("button", cx, 0, "+", customhud_addoffset, 1)
+	guielements["customhudoffsetadd"].textcolor = {0, 200, 0}
+	guielements["customhudtype"] = guielement:new("dropdown", cx, 0, 6, dropdownfunc("customhudtype"), 1, unpack(CUSTOMHUD_TYPES))
+	guielements["customhudalign"] = guielement:new("dropdown", cx+67, 0, 6, dropdownfunc("customhudalign"), 1, unpack(CUSTOMHUD_ALIGNS))
 	local affixwidth = math.max(4, math.min(16, math.floor((right-cx-5)/8)))
-	guielements["customhudprefix"] = guielement:new("input", cx, 115, affixwidth, nil, "", 16)
-	guielements["customhudsuffix"] = guielement:new("input", cx, 129, affixwidth, nil, "", 16)
-	guielements["customhudx"] = guielement:new("input", cx, 143, 5, nil, "", 8)
-	guielements["customhudy"] = guielement:new("input", cx+58, 143, 5, nil, "", 8)
-	guielements["customhudmindigits"] = guielement:new("input", cx, 157, 3, nil, "", 3)
-	guielements["customhudmaxdigits"] = guielement:new("input", cx+42, 157, 3, nil, "", 3)
-	guielements["customhuddefault"] = guielement:new("input", cx, 171, math.max(4, math.min(16, math.floor((right-cx-5)/8))), nil, "", 30)
-	guielements["customhudround"] = guielement:new("dropdown", cx, 186, 5, dropdownfunc("customhudround"), 1, unpack(CUSTOMHUD_ROUNDS))
-	guielements["customhudround"].dropup = true --(near the bottom of the panel: its list opens upwards)
-	guielements["customhudstep"] = guielement:new("input", cx+68, 185, 4, nil, "", 6)
+	guielements["customhudprefix"] = guielement:new("input", cx, 0, affixwidth, nil, "", 16)
+	guielements["customhudsuffix"] = guielement:new("input", cx, 0, affixwidth, nil, "", 16)
+	guielements["customhudx"] = guielement:new("input", cx, 0, 5, nil, "", 8)
+	guielements["customhudy"] = guielement:new("input", cx+58, 0, 5, nil, "", 8)
+	guielements["customhudmindigits"] = guielement:new("input", cx, 0, 3, nil, "", 3)
+	guielements["customhudmaxdigits"] = guielement:new("input", cx+42, 0, 3, nil, "", 3)
+	guielements["customhuddefault"] = guielement:new("input", cx, 0, affixwidth, nil, "", 30)
+	guielements["customhudround"] = guielement:new("dropdown", cx, 0, 5, dropdownfunc("customhudround"), 1, unpack(CUSTOMHUD_ROUNDS))
+	guielements["customhudround"].dropup = true --(near the bottom of the column: its list opens upwards)
+	guielements["customhudstep"] = guielement:new("input", cx+68, 0, 4, nil, "", 6)
+	setoffsetrows(1)
+
+	--the column's scrollbar. The mouse wheel over the column scrolls it (see customhud_editormousepressed), so the
+	--scrollbar doesn't take the wheel itself
+	guielements["customhudscroll"] = guielement:new("scrollbar", ED.barx, ED.viewtop, 40, 8, 30, 0, "ver")
+	guielements["customhudscroll"].scrollstepdisabled = true
+	ED.scroll = 0
+	ED.barrange = nil
+	updatetabbar()
+	placeall()
 
 	--right column
 	guielements["customhudreplace"] = guielement:new("checkbox", 228, 58, customhud_setreplacedefault, customhud.replacedefault, TEXT["hide default hud"])
@@ -1521,48 +1876,38 @@ function customhud_offsetavailable()
 	return true
 end
 
---whether the offset's amount field is used: not with none, reverse, abs or sqrt
-function customhud_offsetamountused()
-	local method = CUSTOMHUD_OFFSETS[guielements["customhudoffsetmethod"].var]
+--whether offset row i's amount field is used (row 1 when i is left out): not with none, reverse, abs or sqrt
+function customhud_offsetamountused(i)
+	local m = offsetnames(i or 1)
+	if not guielements[m] then
+		return false
+	end
+	local method = CUSTOMHUD_OFFSETS[guielements[m].var]
 	return method ~= "none" and not customhud_offsetunary(method)
 end
 
-CUSTOMHUD_TYPEWIDTH = 6 --the type dropdown's width while closed, in characters
-CUSTOMHUD_TYPEOPENWIDTH = 10 --and while open, so "dictionary" fits
+--the elements that scroll with the column and are switched on whenever an element is selected
+local FIELDS = {"customhudvalue", "customhudtype", "customhudalign", "customhudprefix", "customhudsuffix", "customhudx", "customhudy",
+	"customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudround", "customhudstep"}
 
---the type dropdown widens while its list is open (or closing), to the right over the align dropdown, and goes back
---to its own width, showing the short names, once the list has closed
-local function updatetypewidth()
-	local d = guielements["customhudtype"]
-	if not d then
-		return
-	end
-	local open = d.extended or d:getlistprogress() > 0
-	if open ~= d.wideopen then
-		d.wideopen = open
-		if open then
-			d.width, d.displayentries = CUSTOMHUD_TYPEOPENWIDTH, nil
-		else
-			d.width, d.displayentries = CUSTOMHUD_TYPEWIDTH, CUSTOMHUD_TYPESHORT
-		end
-		d:updatePos()
-	end
-end
-
---switches the offset fields on and off with the type and the method (they can change at any time)
+--switches the offset rows on and off with the type and each row's method (they can change at any time)
 local function updateoffsetfields(has)
 	local available = has and customhud_offsetavailable()
-	local method = guielements["customhudoffsetmethod"]
-	local amount = guielements["customhudoffset"]
-	method.active = available
-	if not available and method.extended then
-		method:close()
+	for i = 1, ED.offsetrows do
+		local m, a, x = offsetnames(i)
+		local method, amount = guielements[m], guielements[a]
+		method.active = available
+		if not available and method.extended then
+			method:close()
+		end
+		amount.active = available and customhud_offsetamountused(i)
+		if not amount.active and amount.inputting then
+			amount.inputting = false
+			typingintextinput = false
+		end
+		guielements[x].active = available
 	end
-	amount.active = available and customhud_offsetamountused()
-	if not amount.active and amount.inputting then
-		amount.inputting = false
-		typingintextinput = false
-	end
+	guielements["customhudoffsetadd"].active = available
 end
 
 --texttabtab runs this when the custom hud tab opens (everything else was switched off before it)
@@ -1573,17 +1918,44 @@ function customhud_editoractivate()
 	guielements["customhudremove"].active = has
 	guielements["customhudup"].active = has and ED.selected > 1
 	guielements["customhuddown"].active = has and ED.selected < #customhud.elements
-	for _, name in ipairs({"customhudvalue", "customhudtype", "customhudalign", "customhudprefix", "customhudsuffix", "customhudx", "customhudy",
-		"customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudround", "customhudstep", "customhudlocal"}) do
+	for _, name in ipairs(FIELDS) do
 		guielements[name].active = has
 	end
+	guielements["customhudlocal"].active = has
 	updateoffsetfields(has)
+	updatetabbar()
+	guielements["customhudscroll"].active = has and tabscrollrange() > 0
 	guielements["customhudreplace"].active = true
 	guielements["customhudreplace"].var = customhud.replacedefault
 	guielements["customhudopenfolder"].active = true
 	guielements["customhudrefresh"].active = true
 	guielements["customhudsave"].active = true
 	guielements["savecustomtext"].active = false
+end
+
+--whether a point (screen pixels) is on the part of the left column that scrolls
+local function incolumn(mx, my)
+	local x, y = mx/scale, my/scale
+	return x >= 0 and x < ED.barx+8 and y >= ED.viewtop and y < ED.viewbottom
+end
+
+--keeps the column scrolled where its scrollbar says, and only lets the mouse reach the scrolled elements on the part of
+--the column that shows. An open dropdown's list can go past it, so it's left alone
+local function updatecolumn()
+	local bar = guielements["customhudscroll"]
+	updatetabbar()
+	bar.active = selectedelement() ~= nil and tabscrollrange() > 0
+	if ED.placedscroll ~= ED.scroll then
+		placeall()
+	end
+	local mx, my = love.mouse.getPosition()
+	local inside = incolumn(mx, my)
+	for name in pairs(ED.pos) do
+		local e = guielements[name]
+		if e then
+			e.nohover = not inside and not e.extended
+		end
+	end
 end
 
 local function previewtohud(mx, my)
@@ -1633,13 +2005,20 @@ function customhud_editormousepressed(x, y, button)
 	if not tabopen() then
 		return false
 	end
-	--the mouse wheel scrolls the suggestions while it's over them
+	--the mouse wheel scrolls the suggestions while they're open and scroll, wherever the mouse is (the same as an open
+	--dropdown's list). Otherwise it scrolls the left column while it's over it
 	if (button == "wu" or button == "wd") and editor_gui_interaction_enabled() then
 		local dir = 1
 		if button == "wu" then
 			dir = -1
 		end
 		if acwheel(x, y, dir) then
+			ignoregui = true
+			return true
+		end
+		local bar = guielements["customhudscroll"]
+		if not guielement.getopendropdown() and bar and bar.active and incolumn(x, y) then
+			bar:wheelscrollbar(button)
 			ignoregui = true
 			return true
 		end
@@ -1677,8 +2056,8 @@ function customhud_editorupdate(dt)
 		ED.ac.open = false --(the suggestion list, see the autocomplete further down)
 		return
 	end
+	updatecolumn()
 	acupdate(dt)
-	updatetypewidth()
 	local el = selectedelement()
 	if not el then
 		return
@@ -1747,7 +2126,8 @@ end
 
 CUSTOMHUD_AUTOCOMPLETE_ROWS = 8 --at most this many suggestions show at once, the rest scroll
 
-ED.ac = {items = {}, sel = 1, scroll = 0, keyed = false, dismissed = false, key = false, open = false, hover = false}
+--keycursor is the suggestion picked with Up and Down (nil while the mouse decides), the same as a dropdown's
+ED.ac = {items = {}, keycursor = nil, scroll = 0, dismissed = false, key = false, open = false, hover = nil}
 local AC = ED.ac
 
 local DATATYPES = {number = true, string = true, boolean = true, table = true}
@@ -1975,7 +2355,7 @@ local function valueinput()
 end
 
 local AC_ROWH = 10 --a suggestion's height, in game pixels
-local AC_BARW = 8 --room on the right for the scroll bar, when there are more suggestions than rows
+local AC_BARW = 8 --the scroll bar's width. It sits right of the list, the same as a long dropdown's
 
 local function rowcount()
 	return math.min(#AC.items, CUSTOMHUD_AUTOCOMPLETE_ROWS)
@@ -2003,25 +2383,24 @@ end
 --the list's scroll bar: a GUI scrollbar, the same as a long dropdown's. Its value (0-1) is where the list is scrolled to
 local function scrollbar()
 	if not AC.bar then
-		AC.bar = guielement:new("scrollbar", 0, 0, 40, 6, 10, 0, "ver")
+		AC.bar = guielement:new("scrollbar", 0, 0, 40, AC_BARW, 30, 0, "ver")
 		AC.bar.active = false
 	end
 	return AC.bar
 end
 
---puts the scroll bar along the list's right edge, with a handle as tall as the part of the list that shows
+--puts the scroll bar right of the list, along its whole height, the way a long dropdown's sits right of its list. Its
+--handle is as tall as the part of the list that shows, at least 30 game pixels, the same as a dropdown's
 local function placebar()
 	local bar = scrollbar()
 	local count = rowcount()
 	local x, y, w, h = acbox(count)
-	local track = h - 4
-	local handle = track
-	if #AC.items > 0 then
-		handle = math.max(8, math.min(track, track*count/#AC.items))
-	end
-	bar.x, bar.y = x + w - AC_BARW, y + 2
+	local view = count*AC_ROWH
+	local range = scrollrange()
+	local handle = math.min(h, math.max(30, math.min(1, view/(range+view))*h))
+	bar.x, bar.y = x + w, y
 	bar.height = handle
-	bar.yrange = track - handle
+	bar.yrange = h - handle
 end
 
 --the list's scroll, in game pixels: what the scroll bar says
@@ -2048,10 +2427,13 @@ local function resetscroll()
 	setscroll(0)
 end
 
---keeps the selected suggestion in view: the keyboard jumps straight there, like in a dropdown
+--keeps the suggestion picked with the keyboard in view: the keyboard jumps straight there, like in a dropdown
 local function scrolltosel()
+	if not AC.keycursor then
+		return
+	end
 	local view = rowcount()*AC_ROWH
-	local top = (AC.sel-1)*AC_ROWH
+	local top = (AC.keycursor-1)*AC_ROWH
 	local bottom = top + AC_ROWH
 	local scroll = getscroll()
 	if top < scroll then
@@ -2063,51 +2445,57 @@ local function scrolltosel()
 	setscroll(scroll)
 end
 
---the suggestion (its place in AC.items) under the mouse, not counting the scroll bar
+--the suggestion (its place in AC.items) under the mouse
 acrowat = function(mx, my)
 	if not AC.open then
 		return nil
 	end
 	local count = rowcount()
 	local x, y, w, h = acbox(count)
-	local barw = 0
-	if hasbar() then
-		barw = AC_BARW
-	end
 	local gx, gy = mx/scale, my/scale
-	if gx < x or gx >= x+w-barw or gy < y+1 or gy >= y+h-1 then
+	if gx < x or gx >= x+w or gy < y+1 or gy >= y+h-1 then
 		return nil
 	end
 	local i = math.floor((gy-y-1+getscroll())/AC_ROWH)+1
-	return math.max(1, math.min(#AC.items, i))
+	if i < 1 or i > #AC.items then
+		return nil
+	end
+	return i
 end
 
---whether a click is on the scroll bar's column
+--whether a point is on the scroll bar's column, right of the list
 local function acbarat(mx, my)
 	if not AC.open or not hasbar() then
 		return false
 	end
 	local x, y, w, h = acbox(rowcount())
 	local gx, gy = mx/scale, my/scale
-	return gx >= x+w-AC_BARW and gx < x+w and gy >= y and gy < y+h
+	return gx >= x+w and gx < x+w+AC_BARW and gy >= y and gy < y+h
 end
 
---the mouse wheel over the list scrolls it the way a dropdown's long list scrolls (see guielement:wheelscroll in
---gui.lua): every notch moves it DROPDOWN_WHEEL_PIXELS screen pixels (less with a fine wheel or a touchpad), sliding
---there on the same curve, and a notch that comes in mid-slide carries on at the speed the list already has.
---True when the mouse was over the list
-acwheel = function(mx, my, dir)
-	if not AC.open then
-		return false
+--the suggestion Up, Down and Tab start from: the one picked with the keyboard, otherwise the one under the mouse
+--(nil when neither), like getdropdowncursor in gui.lua
+local function accursor()
+	if AC.keycursor then
+		return AC.keycursor
 	end
-	local count = rowcount()
-	local x, y, w, h = acbox(count)
-	local gx, gy = mx/scale, my/scale
-	if gx < x or gx >= x+w or gy < y or gy >= y+h then
+	return acrowat(love.mouse.getPosition())
+end
+
+--the mouse wheel scrolls the list the way a dropdown's long list scrolls (see guielement:wheelscroll in gui.lua):
+--while the list is open and scrolls, every notch scrolls it, wherever the mouse is. It moves DROPDOWN_WHEEL_PIXELS
+--screen pixels (less with a fine wheel or a touchpad), sliding there on the same curve, and a notch that comes in
+--mid-slide carries on at the speed the list already has. The wheel lets go of the keyboard's suggestion.
+--True when it scrolled the list (a list that doesn't scroll leaves the wheel to the rest of the tab)
+acwheel = function(mx, my, dir)
+	if not AC.open or not hasbar() then
 		return false
 	end
 	local range = scrollrange()
-	if range <= 0 or scrollbar().dragging then
+	if range <= 0 then
+		return false
+	end
+	if scrollbar().dragging then
 		return true
 	end
 	local pixels = dir*(mousewheelamount or 1)*DROPDOWN_WHEEL_PIXELS/scale --screen pixels to game pixels
@@ -2131,35 +2519,34 @@ acwheel = function(mx, my, dir)
 	local slope = velocity*duration/delta
 	slope = math.max(-1000, math.min(1000, slope))
 	AC.wheelanim = {from = current, to = target, start = now, duration = duration, y1 = 0.42*slope}
-	AC.keyed = false --the suggestion under the mouse takes over again
+	AC.keycursor = nil --the suggestion under the mouse takes over again
 	return true
 end
 
---a click on the scroll bar's column: on the handle it grabs it, anywhere else on the track it jumps the handle under
---the mouse and grabs it. True when the click was on the column
+--a click on the scroll bar's column, the same as on a long dropdown's: on the handle it grabs it, and anywhere else on
+--the column it does nothing. True when the click was on the column (it never goes on to anything under it)
 acbarclick = function(mx, my)
 	if not acbarat(mx, my) then
 		return false
 	end
 	local bar = scrollbar()
-	AC.wheelanim = nil --dragging takes over from a wheel slide
-	if not bar:inhighlight(mx, my) and bar.yrange > 0 then
-		bar.value = math.max(0, math.min(1, (my/scale - bar.y - bar.height/2)/bar.yrange))
+	if bar:inhighlight(mx, my) then
+		AC.wheelanim = nil --dragging takes over from a wheel slide
+		bar:click(mx, my, "l")
 	end
-	bar:click(mx, my, "l")
 	AC.scroll = getscroll()
 	return true
 end
 
+--puts suggestion i in (the one Up and Down picked, or the one under the mouse, or the first one when i is left out)
 function customhud_autocompleteaccept(i)
-	local item = AC.items[i or AC.sel]
+	local item = AC.items[i or accursor() or 1]
 	if not item then
 		return false
 	end
 	setinput("customhudvalue", applysuggestion(item))
-	AC.sel = 1
+	AC.keycursor = nil
 	resetscroll()
-	AC.keyed = false
 	AC.key = false --(work the list out again for the new text)
 	return true
 end
@@ -2168,15 +2555,15 @@ acupdate = function(dt)
 	local e = valueinput()
 	local el = selectedelement()
 	local wanted = false
-	if el and e and e.active and e.inputting and editor_gui_interaction_enabled() then
+	--(only while the value field shows in the column, see the scrolling column further up)
+	if el and e and e.active and e.inputting and editor_gui_interaction_enabled() and e.y >= ED.viewtop and e.y+12 <= ED.viewbottom then
 		local vt = CUSTOMHUD_TYPES[guielements["customhudtype"].var]
 		local localasset = (guielements["customhudlocal"].var == true)
 		local key = vt .. "|" .. tostring(localasset) .. "|" .. e.value
 		if key ~= AC.key then
 			AC.key = key
 			AC.items = suggestions(e.value, vt, localasset)
-			AC.sel = 1
-			AC.keyed = false
+			AC.keycursor = nil
 			resetscroll()
 			if AC.dismissed ~= e.value then
 				AC.dismissed = false
@@ -2188,14 +2575,13 @@ acupdate = function(dt)
 		AC.dismissed = false
 	end
 	AC.open = wanted
-	if wanted then
-		AC.sel = math.max(1, math.min(AC.sel, #AC.items))
+	if not wanted or (AC.keycursor and AC.keycursor > #AC.items) then
+		AC.keycursor = nil
 	end
 
 	--the scroll bar: dragging it, or a wheel slide, moves the list
 	local bar = scrollbar()
 	local mx, my = love.mouse.getPosition()
-	local before = AC.scroll or 0
 	if AC.open then
 		placebar()
 	end
@@ -2216,34 +2602,27 @@ acupdate = function(dt)
 		end
 	end
 	AC.scroll = getscroll()
-	local scrolled = math.abs(AC.scroll - before) > 0.001
 
-	--the highlight follows the row under the mouse when the mouse moves, or when the list moves under it. With the
-	--mouse off the list, a scrolled list keeps the selection on a row in full view
-	local hover = acrowat(mx, my)
-	local moved = AC.lastmouse and (AC.lastmouse[1] ~= mx or AC.lastmouse[2] ~= my)
-	if hover and (moved or scrolled) then
-		AC.sel = hover
-		AC.keyed = false
-	elseif scrolled and AC.open and not AC.keyed then
-		local view = rowcount()*AC_ROWH
-		local first = math.ceil(AC.scroll/AC_ROWH - 0.001) + 1
-		local last = math.floor((AC.scroll+view)/AC_ROWH + 0.001)
-		AC.sel = math.max(first, math.min(AC.sel, last))
+	--the highlight, the same as a dropdown's: the suggestion picked with the keyboard until the mouse moves, otherwise
+	--the one under the mouse (it changes as the list scrolls under it), otherwise none
+	if AC.keycursor and AC.keymouse and (AC.keymouse[1] ~= mx or AC.keymouse[2] ~= my) then
+		AC.keycursor = nil
 	end
-	AC.hover = hover
-	AC.lastmouse = {mx, my}
+	AC.hover = acrowat(mx, my)
+	local high = AC.keycursor or AC.hover
 
-	--the highlight glides between rows. It's kept in list coordinates, so it moves with the list as it scrolls
+	--the highlight glides to where its suggestion is on the screen and fades in and out, like a dropdown's (glidepill
+	--in gui.lua), so it trails a little behind while the list scrolls
 	local pill = AC.pill or {a = 0}
 	AC.pill = pill
 	local f = 1 - math.exp(-dt*24)
-	if AC.open and AC.items[AC.sel] then
-		local ty = (AC.sel-1)*AC_ROWH
-		if pill.a < 0.05 or not pill.cy then
-			pill.cy = ty
+	if AC.open and high and AC.items[high] then
+		local _, y = acbox(rowcount())
+		local ty = y + 1 + (high-1)*AC_ROWH - AC.scroll
+		if pill.a < 0.05 or not pill.y then
+			pill.y = ty
 		else
-			pill.cy = lerp(pill.cy, ty, f)
+			pill.y = lerp(pill.y, ty, f)
 		end
 		pill.a = lerp(pill.a, 1, f)
 	else
@@ -2257,26 +2636,31 @@ function customhud_autocompletekeypressed(key)
 		return false
 	end
 	local n = #AC.items
-	if key == "down" then
-		if AC.keyed then
-			AC.sel = AC.sel % n + 1
-		end
-		AC.keyed = true
-		scrolltosel()
-		return true
-	elseif key == "up" then
-		if AC.keyed then
-			AC.sel = (AC.sel - 2) % n + 1
+	--Up and Down go on from the suggestion picked with the keyboard, or the one under the mouse, and wrap around like
+	--a dropdown's. With neither, Down starts at the first and Up at the last
+	if key == "down" or key == "up" then
+		local i = accursor()
+		if key == "down" then
+			if i then
+				i = i % n + 1
+			else
+				i = 1
+			end
 		else
-			AC.sel = n
+			if i then
+				i = (i - 2) % n + 1
+			else
+				i = n
+			end
 		end
-		AC.keyed = true
+		AC.keycursor = i
+		AC.keymouse = {love.mouse.getPosition()}
 		scrolltosel()
 		return true
 	elseif key == "tab" then
 		return customhud_autocompleteaccept()
-	elseif (key == "return" or key == "enter" or key == "kpenter") and AC.keyed then
-		return customhud_autocompleteaccept()
+	elseif (key == "return" or key == "enter" or key == "kpenter") and AC.keycursor then
+		return customhud_autocompleteaccept(AC.keycursor)
 	elseif key == "escape" then
 		AC.dismissed = valueinput().value --(comes back once the text changes)
 		AC.open = false
@@ -2296,6 +2680,7 @@ local function acdraw()
 		AC.drawncount = rowcount()
 		AC.drawnbar = hasbar()
 	end
+	--(the scroll bar sits right of the list, so the rows have its whole width)
 	local items = AC.drawnitems or {}
 	local count = AC.drawncount or 0
 	if #items == 0 or count == 0 then
@@ -2303,18 +2688,15 @@ local function acdraw()
 	end
 	local scroll = AC.drawnscroll or 0
 	local x, y, w, h = acbox(count)
-	local barw = 0 --room kept on the right for the scroll bar
-	if AC.drawnbar then
-		barw = AC_BARW
-	end
+	local barw = 0
 	local chars = math.floor((w-4-barw)/8)
 	local top, bottom = y+1, y+h-1 --the part of the panel the rows show in
 	local rows = {}
 	--the highlight goes first, so it pops with the panel and sits under the text. It's cut to the panel
 	table.insert(rows, {y = y, h = h, draw = function()
 		local pill = AC.pill
-		if pill and pill.a > 0.01 and pill.cy then
-			local py = top + pill.cy - scroll
+		if pill and pill.a > 0.01 and pill.y then
+			local py = pill.y
 			local pt, pb = math.max(py, top), math.min(py+AC_ROWH-1, bottom)
 			if pb - pt > 0.5 then
 				guiglass.pill((x+1)*scale, pt*scale, (w-2-barw)*scale, (pb-pt)*scale, math.min(3, (pb-pt)*0.4)*scale, {255, 255, 255, 70}, 0.45, pill.a)
@@ -2382,34 +2764,26 @@ function customhud_editordraw()
 
 	if has then
 		guielements["customhudelement"]:draw()
+
+		--the column scrolls: everything in it is cut to the part that shows
+		local scroll = ED.scroll or 0
+		local ox, oy, ow, oh = love.graphics.getScissor()
+		love.graphics.setScissor(0, ED.viewtop*scale, ED.barx*scale, (ED.viewbottom-ED.viewtop)*scale)
 		love.graphics.setColor(255, 255, 255)
-		label("value", 10, 75)
-		label("type", 10, 104)
-		label("prefix", 10, 117)
-		label("suffix", 10, 131)
-		label("pos", 10, 145)
-		label("digits", 10, 159)
-		properprintF("-", (cx+31)*scale, 159*scale)
-		label("fallback", 10, 173)
-		label("round", 10, 188)
-		properprintF("*", (cx+58)*scale, 188*scale)
-		--the offset is greyed out where it does nothing (string, text and image). Its amount only shows for the
-		--ways that use one
+		--the offsets are greyed out where they do nothing (string, text and image)
 		local offsetavailable = customhud_offsetavailable()
-		if not offsetavailable then
-			love.graphics.setColor(127, 127, 127)
+		for _, l in ipairs(ED.rowlabels) do
+			if l[3] and not offsetavailable then
+				love.graphics.setColor(127, 127, 127)
+			else
+				love.graphics.setColor(255, 255, 255)
+			end
+			label(l[1], 10, l[2]-scroll)
 		end
-		label("offset", 10, 89)
-		love.graphics.push() --(graphicsalphamult goes back at the pop, see accessibility.lua)
-		if not offsetavailable then
-			graphicsalphamult = graphicsalphamult*0.5
-		end
-		if customhud_offsetamountused() then
-			guielements["customhudoffset"]:draw()
-		end
-		guielements["customhudoffsetmethod"]:draw()
-		love.graphics.pop()
 		love.graphics.setColor(255, 255, 255)
+		for _, g in ipairs(ED.glyphs) do
+			properprintF(g[1], g[2]*scale, (g[3]-scroll)*scale)
+		end
 
 		guielements["customhudvalue"]:draw()
 		guielements["customhudprefix"]:draw()
@@ -2420,11 +2794,43 @@ function customhud_editordraw()
 		guielements["customhudmaxdigits"]:draw()
 		guielements["customhuddefault"]:draw()
 		guielements["customhudstep"]:draw()
-		guielements["customhudlocal"]:draw()
-		--dropdowns last, so a closed one never sits under an input
+
+		--each offset row: its amount only shows for the ways that use one
+		love.graphics.push() --(graphicsalphamult goes back at the pop, see accessibility.lua)
+		if not offsetavailable then
+			graphicsalphamult = graphicsalphamult*0.5
+		end
+		for i = 1, ED.offsetrows do
+			local _, a, x = offsetnames(i)
+			if customhud_offsetamountused(i) then
+				guielements[a]:draw()
+			end
+			guielements[x]:draw()
+		end
+		guielements["customhudoffsetadd"]:draw()
+		love.graphics.pop()
+		--dropdowns last, so a closed one never sits under an input. The lower ones first, so an open one is on top
 		guielements["customhudround"]:draw()
+		love.graphics.push()
+		if not offsetavailable then
+			graphicsalphamult = graphicsalphamult*0.5
+		end
+		for i = ED.offsetrows, 1, -1 do
+			guielements[(offsetnames(i))]:draw()
+		end
+		love.graphics.pop()
+		love.graphics.setColor(255, 255, 255)
 		guielements["customhudalign"]:draw()
 		guielements["customhudtype"]:draw()
+		if ox then
+			love.graphics.setScissor(ox, oy, ow, oh)
+		else
+			love.graphics.setScissor()
+		end
+		if guielements["customhudscroll"].active then
+			guielements["customhudscroll"]:draw()
+		end
+		guielements["customhudlocal"]:draw()
 	else
 		love.graphics.setColor(127, 127, 127)
 		properprintF(TEXT["no elements yet:\npress + to add one"], 10*scale, 75*scale)
@@ -2477,3 +2883,27 @@ function customhud_editordraw()
 	end
 	love.graphics.setColor(255, 255, 255)
 end
+
+------------------------------------------------------------
+-- crash protection
+------------------------------------------------------------
+
+--everything the rest of the game calls shows a red notice when it errors, instead of crashing the game
+customhud_load = guarded(customhud_load)
+customhud_save = guarded(customhud_save)
+customhud_update = guarded(customhud_update)
+customhud_editorload = guarded(customhud_editorload)
+customhud_editoractivate = guarded(customhud_editoractivate)
+customhud_editorupdate = guarded(customhud_editorupdate)
+customhud_editordraw = guarded(customhud_editordraw, true)
+customhud_editormousepressed = guarded(customhud_editormousepressed)
+customhud_filedropped = guarded(customhud_filedropped)
+customhud_autocompletekeypressed = guarded(customhud_autocompletekeypressed)
+customhud_autocompleteaccept = guarded(customhud_autocompleteaccept)
+customhud_refresh = guarded(customhud_refresh)
+customhud_addelement = guarded(customhud_addelement)
+customhud_removeelement = guarded(customhud_removeelement)
+customhud_moveelement = guarded(customhud_moveelement)
+customhud_selectelement = guarded(customhud_selectelement)
+customhud_addoffset = guarded(customhud_addoffset)
+customhud_removeoffset = guarded(customhud_removeoffset)
