@@ -562,6 +562,21 @@ For anyone working with the pause menu code:
 * Huge and Mega players work the same as before.
 * For anyone working with the player code: `mario:ceilcollide(a, b)` now runs `mario:ceilcollideobject(a, b)` (what `ceilcollide` used to be), then `mario:ceilmultihit(a, b)` for the rest of a row. `mario:cornerclip(x, solidleft, solidright, ignoreplatforms)` slides the player past a block's corner, and returns which way, or `nil` if they bonk it.
 
+#### 🎨 New Looks
+
+These now use graphics based on Mario Multiverse's:
+
+* Goombrat
+* ON/OFF buttons
+* Super Leaf
+* Hammer Suit
+* Frog Suit
+* Blue Shell
+* Boomerang Flower
+* Boomerang (the projectile)
+* Fire Bros.
+* Ice Bros.
+
 #### 🎮 Player Control Helpers
 
 The keyboard and controller handlers in `game.lua` (`game_keypressed`, `game_keyreleased`, `game_joystickpressed` and `game_joystickreleased`) no longer repeat the same block for every control. They go through a few shared helpers instead.
@@ -589,6 +604,9 @@ These have new sprites:
 * Frog Suit
 * Blue Shell
 * Boomerang Flower
+* Boomerang projectile
+* Fire Bros.
+* Ice Bros.
 
 ### 🐛 Bug Fixes
 
