@@ -71,6 +71,20 @@ function passingupthrough(w, carrierspeedy)
 	return w.speedy < 0 and w.speedy < (carrierspeedy or 0) - 0.0001
 end
 
+--whether objects that carry or push things (platforms, tracks, belts, seesaws, donut blocks, parabeetles, custom
+--enemies with platform...) have to leave w alone: a dead player (their death animation moves them by itself, and in
+--multiplayer they wait there to respawn), or a player on the flagpole (see mario:flagsliding), which the flag animation
+--moves by itself. Only players: other things with a playernumber (fireballs and the like) are carried as usual
+function carryignored(w)
+	if type(w) ~= "table" or not w.playernumber or not (objects and objects["player"]) or objects["player"][w.playernumber] ~= w then
+		return false
+	end
+	if w.dead then
+		return true
+	end
+	return w.flagsliding ~= nil and w:flagsliding()
+end
+
 function inertiacarry(w, carrier, speedx, speedy)
 	if not InertiaPhysics then
 		return
