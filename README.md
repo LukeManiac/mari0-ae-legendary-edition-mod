@@ -503,6 +503,7 @@ A few more fields, which the Course Maker keeps but doesn't show:
 * `outline`: `true` or `false`, to outline this text or not, whatever **hud outline** says.
 * `showif`: a variable key (or an animation number tag). The element is only drawn while it exists and isn't `false`, `0` or empty. For example, `"showif": "objects.player.1.key"` only shows a key counter while you have a key.
 * `separator`: what goes between a table's items. A new line by default, so each item is on its own line.
+* An element shows at most its first 22 lines (`CUSTOMHUD_MAXLINES`), as many as fit on the screen. A table stops being turned into text once it has 22 lines, so a huge one (a class with hundreds of fields, say) doesn't lag the game: only what can be seen is worked out and drawn. Only the characters of a line that can be on the screen are drawn too, so a line far wider than the screen, or one below it, costs nothing for the part that isn't seen.
 * A text with more than one line (a table, one item a line) is drawn a line at a time, 10 pixels apart (times `size`). With `align`, each line is lined up on its own: `"center"` centres every line on `position`, and `"right"` ends every line there.
 * `keyseparator`: what goes between a table's keys and their values. `:` by default.
 * `group`: the name of the group the element is in (see **Groups** below).
@@ -595,6 +596,7 @@ Some things the default HUD shows aren't a single variable, so they can be used 
 The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen**.
 
 * The dropdown at the top picks an element. Next to it, **+** adds a new one after it, **x** deletes it, and **↑** and **↓** move it up and down the list. Elements lower in the list are drawn on top.
+* Holding **Ctrl** while pressing **+** duplicates the selected element instead of adding an empty one. The copy has everything the element has (its value, type, offsets, prefix, suffix, position, digits, fallback, rounding, tags, group and the rest), goes right after it in the list, and is selected, with a notice saying which element was duplicated. Without an element selected, **Ctrl** and **+** adds an empty one, the same as **+**.
 * A new element starts empty: no value, no offset, **auto** type, aligned left, no prefix or suffix, at (0, 0), no digits, no fallback and no rounding. It doesn't show anything until it has a value.
 * **type** lists **auto**, **number**, **string**, **text**, **table** and **image**.
   * With **auto** picked, its header shows the type the value is detected as, in light blue (**number**, **string**, **table** or **image**), and just **auto** while it's unrecognised. The list itself always says **auto**.

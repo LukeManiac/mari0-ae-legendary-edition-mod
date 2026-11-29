@@ -72,6 +72,7 @@ customhud = {
 	errors = {}, --errors already shown as a notice, so the same one isn't shown every frame
 }
 
+CUSTOMHUD_MAXLINES = 22 --the most lines an element shows: as many as fit on the screen (224 pixels, 10 a line)
 CUSTOMHUD_FILE = "hudlayout.json"
 CUSTOMHUD_FOLDER = "hud"
 CUSTOMHUD_QUADTIME = 0.1 --how long a frame lasts when quads.json has frames but no quadtime
@@ -831,6 +832,11 @@ local function formattable(el, v, offset)
 		end
 	end
 	table.sort(keys, tableorder)
+	--only as many items as there are lines to show them on (CUSTOMHUD_MAXLINES): the rest would never be seen, and a
+	--huge table (a class, say) would take long to turn into text every frame
+	local sep = itemseparator(el)
+	local _, sepbreaks = sep:gsub("\n", "")
+	local lines = 1
 	local parts = {}
 	for _, k in ipairs(keys) do
 		local item = v[k]
@@ -847,10 +853,19 @@ local function formattable(el, v, offset)
 			else
 				ks = k
 			end
-			table.insert(parts, ks .. keysep .. s)
+			local part = ks .. keysep .. s
+			local _, breaks = part:gsub("\n", "")
+			if #parts > 0 then
+				breaks = breaks + sepbreaks
+			end
+			if lines + breaks > CUSTOMHUD_MAXLINES then
+				break
+			end
+			lines = lines + breaks
+			table.insert(parts, part)
 		end
 	end
-	return table.concat(parts, itemseparator(el))
+	return table.concat(parts, sep)
 end
 
 --a value of any type as text, following the element's valuetype
@@ -1299,9 +1314,13 @@ local function drawtextelement(el, x, y)
 	local size = tonumber(el.size) or 1
 	--a text with new lines in it (a table, one item a line) is drawn a line at a time, 10 pixels apart, each line lined
 	--up on its own with align
+	--only the first CUSTOMHUD_MAXLINES lines: the rest can't be on the screen
 	local lines = {}
 	for line in (s .. "\n"):gmatch("(.-)\n") do
 		lines[#lines+1] = line
+		if #lines >= CUSTOMHUD_MAXLINES then
+			break
+		end
 	end
 	local w = 0
 	for _, line in ipairs(lines) do
@@ -1339,11 +1358,23 @@ local function drawtextelement(el, x, y)
 			lx = x - lw
 		end
 		local ly = y + (i-1)*10*size
-		if line ~= "" then
+		--only the characters that can be on the screen are drawn: a line far longer than the screen is wide (or one
+		--that's off it altogether) costs nothing for the part that isn't seen
+		local charw = 8*size
+		local len = utf8.len(line) or #line
+		local first = math.max(1, math.floor((-charw - lx)/charw) + 1)
+		local last = math.min(len, math.ceil((width*16 - lx)/charw) + 1)
+		local onscreen = ly + 10*size > 0 and ly < height*16
+		if line ~= "" and onscreen and first <= last then
+			local part = line
+			if first > 1 or last < len then
+				part = utf8.sub(line, first, last)
+			end
+			local px = lx + (first-1)*charw
 			if outlined then
-				properprintFbackground(line, lx*scale, ly*scale, true, c, size)
+				properprintFbackground(part, px*scale, ly*scale, true, c, size)
 			else
-				properprintF(line, lx*scale, ly*scale, size)
+				properprintF(part, px*scale, ly*scale, size)
 			end
 		end
 	end
@@ -2698,7 +2729,35 @@ function customhud_selectelement(i)
 	selectindex(i)
 end
 
+--a copy of a value, with every table in it copied too, and without fields starting with _ (like the preview's _bounds)
+local function deepcopy(v)
+	if type(v) ~= "table" then
+		return v
+	end
+	local t = {}
+	for k, w in pairs(v) do
+		if not (type(k) == "string" and k:sub(1, 1) == "_") then
+			t[k] = deepcopy(w)
+		end
+	end
+	return t
+end
+
+--the + button. Holding Ctrl while an element is selected duplicates it instead: the copy has everything the element
+--has (its offsets, tags and group included), goes right after it, and is selected
 function customhud_addelement()
+	local ctrl = love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl")
+	local source = selectedelement()
+	if ctrl and source then
+		readfields() --(the element as the fields have it right now)
+		local copy = deepcopy(source)
+		local insertat = ED.selected+1
+		table.insert(customhud.elements, insertat, copy)
+		ED.dirty = true
+		selectindex(insertat)
+		notice.new("Duplicated element " .. (insertat-1), nil, 2)
+		return
+	end
 	--a new element starts empty: no value, no offset, auto type, left, no prefix or suffix, at (0, 0), no digits,
 	--no fallback and no rounding
 	local el = {position = {0, 0}}
