@@ -446,6 +446,7 @@ It can be written in three ways:
   * A text shown as it is, with `"valuetype": "text"`.
   * Variable keys are only read. Functions are never called, and a key that leads to one counts as not existing.
 * `valueoffset`: changes a number before it's rounded and shown. It only works on numbers: values with the `"string"`, `"text"` or `"image"` type are never changed, and in an array it's done to every number in it.
+  * In a dictionary, it's done to every number in it too.
   * A number adds itself: `"valueoffset": 2.5` adds 2.5, and `-1` takes 1 away.
   * A method and an amount, in a list: `["add", 2.5]`, `["subtract", 1]`, `["multiply", 2]`, `["divide", 4]`, `["mod", 10]` (the remainder after dividing by 10), `["pow", 2]` (to the power of 2), `["min", 99]` (99 at most) and `["max", 0]` (0 at least). The amount can come first too: `[2, "multiply"]`.
   * A method on its own, for the ones that don't use an amount: `"reverse"` (times -1), `"abs"` (without its minus sign) and `"sqrt"` (the square root).
@@ -454,9 +455,10 @@ It can be written in three ways:
   * It's never done to `default`.
   * A result that isn't a real number (dividing by 0, the square root of a negative number, mod 0) shows `default` instead, or nothing without one.
   * The method names don't care about capitals, and an unknown method, or one without its amount, leaves the value as it is.
-* `valuetype`: `"number"`, `"int"`, `"float"`, `"string"`, `"array"`, `"image"` or `"text"`. Left out, it's worked out from the value: numbers are numbers, text is text and lists are arrays.
-  * `"int"` rounds down by itself, unless `round` says otherwise.
+* `valuetype`: `"number"`, `"string"`, `"array"`, `"dictionary"`, `"image"` or `"text"`. Left out, it's worked out from the value: numbers are numbers, text is text, lists are arrays and other tables are dictionaries.
   * `"array"` puts the list's items one after another, with a space between them (`separator` changes it). Numbers in it follow `mindigits`, `maxdigits` and `round` one by one.
+  * `"dictionary"` shows every key of a table with its value, as `key:value`, with a space between them (`separator` changes it, and `keyseparator` changes the `:`). `{"coins": 5, "lives": 3}` shows `coins:5 lives:3`. Number keys come first, smallest first, then names in alphabetical order. Only numbers, text and `true` or `false` are shown: a value that's a table of its own is left out. Numbers in it follow `mindigits`, `maxdigits`, `round` and `valueoffset` one by one.
+  * Older layouts could use `"int"` (or `"integer"`) and `"float"`. Those still work: they're turned into `"number"` when the layout loads, and the next save from the Course Maker writes `"number"`. An `"int"` rounded down by itself, so one without a `round` of its own (or with `"round": false`) gets `"round": "floor"`.
 * `prefix`: put before the value, like the `*` before the coin count.
 * `suffix`: put after the value, like `" pts"` after a score.
   * Both go around the `default` too, when that's what shows.
@@ -482,7 +484,8 @@ A few more fields, which the Course Maker keeps but doesn't show:
 * `size`: how big text is, or how much an image is scaled. 1 by default.
 * `outline`: `true` or `false`, to outline this text or not, whatever **hud outline** says.
 * `showif`: a variable key. The element is only drawn while it exists and isn't `false`, `0` or empty. For example, `"showif": "objects.player.1.key"` only shows a key counter while you have a key.
-* `separator`: what goes between an array's items.
+* `separator`: what goes between an array's or a dictionary's items.
+* `keyseparator`: what goes between a dictionary's keys and their values. `:` by default.
 
 A text showing `mariotime` (or `hudtime`) turns red and pulses with **Low time warning** (accessibility), the same as the default HUD's timer.
 
@@ -529,6 +532,7 @@ Some things the default HUD shows aren't a single variable, so they can be used 
 The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen**.
 
 * The dropdown at the top picks an element. Next to it, **+** adds a new one after it (a coin counter, to start from), **x** deletes it, and **↑** and **↓** move it up and down the list. Elements lower in the list are drawn on top.
+* **type** lists **auto**, **number**, **string**, **text**, **array**, **dictionary** and **image**. The closed dropdown is too narrow for **dictionary**, so it shows **dict**. While it's open, the list is wide enough for the full names, over the alignment dropdown next to it.
 * Under it are the selected element's fields: **value**, **offset**, **type** and alignment, **prefix**, **suffix**, **pos** (x and y), **digits** (min and max), **fallback** (the `default`) and **round**, with the step after the `*`. The **round** list opens upwards, since it's at the bottom of the panel. **local asset** is the `localasset` checkbox, next to **save hud**.
 * **offset** is a dropdown of the methods (**none**, **add**, **subtract**, **multiply**, **divide**, **reverse**, **abs**, **sqrt**, **mod**, **pow**, **min** and **max**), with the amount after it. The amount only shows for methods that use one. The whole row is greyed out, and can't be used, while the type is **string**, **text** or **image**, since those never have an offset. It's saved the shortest way: **add** as just the amount, **reverse**, **abs** and **sqrt** as their name, and the rest as `["method", amount]`.
 * Indexed keys are typed as `var[n1][n2][n3]` and saved as `["var", n1, n2, n3]`. For example, `mariolives[1]` is saved as `["mariolives", 1]`, and `objects[player][1][key]` as `["objects", "player", 1, "key"]`. The field shows a saved key the same way when it's loaded again.
@@ -541,7 +545,12 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
   * With the image type, it suggests the pictures in the `hud` folder (with **local asset** on) or in the game's graphics. With the text type, there are no suggestions.
   * **Tab** puts in the highlighted suggestion. **Up** and **Down** move the highlight, and **Enter** then puts it in. **Escape** closes the list until the text changes. Clicking a suggestion puts it in too, and the field keeps typing either way.
   * A suggestion that holds a table gets a `[` after it, so its keys come up straight away. One that holds a value closes its bracket: `mariolives[1]`.
-  * Up to 8 suggestions show at once. The rest scroll with Up and Down or the mouse wheel, with a thin bar on the right showing where you are.
+  * Up to 8 suggestions show at once. The rest scroll the same way as a long dropdown list:
+    * The mouse wheel scrolls the list the way a web page scrolls. Every notch moves it 100 screen pixels (`DROPDOWN_WHEEL_PIXELS`), or less with a fine scrolling wheel or a touchpad, and it slides there on the same ease-in-out curve, in up to 0.2 seconds. A notch that comes in mid-slide moves the target further and carries on at the speed the list already has.
+    * The list scrolls by the pixel, so a suggestion can be cut in half at the top or bottom.
+    * A scroll bar on the right, the same liquid glass one as a dropdown's, shows where you are. Drag its handle to scroll, or click anywhere else on it to jump the handle there and grab it.
+    * Up and Down jump straight to the next suggestion, scrolling the list just enough to show it.
+    * While the list scrolls under the mouse, the suggestion under it becomes the highlighted one. With the mouse off the list, the highlight stays on a suggestion in full view.
   * The highlight glides to the suggestion under the mouse, the same as in a dropdown.
 * Changes show straight away, in the preview and in the course behind the editor. Nothing is written until **save hud** is pressed. A red `*` next to it means there are unsaved changes.
 * **hide default hud** is `replacedefault`.
@@ -560,12 +569,14 @@ For anyone working with the HUD code:
 * `customhud_active()` says whether there's a custom HUD to draw right now (never in the daily challenge or minigames).
 * `customhud_update(dt)` moves the image animations along. `game_update` and the menu run it next to the coin animation.
 * `customhud_lookup(key)` reads a variable key, `customhud_text(element)` gives the text an element shows, and `customhud_numbertostring(n, mindigits, maxdigits)` formats a number.
-* `customhud_migratechars(element)` turns an element's `additionalchars` and `additionalcharsatend` into `prefix` and `suffix`. `customhud_load` runs it on every element.
+* `customhud_migratechars(element)` turns an element's `additionalchars` and `additionalcharsatend` into `prefix` and `suffix`. `customhud_migratetype(element)` turns `"int"`, `"integer"` and `"float"` into `"number"`. `customhud_load` runs both on every element.
+* `CUSTOMHUD_TYPES` lists the types in the order the Course Maker shows them, and `CUSTOMHUD_TYPESHORT` is what the closed type dropdown shows for each one. The dropdown is `CUSTOMHUD_TYPEWIDTH` (6) characters wide while closed and `CUSTOMHUD_TYPEOPENWIDTH` (10) while open.
 * `customhud_applyoffset(n, valueoffset)` does an offset to a number. `customhud_offsetspec(valueoffset)` gives its method and amount, and `customhud_offsetunary(method)` says whether a method works without an amount. `CUSTOMHUD_OFFSETS` lists the methods in the order the Course Maker shows them.
 * `customhud_save()` writes `hudlayout.json` with its fields in a fixed order. Fields starting with `_` (like the `_bounds` the preview uses) are never written.
 * `customhud_editorload()`, `customhud_editoractivate()`, `customhud_editorupdate(dt)`, `customhud_editordraw()`, `customhud_editormousepressed(x, y, button)` and `customhud_filedropped(file)` run the Course Maker tab.
 * `customhud_scankey(text)` reads `var[n1][n2]` text: it gives the root, the finished parts, the text of a bracket that isn't closed yet (or `nil`), and whether it's written right. `customhud_keytext(path)` turns `{"var", n1, n2}` back into `var[n1][n2]`.
 * `customhud_autocompletekeypressed(key)` gives the value field's suggestions the first go at Up, Down, Tab, Enter and Escape. `love.keypressed` runs it before the GUI elements get the key. `CUSTOMHUD_AUTOCOMPLETE_ROWS` (8) is how many suggestions show at once.
+* The suggestions scroll by the pixel, with the same wheel slide as a dropdown (`gui_wheelanimposition` and `gui_wheelduration` in `gui.lua`). Their scroll bar is a GUI `scrollbar` element of their own, and its value is where the list is scrolled to.
 
 ## v1.5.0
 
