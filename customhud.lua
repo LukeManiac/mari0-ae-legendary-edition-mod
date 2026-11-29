@@ -24,7 +24,8 @@
 --                        ["concat", {"text": "'s lives: <var=mariolives[1]>"}, "end"]
 --  tostring              true: the value is turned into its text (numbers with their digits and rounding), and the
 --                        offsets only concat. The string type always works this way
---  valuetype             "number", "string", "text", "table" or "image". Left out: worked out from the value.
+--  valuetype             "number", "string", "text", "table" or "image". Left out (auto): worked out from what's entered,
+--                        see customhud_detecttype. Something that doesn't exist, or fits no type, stays unrecognised
 --                        (older files' "int", "integer" and "float" are turned into "number" when they load, and
 --                        "array" and "dictionary" into "table")
 --  prefix                put before the value text, like the "*" before the coin count
@@ -941,9 +942,58 @@ function customhud_migratetype(el)
 	el.valuetype = "number"
 end
 
---whether an element's offsets concat (the string type, or tostring) instead of changing a number
+--the type an auto element (no valuetype) is, worked out from what's entered, or nil while it's unrecognised:
+-- * a variable (or tag) that exists: "number" for a number, "string" for a text, "table" for a table with a number, a
+--   text, or true or false in it (a table of only tables shows nothing, so it fits no type)
+-- * otherwise, a name a picture has (in the mappack's hud folder with localasset, or in the game's graphics): "image"
+-- * anything else is unrecognised: a variable that doesn't exist, true or false (no type shows those), and the rest
+function customhud_detecttype(el)
+	local v = customhud_lookup(el.value)
+	if v ~= nil then
+		local tv = type(v)
+		if tv == "number" then
+			return "number"
+		elseif tv == "string" then
+			return "string"
+		elseif tv == "table" then
+			local n = 0
+			for _, w in pairs(v) do
+				local tw = type(w)
+				if tw == "number" or tw == "string" or tw == "boolean" then
+					return "table"
+				end
+				n = n + 1
+				if n > 64 then
+					break
+				end
+			end
+		end
+		return nil
+	end
+	local name = el.value
+	if type(name) == "string" and name:match("%S") and not name:find("[<>%[%]]") then
+		if getimage(name, el.localasset == true) then
+			return "image"
+		end
+	end
+	return nil
+end
+
+--the type an element is shown as: its valuetype, or with auto, the type worked out from what's entered (nil while
+--that's unrecognised)
+function customhud_elementtype(el)
+	if el.valuetype ~= nil then
+		local vt = tostring(el.valuetype):lower()
+		if vt ~= "auto" then
+			return vt
+		end
+	end
+	return customhud_detecttype(el)
+end
+
+--whether an element's offsets concat (the string type, detected or picked, or tostring) instead of changing a number
 function customhud_concats(el)
-	return tostring(el.valuetype):lower() == "string" or el.tostring == true
+	return customhud_elementtype(el) == "string" or el.tostring == true
 end
 
 --whether a concat's key is a text of its own, {text = "..."}, instead of a variable key
@@ -1124,15 +1174,14 @@ end
 
 --the text an element shows, or nil when there's nothing to show
 function customhud_text(el)
-	local vt = el.valuetype
-	if vt then
-		vt = tostring(vt):lower()
-	end
+	local vt = customhud_elementtype(el)
 	local s
 	if vt == "text" then
 		if el.value ~= nil then
 			s = customhud_animtext(el, tostring(el.value))
 		end
+	elseif vt == nil then
+		--(auto, unrecognised: nothing, so the fallback shows)
 	else
 		local v = customhud_lookup(el.value)
 		if v ~= nil and v ~= false then
@@ -1308,7 +1357,7 @@ function customhud_drawelement(el)
 	end
 	local x, y = elementposition(el)
 	local bx, by, bw, bh
-	if tostring(el.valuetype):lower() == "image" then
+	if customhud_elementtype(el) == "image" then
 		bx, by, bw, bh = drawimageelement(el, x, y)
 	else
 		bx, by, bw, bh = drawtextelement(el, x, y)
@@ -2055,11 +2104,22 @@ end
 
 --which kind of offsets the rows are for right now: "concat" with the string type, or with convert to string ticked
 --(not for text and image, which have no offsets), otherwise "number"
+--the type the editor goes by: the type dropdown's, or with auto, the type the element's value is detected as ("auto"
+--while it's unrecognised)
+local function editortype()
+	local vt = CUSTOMHUD_TYPES[guielements["customhudtype"].var]
+	if vt == "auto" then
+		local el = selectedelement()
+		return (el and customhud_detecttype(el)) or "auto"
+	end
+	return vt
+end
+
 local function currentmode()
 	if ED.editing then
 		return "number" --(a tag's offsets are always number offsets)
 	end
-	local vt = CUSTOMHUD_TYPES[guielements["customhudtype"].var]
+	local vt = editortype()
 	if vt == "string" then
 		return "concat"
 	elseif vt ~= "text" and vt ~= "image" and guielements["customhudtostring"].var == true then
@@ -2553,7 +2613,8 @@ local function readfields()
 			end
 		end
 	else
-		readformatting(el, vt == "string" or vt == "text" or vt == "image" or vt == "table")
+		local et = editortype()
+		readformatting(el, et == "string" or et == "text" or et == "image" or et == "table")
 	end
 end
 
@@ -2727,6 +2788,7 @@ function customhud_editorload()
 	--everything under the picker scrolls (layout and placeall put it in place)
 	guielements["customhudediting"] = guielement:new("dropdown", cx, 0, math.max(4, math.floor((right-cx-5-13)/8)), dropdownfunc("customhudediting"), 1, TEXT["element"] or "element")
 	ED.editing, ED.editingkey = nil, nil
+	ED.detectedshown = nil --(the type dropdown is new: it shows auto until something is detected)
 	guielements["customhudvalue"] = guielement:new("input", cx, 0, math.max(4, math.floor((right-cx-5)/8)), nil, "", 100)
 	--the offsets (numbers only, see customhud_offsetavailable): one row each, how, then the amount for the ways that
 	--use one, then x to take the row out. + under them adds one
@@ -2813,13 +2875,13 @@ end
 
 --whether the offset field can be used: only numbers have an offset, so not with the string, text and image types
 function customhud_offsetavailable()
-	local vt = CUSTOMHUD_TYPES[guielements["customhudtype"].var]
+	local vt = editortype()
 	return vt ~= "text" and vt ~= "image" --(the string type's offsets concat)
 end
 
 --whether convert to string can be used: not with the string type (its offsets always concat), text or image
 function customhud_tostringavailable()
-	local vt = CUSTOMHUD_TYPES[guielements["customhudtype"].var]
+	local vt = editortype()
 	return vt ~= "string" and vt ~= "text" and vt ~= "image"
 end
 
@@ -3087,6 +3149,28 @@ function customhud_editorupdate(dt)
 		fillgroup(groupname)
 	end
 	updateediting(el)
+	--with auto, the type dropdown's header shows the type the value is detected as, in light blue (while its list is
+	--closed: the list itself always says auto). Unrecognised, it just says auto
+	local td = guielements["customhudtype"]
+	local detected = nil
+	if td.var == 1 and not td.extended and td:getlistprogress() <= 0 then
+		detected = customhud_detecttype(el)
+	end
+	if detected ~= ED.detectedshown then
+		ED.detectedshown = detected
+		if detected then
+			local display = {}
+			for i, t in ipairs(CUSTOMHUD_TYPES) do
+				display[i] = t
+			end
+			display[1] = detected
+			td.displayentries = display
+			td:setentrycolors({[1] = {127, 200, 255}})
+		else
+			td.displayentries = nil
+			td:setentrycolors(nil)
+		end
+	end
 	--the type or convert to string changed which kind of offsets the rows are for: they show that kind now
 	local mode = currentmode()
 	if mode ~= ED.offsetmode then
@@ -3173,6 +3257,9 @@ local function accepts(v, vt)
 				end
 			end
 			return false
+		end
+		if vt == "auto" then
+			return tv == "number" or tv == "string" --(auto doesn't recognise true or false)
 		end
 		return vt ~= "table" and (tv == "number" or tv == "string" or tv == "boolean")
 	end
