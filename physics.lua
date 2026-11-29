@@ -49,7 +49,8 @@
 local rotatepoint, getslopey
 
 --INERTIA PHYSICS (the inertiaphysics nitpick)
---Moving objects that carry a player (platforms, tracked objects, platform enemies, seesaws, snake blocks...) call
+--Moving objects that carry a player (platforms, tracked objects, platform enemies, seesaws, red seesaws, conveyor
+--belts, snake blocks...) call
 --inertiacarry every frame they carry it, with their own speed. Once every object has updated, physicsupdate
 --works out what changed for each player:
 --* starts being carried (lands or steps on): speedx becomes relative to the object, speedx - objectspeedx

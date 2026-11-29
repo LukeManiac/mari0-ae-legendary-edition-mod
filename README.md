@@ -531,6 +531,15 @@ For anyone working with the pause menu code:
   * For anyone working with the menu code: `mappackgui_wheel(button)` scrolls the open page's list, and `gui_wheelduration(distance)` is how long a wheel slide over `distance` game pixels takes.
 * The world selection popup no longer draws worlds the mappack doesn't have (with no `N-1.txt` course) in black. Their spot is left empty, so the other worlds stay where they were. Worlds that exist but haven't been reached are still drawn in dark grey.
 
+#### 🛹 Inertia Physics
+
+With `inertiaphysics` (or **Inertia physics** in accessibility), conveyor belts and red seesaws now pass on their speed too, like every other moving object.
+
+* **Conveyor belts:** Jumping or walking off a belt keeps its speed, so you fly off the way it was going, faster on fast belts. A belt that's switched off, or one pushing you against a wall, counts as standing still, so switching a belt off under you doesn't fling you anywhere. A belt flipped with **reverse** passes on its new direction straight away.
+* **Red seesaws:** Jumping or falling off a red seesaw keeps the speed of the spot you stood on. The further out from its middle you stand, the faster that spot moves as it tilts, so jumping off the end of a seesaw that's swinging up launches you higher, and off one that's swinging down gives you less. A red seesaw on a track passes on the track's speed as well. Standing on one while a tile holds you still counts as standing still.
+* Getting on works the same as for other moving objects: landing on a belt or red seesaw with speed from another moving object makes your speed relative to the new one.
+* For anyone working with the object code: `belt:update` and `redseesaw:update` call `inertiacarry` for every player they carry. `belt:inertiaidle()` keeps the players on a switched-off belt counted as carried, at a speed of 0.
+
 #### 🧱 Corner Clipping and Hitting Rows
 
 **Corner clipping**

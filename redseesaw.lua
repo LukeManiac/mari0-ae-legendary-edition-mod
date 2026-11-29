@@ -59,6 +59,7 @@ function redseesaw:update(dt)
 	--self.rotation = self.rotation + dt
 	--self.rotation = math.min(math.max(self.rotation, -math.pi*.25), math.pi*.25)
 	self.targetspeed = 0
+	local oldrotation = self.rotation --inertiaphysics: how far the seesaw tilts this frame
 	local speedmultiplier = 0.005 --due to bad math, seesaws used to be frame dependent. now it isn't, but a multiplier needs to be chosen to match how it used to act at ~200fps
 
 	local sr = self.size/2 --size radius
@@ -177,8 +178,10 @@ function redseesaw:update(dt)
 	end
 
 	local dx = 0
+	local dy = 0
 	if self.track and self.oldx then
 		dx = self.x - self.oldx
+		dy = self.y - (self.oldy or self.y)
 		self.trackanimtimer = (((self.trackanimtimer + 4*dt)-1)%2)+1
 	end
 
@@ -199,6 +202,15 @@ function redseesaw:update(dt)
 			w.y = wy
 			w.x = wx
 
+			--inertiaphysics: the seesaw carries the player at the speed of the spot they stand on. Tilting moves that
+			--spot along a circle around the seesaw's middle (further out moves faster), and a track moves all of it
+			if v == "player" and dt > 0 then
+				local arm = (locationn1*2-1)*sr --how far along the seesaw the player stands, from its middle
+				local carryx = (arm*(math.sin(self.rotation)-math.sin(oldrotation)) + dx)/dt
+				local carryy = (arm*(math.cos(self.rotation)-math.cos(oldrotation)) + dy)/dt
+				inertiacarry(w, self, carryx, carryy)
+			end
+
 			--turn around edge
 			if v == "drybones" or (v == "koopa" and w.t == "red" and not w.small) or (v == "goomba" and (w.t == "goombrat" or w.t == "spiketop" or w.t == "wiggler")) or (w.turnaroundoncliff and not w.small) then
 				if not inrange(w.x+w.width/2+w.speedx*dt, x1, x2) then
@@ -210,6 +222,9 @@ function redseesaw:update(dt)
 					w.speedx = -w.speedx
 				end
 			end
+		elseif v == "player" then
+			--held in place by a tile: the seesaw isn't moving the player, so it doesn't fling them either
+			inertiacarry(w, self, 0, 0)
 		end
 	end
 	

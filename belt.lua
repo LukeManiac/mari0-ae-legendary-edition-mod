@@ -92,6 +92,9 @@ function belt:init(x, y, r, t)
 end
 
 function belt:update(dt)
+	if not self.on then
+		self:inertiaidle()
+	end
 	if self.on then
 		local speed = self.speed
 		--animation
@@ -108,6 +111,11 @@ function belt:update(dt)
 						if #checkrect(w.x+speed*dt, w.y, w.width, w.height, {"exclude", w}, true) == 0 then
 							w.oldxplatform = w.x
 							w.x = w.x + speed*dt
+							--inertiaphysics: the belt carries the player at its own speed
+							inertiacarry(w, self, speed, 0)
+						else
+							--pushed against something: the belt isn't moving the player, so it doesn't fling them either
+							inertiacarry(w, self, 0, 0)
 						end
 					elseif v == "player" and w.gravitydir == "up" and w.y == self.y+self.height then
 						if #checkrect(w.x-speed*dt, w.y, w.width, w.height, {"exclude", w}, true) == 0 then
@@ -195,6 +203,21 @@ function belt:draw()
 			end
 			if copies ~= 1 then
 				love.graphics.setScissor()
+			end
+		end
+	end
+end
+
+--inertiaphysics: a belt that's switched off still counts as carrying the players on top of it, at a speed of 0.
+--Otherwise switching it off under a player would count as them leaving it, and fling them at its old speed
+function belt:inertiaidle()
+	if not InertiaPhysics then
+		return
+	end
+	for j, w in pairs(objects["player"]) do
+		if w.width and (not w.ignoreplatform) and w.active and inrange(w.x, self.x-w.width, self.x+self.width) and (not w.vine) and (not w.fence) then
+			if w.y == self.y - w.height then
+				inertiacarry(w, self, 0, 0)
 			end
 		end
 	end
