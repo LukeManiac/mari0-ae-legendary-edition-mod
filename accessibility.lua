@@ -1315,7 +1315,9 @@ local function buildlayout(columns, catcolumns)
 					local label = T(item.label)
 					local ww, wh = widgetsize(item)
 					local avail = col.w - INDENT - 8 - ww --(a gap of 8 between a label and its widget)
-					local row = {key = key, item = item, top = y}
+					--y: where the row itself starts (top can include the category name, see below). left and right: its
+					--column, for finding the row under the mouse (see hoveredkey)
+					local row = {key = key, item = item, top = y, y = y, left = col.x, right = col.x + col.w}
 					if ii == 1 then
 						row.top = headery --scrolling to the first item shows its category too
 					end
@@ -1752,6 +1754,136 @@ local function wheelpage(page, x, y, button)
 end
 
 ------------------------------------------------------------
+-- descriptions: what a setting does, in a glass box that pops up once it's been hovered or selected for a second
+------------------------------------------------------------
+--The text is the TEXT key "a11ydesc <setting>" (in every language file). The options menu shows it right of the options
+--box, and the pause menu above the pause box (which moves down on the accessibility page to make room, see
+--pausemenu_descpan)
+
+local DESC_DELAY = 1 --seconds the same setting has to stay hovered or selected before its description pops up
+local DESC_TIME = 0.2 --seconds the box takes to pop in or out
+PAUSEMENU_DESCPAN = 40 --game pixels the top of the pause box moves down on the accessibility page
+
+local function desctext(key)
+	return T("a11ydesc " .. key)
+end
+
+--the setting under the mouse (game pixels), or nil: inside the viewport, and inside a row (not the gaps between them)
+local function hoveredkey(page)
+	local layout = page.layout
+	if not layout then
+		return nil
+	end
+	local mx, my = love.mouse.getPosition()
+	mx, my = mx/scale, my/scale
+	local vp = page.viewport
+	if mx < vp.x or mx > vp.x + vp.w or my < vp.y or my > vp.y + vp.h then
+		return nil
+	end
+	local y = my - vp.y + page.scroll
+	for key, row in pairs(layout.items) do
+		if mx >= row.left and mx <= row.right and y >= row.y and y < row.bottom then
+			return key
+		end
+	end
+	return nil
+end
+
+--every frame: which setting the description is about, and how far its box has popped in.
+--active: the page can be used. selected: the setting the keyboard is on. Whichever of the mouse and the keyboard was
+--used last decides: the setting under the mouse, or the selected one
+local function updatedesc(page, active, selected, dt)
+	local d = page.desc
+	if not d then
+		d = {key = nil, timer = 0, shownkey = nil, progress = 0, source = "keyboard"}
+		page.desc = d
+	end
+	local mx, my = love.mouse.getPosition()
+	if d.mx and (mx ~= d.mx or my ~= d.my) then
+		d.source = "mouse"
+	end
+	d.mx, d.my = mx, my
+	if selected ~= d.lastselected then
+		d.source = "keyboard"
+	end
+	d.lastselected = selected
+
+	local current = nil
+	if active and not openpagedropdown(page) then
+		if d.source == "mouse" then
+			current = hoveredkey(page)
+		else
+			current = selected
+		end
+	end
+	if current ~= d.key then
+		d.key = current
+		d.timer = 0
+	else
+		d.timer = d.timer + (dt or 0)
+	end
+
+	local want = current ~= nil and d.timer >= DESC_DELAY
+	if want then
+		if d.shownkey ~= current and d.progress > 0 then
+			want = false --another setting's box is still going: it pops out first
+		else
+			d.shownkey = current
+		end
+	end
+	local step = (dt or 0)/DESC_TIME
+	if want then
+		d.progress = math.min(1, d.progress + step)
+	else
+		d.progress = math.max(0, d.progress - step)
+		if d.progress == 0 then
+			d.shownkey = nil
+		end
+	end
+end
+
+local function resetdesc(page)
+	page.desc = nil
+end
+
+--draws a page's description box (game pixels): left edge x, width w, its middle at centery, at most maxlines lines.
+--It pops in and out from its middle, fading with it
+local function drawdesc(page, x, w, centery, maxlines, alpha)
+	local d = page.desc
+	if not d or not d.shownkey or d.progress <= 0 then
+		return
+	end
+	local pop = ease_in_out_quad(d.progress)
+	--it scales in and fades with it. With reduce motion, motion_scale already turns the scale into a fade
+	local p = (alpha or 1)
+	if not accessibility.reducemotion then
+		p = p*pop
+	end
+	if pop <= 0 or p <= 0 then
+		return
+	end
+	local lines = wraptext(desctext(d.shownkey), math.floor((w - 6)/8))
+	if maxlines then
+		while #lines > maxlines do
+			table.remove(lines)
+		end
+	end
+	local h = #lines*10 + 4
+	local y = centery - h/2
+	love.graphics.push()
+	love.graphics.translate((x + w/2)*scale, centery*scale)
+	motion_scale(math.max(pop, 0.0001), math.max(pop, 0.0001))
+	love.graphics.translate(-(x + w/2)*scale, -centery*scale)
+	guiglass.box(x*scale, y*scale, w*scale, h*scale, 4*scale, p, {rimstrength = 0.55})
+	love.graphics.setColor(255, 255, 255, 255*p)
+	for i, line in ipairs(lines) do
+		properprintF(line, (x + 3)*scale, (y + 3 + (i-1)*10)*scale)
+	end
+	love.graphics.pop()
+	love.graphics.setColor(255, 255, 255, 255)
+end
+
+------------------------------------------------------------
 -- options menu: the accessibility tab
 ------------------------------------------------------------
 
@@ -1776,14 +1908,29 @@ function accessibility_optionsupdate(dt)
 			selected = optionskey(optionsselection)
 		end
 		updatepage(optionspage, not blocked, selected, dt)
+		--the description only while the tab is up on its own (not while the tabs slide or a popup is open)
+		updatedesc(optionspage, not blocked and optionstab == ACCESSIBILITY_OPTIONSTAB and optionspageanimation == nil,
+			selected, dt)
 	elseif optionspage.layout then
 		removewidgets(optionspage)
 		optionspage.scroll, optionspage.scrolltarget = 0, 0
+		resetdesc(optionspage)
 	end
 end
 
 function accessibility_optionsdraw()
 	drawpage(optionspage, optionskey(optionsselection))
+end
+
+--the description of the hovered or selected setting, right of the options box with its middle halfway down the
+--screen, where the controls tab's f6 note goes (menu.lua)
+OPTIONS_DESC_X = 241 --(the options box ends at 239)
+function accessibility_optionsdrawdescription()
+	if gamestate ~= "options" then
+		return
+	end
+	local w = width*16 - OPTIONS_DESC_X - 9
+	drawdesc(optionspage, OPTIONS_DESC_X, w, height*16/2)
 end
 
 --the last optionsselection of the tab (1 is the tab row)
@@ -2159,12 +2306,14 @@ end
 
 --every frame the pause menu is on screen. active: the pause menu takes input (fully open, no prompt or popup)
 function accessibility_pauseupdate(active, dt)
-	--the accessibility page moves with the centred pause box, and ends 2 pixels above the bottom row
-	pausepage.viewport.y = pausepage.viewporttop + pausemenu_offsety()
+	--the accessibility page moves with the centred pause box (and with its top, which moves down on this page to make
+	--room for the description, see pausemenu_descpan), and ends 2 pixels above the bottom row
+	pausepage.viewport.y = pausepage.viewporttop + pausemenu_offsety() + pausemenu_descpan()
 	pausepage.viewport.h = bottomrowy() - 2 - pausepage.viewport.y
 	local idle2 = pausemenu_pageidle(2)
 	local key = pauseselectedkey()
 	updatepage(pausepage, active and idle2, key, dt)
+	updatedesc(pausepage, active and idle2, key, dt)
 	local main, skip, respawn, startover = pausebuttons()
 	local onrow = pausemenupage == 1 and pausemenu_a11yrow and pausemenuselected == pausemenu_a11yrow()
 	main.active = active and not pausemenupageanim
@@ -2193,6 +2342,24 @@ function accessibility_pauseremove()
 		guielements[name] = nil
 	end
 	pausepage.scroll, pausepage.scrolltarget = 0, 0
+	resetdesc(pausepage)
+end
+
+--how far the top of the pause box has moved down (game pixels): PAUSEMENU_DESCPAN on the accessibility page, 0 on the
+--pause menu, and in between while the pages slide. Its bottom stays where it is, so the box gets shorter by as much.
+--It leaves room above the box for the description (see accessibility_pausedrawdescription)
+function pausemenu_descpan()
+	return PAUSEMENU_DESCPAN*pausemenu_pageprogress()
+end
+
+--the description of the hovered or selected setting on the accessibility page, as wide as the pause box and in the
+--middle of the room above it. Drawn inside the pause menu's own scaling (game_draw), so it opens and closes with it
+function accessibility_pausedrawdescription()
+	local boxtop = pausemenu_boxtop() + pausemenu_descpan()
+	local w = width*16*PAUSEMENU_WIDTHFRACTION
+	local x = (width*16 - w)/2
+	local maxlines = math.max(1, math.floor((boxtop - 12)/10)) --(4 above it, 4 below it and the box's own 4)
+	drawdesc(pausepage, x, w, boxtop/2, maxlines, pausemenu_pageprogress())
 end
 
 --the accessibility page, offy game pixels down (it slides up from below)

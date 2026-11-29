@@ -478,6 +478,18 @@ For anyone working with the pause menu code:
 * The pause menu's buttons are `PAUSEBUTTON_A11Y`, `PAUSEBUTTON_SKIP`, `PAUSEBUTTON_RESPAWN` and `PAUSEBUTTON_STARTOVER` in `pausemenubuttoncol`. `pausemenu_buttonenter()` runs when the keyboard comes down onto the buttons, and `pausemenu_buttonvertical(dir)` moves up and down through the stack.
 * `accessibility_startover()` is what **start over** runs: it closes the pause menu and sets `accessibilitystartoverpending`. `accessibility_startoverupdate()` runs every frame in `game_update`, and kills every player with `die("killscript")` once the menu has finished closing, with `accessibilitystartingover` on while it does, so `accessibility_playerdied` leaves those deaths out. `accessibility_canstartover()` says whether it can be pressed, `accessibility_startovershown()` and `pausemenu_startovershown()` whether it's shown, and `accessibility_startoverfromcheckpoint()` whether it goes back to a checkpoint.
 
+#### 📖 Accessibility Descriptions
+
+Every accessibility setting now has a description that says what it does.
+
+* It pops up once the same setting has been hovered with the mouse, or selected with the keyboard, for more than 1 second (`DESC_DELAY` in `accessibility.lua`). Whichever of the two you used last decides which setting it's about.
+* It's a glass box that pops in from its middle over 0.2 seconds (`DESC_TIME`), and pops back out as soon as you move to another setting, a gap between settings or the **back** button. The next setting's description then pops in after its own second. With **Reduce motion**, it fades instead.
+* It doesn't show while one of the page's dropdowns is open, while the tabs or the pause menu's pages slide, or while a popup is over the menu.
+* **Options menu:** it sits right of the options box, with its middle halfway down the screen, where the controls tab's **F6** note goes.
+* **Pause menu:** on the accessibility page, the top of the pause box moves 40 pixels down (`PAUSEMENU_DESCPAN`) as the page slides in, and back up as it slides out. Its bottom stays where it is, so **back** stays in the same place. The description sits above the box, as wide as it, in the middle of the room that makes. Settings and the scrollbar move down with the box, and the page shows a little less at once.
+* Every description is translated into every language the game has. Each one fits in 4 lines above the pause box.
+* For anyone working with the accessibility code: a description is the `TEXT` key `"a11ydesc <setting>"`, like `"a11ydesc reducemotion"`. `accessibility_optionsdrawdescription()` and `accessibility_pausedrawdescription()` draw them, and `pausemenu_descpan()` says how far the top of the pause box has moved down.
+
 ### ✨ Improvements
 
 #### ⏸️ Pause Menu
@@ -542,12 +554,13 @@ For anyone working with the pause menu code:
 
 #### 🛹 Inertia Physics
 
-With `inertiaphysics` (or **Inertia physics** in accessibility), conveyor belts and red seesaws now pass on their speed too, like every other moving object.
+With `inertiaphysics` (or **Inertia physics** in accessibility), conveyor belts, red seesaws and parabeetles now pass on their speed too, like every other moving object.
 
 * **Conveyor belts:** Jumping or walking off a belt keeps its speed, so you fly off the way it was going, faster on fast belts. A belt that's switched off, or one pushing you against a wall, counts as standing still, so switching a belt off under you doesn't fling you anywhere. A belt flipped with **reverse** passes on its new direction straight away.
 * **Red seesaws:** Jumping or falling off a red seesaw keeps the speed of the spot you stood on. The further out from its middle you stand, the faster that spot moves as it tilts, so jumping off the end of a seesaw that's swinging up launches you higher, and off one that's swinging down gives you less. A red seesaw on a track passes on the track's speed as well. Standing on one while a tile holds you still counts as standing still.
+* **Parabeetles:** Jumping or falling off a parabeetle keeps its speed, so you fly off the way it was flying, faster off a green one. Since it rises while you stand on it, jumping off one that's going up jumps higher, and falling off it carries you up with it for a moment. A parabeetle on a track passes on the track's speed instead, like before.
 * Getting on works the same as for other moving objects: landing on a belt or red seesaw with speed from another moving object makes your speed relative to the new one.
-* For anyone working with the object code: `belt:update` and `redseesaw:update` call `inertiacarry` for every player they carry. `belt:inertiaidle()` keeps the players on a switched-off belt counted as carried, at a speed of 0.
+* For anyone working with the object code: `belt:update`, `redseesaw:update` and `parabeetle:update` call `inertiacarry` for every player they carry. `belt:inertiaidle()` keeps the players on a switched-off belt counted as carried, at a speed of 0.
 
 #### 🧱 Corner Clipping and Hitting Rows
 

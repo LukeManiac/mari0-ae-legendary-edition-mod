@@ -4168,6 +4168,7 @@ function menu_draw()
 			guielements["optionstabdropdown"]:draw()
 		end
 		optionscontrols_drawresetnote()
+		accessibility_optionsdrawdescription() --(accessibility.lua)
 	end
 	resetwarning_draw()
 	love.graphics.translate(0, yoffset*scale)

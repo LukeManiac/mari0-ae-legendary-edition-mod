@@ -96,6 +96,9 @@ function parabeetle:update(dt)
 							w.x = w.x + self.speedx*dt
 							w.y = self.y - w.height-- + self.speedy*dt
 							w.speedy = math.min(self.speedy, w.speedy)
+							--inertia physics: jumping or falling off keeps the parabeetle's speed, both ways, since it
+							--flies sideways and rises while it's stood on (a tracked one passes on its track's instead)
+							inertiacarry(w, self, self.speedx, self.speedy)
 						end
 					end
 				end

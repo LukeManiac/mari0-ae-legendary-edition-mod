@@ -3542,14 +3542,17 @@ function game_draw()
 		love.graphics.translate(winwidth/2, winheight/2)
 		motion_scale(math.max(bettertimer, 0.0001), math.max(bettertimer, 0.0001))
 		love.graphics.translate(-winwidth/2, -winheight/2)
-		guiglass.box((width*8*scale)-150*scale, (winheight-pauseheight)/2, pausewidth, pauseheight, pauseradius)
+		--on the accessibility page, the top of the box moves down to make room for the description above it, and its
+		--bottom stays where it is (pausemenu_descpan in accessibility.lua)
+		local pausepan = pausemenu_descpan()*scale
+		guiglass.box((width*8*scale)-150*scale, (winheight-pauseheight)/2 + pausepan, pausewidth, pauseheight - pausepan, pauseradius)
 
 		--two pages: the pause menu, and the accessibility page below it (accessibility.lua). Moving between them
 		--slides them up and down inside the box, cut to it
 		local pageprogress = pausemenu_pageprogress()
-		local boxx, boxy = (width*8*scale)-150*scale, (winheight-pauseheight)/2
+		local boxx, boxy = (width*8*scale)-150*scale, (winheight-pauseheight)/2 + pausepan
 		local bx0, by0 = love.graphics.transformPoint(boxx, boxy)
-		local bx1, by1 = love.graphics.transformPoint(boxx+pausewidth, boxy+pauseheight)
+		local bx1, by1 = love.graphics.transformPoint(boxx+pausewidth, boxy+pauseheight-pausepan)
 		local oldsx, oldsy, oldsw, oldsh = love.graphics.getScissor()
 		love.graphics.intersectScissor(math.min(bx0, bx1), math.min(by0, by1), math.max(1, math.abs(bx1-bx0)), math.max(1, math.abs(by1-by0)))
 		love.graphics.push()
@@ -3640,6 +3643,8 @@ function game_draw()
 		end
 		--"accessibility" (or "back" on the accessibility page) at the bottom of the box, on both pages
 		accessibility_pausedrawbutton()
+		--the accessibility page's description, above the box
+		accessibility_pausedrawdescription()
 
 		love.graphics.pop()
 
