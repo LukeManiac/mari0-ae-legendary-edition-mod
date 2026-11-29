@@ -41,7 +41,7 @@
 --  maxdigits             numbers with more digits lose the extra digits on the left
 --  default               used when the value doesn't exist (nil or false)
 --  round                 false, true, "floor", "ceil", 5 (to the nearest 1/5) or [5, "floor"]
---  align                 text only: "left" (default), "center" or "right"
+--  align                 "left" (default), "center" or "right". Images without an anchor: which side sits on x
 --  anchor                "topleft", "center", "bottomright" and so on: which part of the element sits on its position.
 --                        It goes by the element as it's shown, after its offsets (number offsets and concats),
 --                        mindigits, maxdigits and round, so "5" with 3 mindigits is anchored as "005".
@@ -1460,6 +1460,9 @@ local function drawimagetext(el, s, lx, top, h, size)
 	return w, th
 end
 
+--how far along a line of text its x is, by align (and how far along an image, see drawimageelement)
+local ALIGNAT = {left = 0, center = 0.5, right = 1}
+
 local function drawimageelement(el, x, y)
 	local img, key, name = getimage(el.value, el.localasset == true)
 	if not img and el.default ~= nil then
@@ -1473,6 +1476,10 @@ local function drawimageelement(el, x, y)
 	local anchor = f.anchor
 	if type(el.anchor) == "string" and ANCHORS[el.anchor:lower()] then
 		anchor = ANCHORS[el.anchor:lower()]
+	elseif ALIGNAT[el.align] then
+		--without an anchor, align places the image sideways: right puts its right edge on x, center its middle.
+		--Up and down still go by the quadanchor
+		anchor = {ALIGNAT[el.align], anchor[2]}
 	end
 	local frame, w, h
 	if #f.frames > 0 then
@@ -1526,9 +1533,6 @@ local function drawimageelement(el, x, y)
 	drawimagetext(el, after, ileft + iw, itop, ih, size)
 	return left, top, bwidth, bheight
 end
-
---how far along a line of text its x is, by align
-local ALIGNAT = {left = 0, center = 0.5, right = 1}
 
 --a text element's anchor ({ax, ay}, the same as an image's), or nil without one: then align alone places it, with its
 --top on y
@@ -3565,17 +3569,19 @@ local function offers(v, vt, depth, budget)
 	if type(v) ~= "table" or depth <= 0 then
 		return false
 	end
+	--empty tables are skipped for free: objects has over 150 lists, most of them empty, and counting those used to stop
+	--the search before it reached player or the enemies
 	local n = 0
 	for _, w in pairs(v) do
 		local tw = type(w)
-		if tw == "number" or tw == "string" or tw == "boolean" or tw == "table" then
+		if tw == "number" or tw == "string" or tw == "boolean" or (tw == "table" and next(w) ~= nil) then
 			if offers(w, vt, depth-1, budget) then
 				return true
 			end
-		end
-		n = n + 1
-		if n > 64 or budget[1] < 0 then
-			return false
+			n = n + 1
+			if n > 64 or budget[1] < 0 then
+				return false
+			end
 		end
 	end
 	return false
