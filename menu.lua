@@ -2354,6 +2354,9 @@ function menu_update(dt)
 	
 	coinframe = math.max(1, math.floor(coinanimation))
 
+	--custom HUD image animations (quads.json), for the HUD behind the menu
+	customhud_update(dt)
+
 	--animate animated tiles because I say so
 	for i = 1, #animatedtiles do
 		animatedtiles[i]:update(dt)

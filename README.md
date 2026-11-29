@@ -389,6 +389,158 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 
 All notable releases and updates to **Legendary Edition** are documented here.
 
+## v1.6.0
+
+### 🧩 New Features
+
+#### 🖼️ Custom Mappack HUD
+
+A mappack can now have its own HUD. It's set up in `hudlayout.json`, in the mappack's folder next to its maps and `settings.txt`, and its pictures go in the mappack's `hud` folder.
+
+* Without `hudlayout.json` (or with one that has no elements), the default HUD shows, the same as before.
+* By default the custom HUD takes the place of the default HUD's name, score, coins, world and time. Collectables, keys, health and the neurotoxin timer still show under it.
+* The custom HUD follows everything the default HUD does: **hud visible**, **hud outline** (and **HUD outline** in accessibility), splitscreen and the levelscreen. It's also behind the main menu while the mappack is selected.
+* The daily challenge and the minigames always use their own HUD.
+* A `hudlayout.json` or `hud/quads.json` with an error in it shows a red notice instead of crashing. A broken `hudlayout.json` uses the default HUD, and a broken `quads.json` draws every picture whole.
+
+**hudlayout.json**
+
+It can be written in three ways:
+
+```json
+{
+    "replacedefault": true,
+    "hideextras": false,
+    "elements": [
+        {"value": "marioscore", "valuetype": "number", "mindigits": 6, "position": [16, 16]}
+    ]
+}
+```
+
+* `replacedefault`: `true` (the default) leaves out the default HUD's name, score, coins, world and time. `false` draws the custom HUD on top of the default one.
+* `hideextras`: `true` also leaves out the collectables, keys, health and the neurotoxin timer.
+* `elements`: what's drawn, in order, so later elements are drawn on top of earlier ones.
+* A plain list of elements (`[{...}, {...}]`), or a single element on its own (`{"value": ...}`), works too. Both act as `"replacedefault": true`.
+* Any other top-level key is kept when the Course Maker saves the file.
+
+**Elements**
+
+```json
+{
+    "value": "mariocoincount",
+    "valuetype": "number",
+    "additionalchars": "*",
+    "additionalcharsatend": false,
+    "localasset": false,
+    "position": [24, 16],
+    "mindigits": 2,
+    "maxdigits": 9,
+    "default": 0,
+    "round": false
+}
+```
+
+* `value`: what the element shows.
+  * A variable key, like `"mariocoincount"`, `"marioscore"`, `"playername"` or `"mariotime"`.
+  * An indexed key: `["mariolives", 1]` gets the 1st item of `mariolives`. It can go as deep as needed, like `["objects", "player", 1, "key"]`, and `"objects.player.1.key"` means the same.
+  * An image name, with `"valuetype": "image"`. For `tickle.png`, put `"tickle"`.
+  * A text shown as it is, with `"valuetype": "text"`.
+  * Variable keys are only read. Functions are never called, and a key that leads to one counts as not existing.
+* `valuetype`: `"number"`, `"int"`, `"float"`, `"string"`, `"array"`, `"image"` or `"text"`. Left out, it's worked out from the value: numbers are numbers, text is text and lists are arrays.
+  * `"int"` rounds down by itself, unless `round` says otherwise.
+  * `"array"` puts the list's items one after another, with a space between them (`separator` changes it). Numbers in it follow `mindigits`, `maxdigits` and `round` one by one.
+* `additionalchars`: put at the start of the value, like the `*` before the coin count.
+* `additionalcharsatend`: `true` puts `additionalchars` at the end instead, and `"both"` at both the start and the end.
+* `localasset`: `true` takes the image from the mappack's `hud` folder. Otherwise it comes from the game's graphics (`graphics/SMB/` first, then `graphics/`).
+* `position`: `[x, y]` in game pixels, where 400x224 is the whole screen. They can have decimals, which show at window scales above 1. A negative x or y counts from the right or bottom of the screen, so `[-16, 16]` is 16 pixels from the right edge whatever the screen's width.
+* `mindigits`: a number with fewer digits than this is filled with 0s at the start. `2` makes 7 into `07`.
+* `maxdigits`: a number with more digits than this loses the extra digits on the left. `9` makes 1234567890 into `234567890`.
+  * Both only count the digits before the decimal point, and both leave a minus sign where it is.
+* `default`: shown when the value doesn't exist. A key that isn't there, or is `false` (like `mariolives` with infinite lives), counts as not existing. For images, it's the name of another image to use when the first one isn't found.
+* `round`: only for numbers.
+  * `false` (or left out): no rounding.
+  * `true`: regular rounding.
+  * `"floor"` or `"ceil"`: always down or always up.
+  * A number, like `5`: multiplied by 5, rounded, then divided by 5, so it goes to the nearest fifth.
+  * A list, like `[5, "floor"]`: the same, rounded down. `"ceil"` and `"round"` work there too.
+* `align`: text only. Whether `position` is the text's left edge (`"left"`, the default), its middle (`"center"`) or its right edge (`"right"`).
+
+A few more fields, which the Course Maker keeps but doesn't show:
+
+* `anchor`: images only. Which point of the picture sits on `position`, the same values as `quadanchor` below. It overrides `quads.json`.
+* `color`: `[r, g, b]`, from 0 to 255. Text uses the mappack's HUD colour by default, and images are drawn as they are.
+* `size`: how big text is, or how much an image is scaled. 1 by default.
+* `outline`: `true` or `false`, to outline this text or not, whatever **hud outline** says.
+* `showif`: a variable key. The element is only drawn while it exists and isn't `false`, `0` or empty. For example, `"showif": "objects.player.1.key"` only shows a key counter while you have a key.
+* `separator`: what goes between an array's items.
+
+A text showing `mariotime` (or `hudtime`) turns red and pulses with **Low time warning** (accessibility), the same as the default HUD's timer.
+
+**Extra values**
+
+Some things the default HUD shows aren't a single variable, so they can be used as keys too:
+
+* `hudworld`: the world as the default HUD shows it, with letters for worlds over 9 when **use letters for worlds over 9** is on.
+* `hudtime`: the time left, rounded up.
+* `hudlives`: player 1's lives.
+* `hudkeys`: player 1's keys.
+* `hudhealth`: player 1's health.
+
+**Animated images**
+
+`quads.json` in the `hud` folder splits pictures into frames. Pictures without an entry are drawn whole.
+
+```json
+{
+    "coinspin": {
+        "quadanchor": "center",
+        "quadsize": [8, 8],
+        "quads": [
+            [0, 0],
+            [8, 0],
+            [16, 0],
+            [24, 0]
+        ],
+        "quadtime": 0.05
+    }
+}
+```
+
+* Each key is an image name, without `.png`.
+* `quadanchor`: which point of the frame sits on the element's `position`: `topleft` (the default), `topcenter`, `topright`, `leftcenter`, `center`, `rightcenter`, `bottomleft`, `bottomcenter` or `bottomright`.
+* `quadsize`: `[w, h]` of every frame.
+* `quads`: the top left corner of each frame, `[x, y]`. A frame can have its own size too: `[x, y, w, h]`.
+* `quadtime`: how many seconds each frame lasts. Left out, it's 0.1. `0` keeps the first frame.
+* An entry with only `quadanchor` keeps the picture whole, but anchored.
+* The animation stops while the game is paused, like the coin animation.
+
+#### 🛠️ Custom HUD in the Course Maker
+
+The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen**.
+
+* The dropdown at the top picks an element. Next to it, **+** adds a new one after it (a coin counter, to start from), **x** deletes it, and **↑** and **↓** move it up and down the list. Elements lower in the list are drawn on top.
+* Under it are the selected element's fields: **value**, **type** and alignment, **chars** and where they go (**start**, **end** or **both**), **pos** (x and y), **digits** (min and max), **fallback** (the `default`) and **round**, with the step after the `*`. **local asset** is the `localasset` checkbox.
+* Values in brackets or with commas become indexed keys: `[mariolives,1]` or `mariolives,1` is `["mariolives", 1]`.
+* Changes show straight away, in the preview and in the course behind the editor. Nothing is written until **save hud** is pressed. A red `*` next to it means there are unsaved changes.
+* **hide default hud** is `replacedefault`.
+* **open folder** opens the mappack's `hud` folder, and makes it if it isn't there.
+* **refresh data** reads `hudlayout.json` and `quads.json` again and loads every picture again, so changes made outside the game show up. Unsaved changes are dropped.
+* The preview shows the whole screen with the HUD on it. The selected element blinks a red frame around itself. Clicking the preview moves the selected element there, and dragging keeps moving it. A position counted from the right or bottom stays that way.
+* Dropping a `.png` onto the tab copies it into the `hud` folder. It replaces the picture of the selected element if that's an image, and otherwise becomes a new image element.
+* Saving with no elements left removes `hudlayout.json`, so the default HUD comes back.
+* **save text** on the other text tabs doesn't touch the custom HUD, and doesn't drop unsaved changes to it.
+* Every label is translated into every language the game has.
+
+For anyone working with the HUD code:
+
+* Everything is in the new `customhud.lua`. `customhud_load(force)` reads the open mappack's files, and `loadcustomtext()` runs it. While the Course Maker is open, it keeps unsaved changes unless `force` is `true`.
+* `customhud_draw()` draws the elements. `drawHUD()` runs it after the default HUD and its extras. `customhud_replacesdefault()` and `customhud_hidesextras()` say which parts of the default HUD `drawHUD()` leaves out.
+* `customhud_active()` says whether there's a custom HUD to draw right now (never in the daily challenge or minigames).
+* `customhud_update(dt)` moves the image animations along. `game_update` and the menu run it next to the coin animation.
+* `customhud_lookup(key)` reads a variable key, `customhud_text(element)` gives the text an element shows, and `customhud_numbertostring(n, mindigits, maxdigits)` formats a number.
+* `customhud_save()` writes `hudlayout.json` with its fields in a fixed order. Fields starting with `_` (like the `_bounds` the preview uses) are never written.
+* `customhud_editorload()`, `customhud_editoractivate()`, `customhud_editorupdate(dt)`, `customhud_editordraw()`, `customhud_editormousepressed(x, y, button)` and `customhud_filedropped(file)` run the Course Maker tab.
+
 ## v1.5.0
 
 ### 🧩 New Features

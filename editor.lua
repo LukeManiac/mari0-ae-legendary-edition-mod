@@ -481,6 +481,7 @@ function editor_load(player_position) --{x, y, xscroll, yscroll}
 	guielements["endingtexttab"] = guielement:new("button", guielements["hudtexttab"].x+guielements["hudtexttab"].width+8, 40, TEXT["ending"], texttabtab, 2, {"ending"})
 	guielements["castletexttab"] = guielement:new("button", guielements["endingtexttab"].x+guielements["endingtexttab"].width+8, 40, TEXT["castle"], texttabtab, 2, {"castle"})
 	guielements["levelscreentexttab"] = guielement:new("button", guielements["castletexttab"].x+guielements["castletexttab"].width+8, 40, TEXT["levelscreen"], texttabtab, 2, {"levelscreen"})
+	guielements["customhudtexttab"] = guielement:new("button", guielements["levelscreentexttab"].x+guielements["levelscreentexttab"].width+8, 40, TEXT["custom hud"], texttabtab, 2, {"customhud"})
 	
 	guielements["editendingtext1"] = guielement:new("input", 10, 67, 32, nil, endingtext[1], 32)
 	guielements["editendingtext2"] = guielement:new("input", 10, 81, 32, nil, endingtext[2], 32)
@@ -507,6 +508,8 @@ function editor_load(player_position) --{x, y, xscroll, yscroll}
 	guielements["hudoutlinecheckbox"] = guielement:new("checkbox", 10, 120, togglehudoutline, hudoutline, TEXT["hud outline"])
 	guielements["hudsimplecheckbox"] = guielement:new("checkbox", 10, 131, togglehudsimple, hudsimple, TEXT["simple hud"])
 	guielements["editlevelscreentext"] = guielement:new("input", 10, 81, 40, nil, levelscreentext[marioworld .. "-" .. mariolevel] or "", 45)
+	--custom hud tab (customhud.lua)
+	customhud_editorload()
 	
 	--animationS
 	guielements["animationsscrollbarver"] = guielement:new("scrollbar", animationguiarea[1]-10, animationguiarea[2], animationguiarea[4]-animationguiarea[2], 10, 40, 0, "ver", nil, nil, nil, nil, true)
@@ -1028,6 +1031,9 @@ function editor_update(dt)
 	if not editor_gui_interaction_enabled() then
 		editor_reset_tooltip()
 	end
+
+	--custom hud tab: the fields go straight into the HUD, so the preview (and the game) shows them
+	customhud_editorupdate(dt)
 
 	editor_confirm_cleanup()
 	editor_update_entity_category_animations()
@@ -3517,8 +3523,13 @@ local function editor_draw_content(menuVisible, minimapOverlay, resizeOverlay, c
 				guielements["hudtexttab"]:draw()
 				guielements["castletexttab"]:draw()
 				guielements["levelscreentexttab"]:draw()
-				guielements["savecustomtext"]:draw()
-				if textstate == "ending" then
+				guielements["customhudtexttab"]:draw()
+				if textstate ~= "customhud" then
+					guielements["savecustomtext"]:draw()
+				end
+				if textstate == "customhud" then
+					customhud_editordraw()
+				elseif textstate == "ending" then
 					properprintF(TEXT["ending text"], 11*scale, 57*scale)
 					guielements["editendingtext1"]:draw()
 					guielements["editendingtext2"]:draw()
@@ -4411,13 +4422,18 @@ function texttabtab(t)
 	guielements["hudtexttab"].textcolor = {127, 127, 127}
 	guielements["castletexttab"].textcolor = {127, 127, 127}
 	guielements["levelscreentexttab"].textcolor = {127, 127, 127}
+	guielements["customhudtexttab"].textcolor = {127, 127, 127}
+	guielements["customhudtexttab"].active = true
 	guielements["endingtexttab"].active = true
 	guielements["hudtexttab"].active = true
 	guielements["castletexttab"].active = true
 	guielements["levelscreentexttab"].active = true
 	guielements["savecustomtext"].active = true
 	
-	if t == "hud" then
+	if t == "customhud" then
+		guielements["customhudtexttab"].textcolor = {255, 255, 255}
+		customhud_editoractivate()
+	elseif t == "hud" then
 		guielements["hudtexttab"].textcolor = {255, 255, 255}
 		guielements["editplayername"].active = true
 		guielements["hudcolor"].active = true
@@ -5965,6 +5981,11 @@ function editor_mousepressed(x, y, button)
 		levelrightclickmenu:click(x, y, button)
 		levelrightclickmenu:closeanimated()
 		ignoregui = true
+		return
+	end
+
+	--custom hud tab: clicking (and dragging) on the preview moves the selected element
+	if customhud_editormousepressed(x, y, button) then
 		return
 	end
 
@@ -7865,6 +7886,8 @@ function editor_filedropped(file)
 		elseif editorstate == "custom" then --replace custom image
 			if customtabstate == "graphics" or customtabstate == "tiles" or customtabstate == "backgrounds" or (customtabstate == "text" and textstate == "levelscreen") then
 				replacecustomimage(file)
+			elseif customtabstate == "text" and textstate == "customhud" then
+				customhud_filedropped(file) --a picture for the custom hud
 			end
 		end
 	end

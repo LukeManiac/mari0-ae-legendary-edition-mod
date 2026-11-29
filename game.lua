@@ -1174,6 +1174,9 @@ function game_update(dt)
 	
 	coinframe = math.max(1, math.floor(coinanimation))
 
+	--custom HUD image animations (quads.json)
+	customhud_update(dt)
+
 	flaganimation = ((flaganimation-1 + dt*8)%4)+1
 	
 	--SCROLLING SCORES
@@ -4664,9 +4667,14 @@ function drawHUD()
 	end
 
 	local cy = 32 --collectable coin ui y
-		
 	if hudsimple then
 		cy = 22
+	end
+		
+	--custom mappack HUD (customhud.lua): hudlayout.json can take the place of the score, coins, world and time
+	if customhud_replacesdefault() then
+		--(nothing here: customhud_draw below draws the mappack's own HUD instead)
+	elseif hudsimple then
 
 		--properprintfunc(playername .. " * " .. tostring(mariolives[1]), 16*scale, 8*scale)
 		love.graphics.setColor(255, 255, 255)
@@ -4722,7 +4730,7 @@ function drawHUD()
 		end
 	end
 
-	if gamestate == "game" then
+	if gamestate == "game" and not customhud_hidesextras() then
 		if neurotoxin then
 			if not hudoutlined() then
 				love.graphics.setColor(0, 0, 0)
@@ -4766,6 +4774,10 @@ function drawHUD()
 			cy = cy + c.healthimg:getHeight()
 		end
 	end
+
+	--custom mappack HUD, on top of the rest
+	customhud_draw()
+	love.graphics.setColor(hudtextcolor)
 
 	--animation numbers
 	if HITBOXDEBUGANIMS then

@@ -188,6 +188,9 @@ function loadcustomtext()
 	else
 		defaultcustomtext()
 	end
+
+	--the mappack's custom HUD (hudlayout.json and the hud folder), see customhud.lua
+	customhud_load()
 end
 
 function defaultcustomtext(initial)
