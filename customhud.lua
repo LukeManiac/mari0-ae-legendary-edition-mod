@@ -64,13 +64,13 @@
 --
 --A group (in "groups", by name) draws a shape behind its elements, around every one of them that shows:
 --  shape                 "none" (the default), "rectangle", "rounded" or "glass" (liquid glass, like the menus)
---  anchor                "left" (the default), "center" or "right": which part of the group sits on the x its elements'
---                        positions give (the leftmost x for left, the rightmost for right, halfway between them for
---                        center). The whole group, shape and elements, moves sideways to keep it there as it grows
+--  anchor                "left" (the default), "center" or "right": which side of the group stays on its elements'
+--                        red frames when a long heading makes it wider than them. Left grows to the right, right grows
+--                        to the left, and center grows both ways. The group never moves its elements: they're where
+--                        their own positions and anchors put them
 --  heading               a line of text at the top of the shape, above the elements (tags work in it). A heading wider
---                        than the elements makes the group wider to fit it
---  headinganchor         "left" (the default), "center" or "right": where the heading sits along the top of the group.
---                        A heading that widens the group widens it away from this side (both ways for center)
+--                        than the elements makes the group wider to fit it (see anchor)
+--  headinganchor         "left" (the default), "center" or "right": where the heading sits along the top of the group
 --  padding               [w, h]: game pixels of room between the elements and the shape's sides, and top and bottom
 --  color                 [r, g, b] or [r, g, b, a] (0-255): the shape's fill (black, half see-through, by default),
 --                        or the glass's tint
@@ -1350,10 +1350,6 @@ end
 --that first, so the groups' shapes can be drawn behind them
 local measuring = false
 
---how far each anchored group's elements are moved sideways (game pixels), by group name. customhud_draw works it out
---after measuring, so measuring itself goes by the elements' own positions
-local groupshift = {}
-
 --the element's position on the screen, in game pixels
 local function elementposition(el)
 	local x, y = 0, 0
@@ -1366,9 +1362,6 @@ local function elementposition(el)
 	end
 	if y < 0 then
 		y = height*16 + y
-	end
-	if not measuring and el.group ~= nil then
-		x = x + (groupshift[tostring(el.group)] or 0)
 	end
 	return x, y
 end
@@ -1678,13 +1671,24 @@ local function groupheadinganchor(g)
 	return "left"
 end
 
---the bounds l, r made wide enough for a heading hw wide, growing away from the heading's anchor (both ways for center)
+--a group's anchor: "left", "center" or "right"
+local function groupanchor(g)
+	local a = tostring(g.anchor or "left"):lower()
+	if a == "center" or a == "right" then
+		return a
+	end
+	return "left"
+end
+
+--the bounds l, r (its elements' red frames, put together) made wide enough for a heading hw wide. The group's anchor
+--is the side that stays on the elements: left grows to the right, right grows to the left, and center grows both ways.
+--The elements never move: only the shape grows around them
 local function fitheading(g, l, r, hw)
 	local extra = hw - (r - l)
 	if extra <= 0 then
 		return l, r
 	end
-	local a = groupheadinganchor(g)
+	local a = groupanchor(g)
 	if a == "center" then
 		return l - extra/2, r + extra/2
 	elseif a == "right" then
@@ -1763,31 +1767,11 @@ local function drawgroups()
 	for name, bb in pairs(bounds) do
 		local g = customhud.groups[name]
 		if type(g) == "table" then
-			--a heading wider than the elements widens the group first, so anchoring goes by the whole shape
+			--the group goes around its elements' red frames, where their own positions and anchors put them: it never
+			--moves them. A heading wider than them widens it, from the side its anchor keeps on them
 			local _, hw = groupheading(g)
 			local fl, fr = fitheading(g, bb[1], bb[3], hw)
 			bb = {fl, bb[2], fr, bb[4]}
-			--an anchored group moves sideways so its middle (or right edge) sits on the x its elements' positions give:
-			--halfway between the leftmost and rightmost of them for center, the rightmost for right
-			local anchor = tostring(g.anchor or "left"):lower()
-			if anchor == "center" or anchor == "right" then
-				local minx, maxx
-				for _, el in ipairs(customhud.elements) do
-					if el.group ~= nil and tostring(el.group) == name then
-						local x = elementposition(el)
-						minx = math.min(minx or x, x)
-						maxx = math.max(maxx or x, x)
-					end
-				end
-				local dx
-				if anchor == "center" then
-					dx = (minx + maxx)/2 - (bb[1] + bb[3])/2
-				else
-					dx = maxx - bb[3]
-				end
-				groupshift[name] = dx
-				bb = {bb[1] + dx, bb[2], bb[3] + dx, bb[4]}
-			end
 			customhud.groupbounds[name] = drawgroup(name, g, bb[1], bb[2], bb[3], bb[4])
 		end
 	end
@@ -1809,7 +1793,6 @@ function customhud_draw()
 	--the groups' shapes go behind their elements, so the elements are measured first, then the shapes are drawn, then
 	--the elements
 	customhud.groupbounds = {}
-	groupshift = {}
 	if next(customhud.groups) then
 		for _, el in ipairs(customhud.elements) do
 			guardedmeasure(el)
