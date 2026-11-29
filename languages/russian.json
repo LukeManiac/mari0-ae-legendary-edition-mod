@@ -421,6 +421,7 @@
 					"round": "округл.",
 					"local asset": "из папки hud",
 					"stringify": "преобразовать в строку",
+					"element": "элемент",
 					"hide default hud": "скрыть обычный hud",
 					"save hud": "сохранить",
 					"no elements yet:\npress + to add one": "элементов нет:\nнажмите +",

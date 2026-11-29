@@ -420,6 +420,7 @@
 				"round": "arredondar",
 				"local asset": "recurso local",
 				"stringify": "converter em texto",
+				"element": "elemento",
 				"hide default hud": "ocultar hud padrão",
 				"save hud": "salvar",
 				"no elements yet:\npress + to add one": "nenhum elemento:\naperte + para criar",

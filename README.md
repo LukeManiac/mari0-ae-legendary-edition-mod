@@ -499,6 +499,24 @@ A few more fields, which the Course Maker keeps but doesn't show:
 * `separator`: what goes between a table's items. A new line by default, so each item is on its own line.
 * A text with more than one line (a table, one item a line) is drawn a line at a time, 10 pixels apart (times `size`). With `align`, each line is lined up on its own: `"center"` centres every line on `position`, and `"right"` ends every line there.
 * `keyseparator`: what goes between a table's keys and their values. `:` by default.
+* `tags`: settings of their own for the tags in the element's texts (a text type's value, and its concats' texts), so each `<var=...>` and `<animnumber=...>` in them can be shown its own way. It's a table by tag, and each tag can have `valueoffset` (number offsets), `prefix`, `suffix`, `mindigits`, `maxdigits`, `default` and `round`, which work the same as the element's, on that tag's value:
+
+  ```json
+  {
+      "value": "coins <var=mariocoincount>  score <var=marioscore>  stars <animnumber=stars>",
+      "valuetype": "text",
+      "tags": {
+          "<var=mariocoincount>": {"prefix": "*", "mindigits": 2},
+          "<var=marioscore>": {"mindigits": 6},
+          "<animnumber=stars>": {"valueoffset": ["add", 1], "default": "none"}
+      }
+  }
+  ```
+
+  * A tag is written in `tags` with `var` or `animnumber` in lowercase and no spaces around what's in it: `<Var= mariolives[1] >` in the text uses the settings under `"<var=mariolives[1]>"`. Every use of the same tag in the element shares them.
+  * A tag with settings uses only its own digits and rounding, not the element's (or, in a concat, the value's). Its `prefix` and `suffix` go around its value, and around its `default` too.
+  * A `default` shows when the tag's value doesn't exist: a variable that isn't there, or an animation number that isn't set. Without one, a variable shows nothing and an animation number shows `0`, the same as a tag without settings.
+  * A tag's offsets are always number offsets.
 
 A text showing `mariotime` (or `hudtime`) turns red and pulses with **Low time warning** (accessibility), the same as the default HUD's timer.
 
@@ -547,13 +565,19 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
 * The dropdown at the top picks an element. Next to it, **+** adds a new one after it, **x** deletes it, and **↑** and **↓** move it up and down the list. Elements lower in the list are drawn on top.
 * A new element starts empty: no value, no offset, **auto** type, aligned left, no prefix or suffix, at (0, 0), no digits, no fallback and no rounding. It doesn't show anything until it has a value.
 * **type** lists **auto**, **number**, **string**, **text**, **table** and **image**.
-* Under it are the selected element's fields: **value**, **convert to string**, **offset**, **type** and alignment, **prefix**, **suffix**, **pos** (x and y), **digits** (min and max), **fallback** (the `default`) and **round**, with the step after the `*`. The **round** list opens upwards, since it's at the bottom of the panel. **local asset** is the `localasset` checkbox, next to **save hud**.
+* Under it are the selected element's fields: **edit**, **value**, **convert to string**, **offset**, **type** and alignment, **prefix**, **suffix**, **pos** (x and y), **digits** (min and max), **fallback** (the `default`) and **round**, with the step after the `*`. The **round** list opens upwards, since it's at the bottom of the panel. **local asset** is the `localasset` checkbox, next to **save hud**.
 * The fields scroll, so there's room for as many offsets as you like. The element picker above them and **save hud** under them stay where they are.
   * A scrollbar on the right of the fields shows where you are. Its handle is as tall as the part that shows, and at least 30 pixels, the same as a long dropdown's. Drag it to scroll.
   * The mouse wheel scrolls the fields while the mouse is over them, the same way a long dropdown's list scrolls: 100 screen pixels a notch (`DROPDOWN_WHEEL_PIXELS`), sliding there in up to 0.2 seconds. While a dropdown or the value field's suggestions are open, the wheel goes to them instead.
   * Fields scrolled out of view are cut off at the edges of the scrolling part, and can't be clicked there.
   * Sideways wheel turns (a touchpad, or a wheel that tilts) never count as a click anywhere in the tab, so they can't press a button or pick an option from an open dropdown.
   * When something in the fields is wider than the column (a concat row, whose entry is as wide as the value field), a sideways scrollbar shows along the bottom of the fields, and the fields end just above it. It works the same as the one on the right, with its handle as wide as the part that shows (at least 30 pixels), easing to its new width when that changes. It runs from where the labels start to just before the scrollbar on the right, and the fields are cut off just inside the panel's border, so neither goes over it. Scroll sideways with a touchpad or a wheel that tilts, or hold **Shift** and use the mouse wheel, over the fields or over the scrollbar. Everything in the fields moves with it, labels included. Once nothing is wider than the column, it goes, and the fields scroll back to their left edge.
+* **edit**, at the top of the fields, picks what the formatting fields (**offset**, **prefix**, **suffix**, **digits**, **fallback** and **round**) are for: **element** (the element itself, the default), or one of the element's tags.
+  * It lists every `<var=...>` and `<animnumber=...>` in the element's texts (the value with the text type, and every concat row's entry), in the order they're written, once each. After them come any tags that still have settings but aren't written anywhere now, so their settings can be seen and cleared.
+  * Picking a tag fills the formatting fields with that tag's settings (or leaves them empty while it has none), and everything typed in them goes to the tag. The offset rows are number rows for a tag, whatever the element's type. **value**, **convert to string**, **type**, alignment, **pos** and **local asset** are the element's own, so they're greyed out, and can't be used, until **element** is picked again.
+  * A tag with nothing set is left out of `tags` when it's saved, and an element whose tags have nothing set has no `tags` at all.
+  * Picking another element goes back to **element**. So does taking the tag out of the text while it has no settings.
+  * Its label is the existing `"edit"` key, and **element** is the new `"element"` key in the language files, translated into every language the game has.
 * **convert to string**, under **value**, is the `tostring` checkbox. It sits at the left edge, under the labels, so its whole label fits in every language. It's greyed out, and can't be used, while the type is **string** (whose offsets always concat), **text** or **image**. Its label is the `"stringify"` key in the language files, translated into every language the game has. A language file without it (an older copy in the save folder, say) shows it in English.
 * **offset** has a row for each offset, done one after another from the top. Each row is a dropdown of the methods (**none**, **add**, **subtract**, **multiply**, **divide**, **reverse**, **abs**, **sqrt**, **mod**, **pow**, **min** and **max**), the amount after it, and **x** to take the row out. The amount only shows for methods that use one.
   * **x** takes out only that row's offset. The rows under it, and every field under them, glide up into the gap, easing out over 0.25 seconds (`CUSTOMHUD_OFFSETSLIDETIME`). They keep what's in them, including an amount you're typing. With **Reduce motion** (accessibility), they move up straight away.
@@ -646,6 +670,7 @@ For anyone working with the HUD code:
 * `customhud_applyoffset(n, valueoffset)` does every offset in a valueoffset to a number, one after another. `customhud_offsetlist(valueoffset)` gives them as a list of `{method, amount}`, and `customhud_makeoffset(list)` turns such a list back into a valueoffset, the shortest way. `customhud_offsetspec(offset)` gives one offset's method and amount, and `customhud_offsetunary(method)` says whether a method works without an amount. `CUSTOMHUD_OFFSETS` lists the methods in the order the Course Maker shows them.
 * The Course Maker's offset rows are the GUI elements `customhudoffsetmethod<i>`, `customhudoffset<i>` and `customhudoffsetx<i>`, made and removed as rows come and go. `customhud_addoffset()` adds a row, `customhud_removeoffset(i)` takes row `i` out, and `customhud_offsetamountused(i)` says whether row `i`'s amount is used.
 * `customhud_concatisliteral(key)` says whether a concat's key is a text of its own (`{text = "..."}`). In the Course Maker, `concatkey(text)` turns an entry into one, always as text, and `concatentrytext(key)` turns it back (an older variable key comes back as a `<var=...>` tag).
+* `customhud_tagcanon(tag, inner)` gives a tag the way it's kept in `tags`, `customhud_tagsettings(element, canon)` gives a tag's settings (or `nil`), and `customhud_tagsin(element)` lists every tag of an element, the way the **edit** dropdown does. `CUSTOMHUD_TAGFIELDS` lists the fields a tag's settings can have. In the Course Maker, `customhud_editor.editing` is the tag being edited (`nil` for the element), and the formatting fields go through `fillformatting(t)` and `readformatting(t, textdefault)`, with `t` the element or the tag's settings.
 * `customhud_template(element, s, digits)` puts the `<var=key>` and `<animnumber=name>` tags in a text, with the element's digits and rounding on their numbers when `digits` is `true` (the text type) and as they are otherwise (a concat's text). `customhud_animtext(element, s)` is `customhud_template(element, s, true)`. `customhud_varkey(s)` gives the key in a whole `<var=key>` tag (or `nil`), and `customhud_tagkey(text)` turns a tag's key text into a key. `customhud_lookup` reads a whole `<var=key>` too.
 * In the suggestions, `templatesuggestions(text)` works out what to suggest for a text of its own. Every variable suggestion (there and in the value field) has `template` set, so `applysuggestion` puts it in as a closed `<var=...>` tag after its `before`, and its `strip` is what's taken off the text after the cursor (the rest of a tag, word or key). `customhud_editor.ac.cursor` is where the cursor was when the suggestions were worked out.
 * The fields scroll sideways with the `customhudhscroll` scrollbar, while `customhud_editor.hscroll` is more than 0. Each scrolled element keeps its unscrolled x in `basex` (an offset row's **x** has its `basex` set for the kind of row that shows), and `placeall` puts every one in place every frame.

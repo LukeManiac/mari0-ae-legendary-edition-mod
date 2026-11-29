@@ -421,6 +421,7 @@
 				"round": "yuvarla",
 				"local asset": "yerel dosya",
 				"stringify": "metne dönüştür",
+				"element": "öğe",
 				"hide default hud": "normal hud'u gizle",
 				"save hud": "kaydet",
 				"no elements yet:\npress + to add one": "henüz öğe yok:\n+ ile ekle",

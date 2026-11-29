@@ -428,6 +428,7 @@
 				"round": "redondeo",
 				"local asset": "recurso local",
 				"stringify": "convertir a texto",
+				"element": "elemento",
 				"hide default hud": "ocultar hud normal",
 				"save hud": "guardar",
 				"no elements yet:\npress + to add one": "no hay elementos:\npulsa + para añadir",

@@ -44,6 +44,10 @@
 --  showif                a variable key: the element is only drawn while it's truthy, and not 0 or ""
 --  separator             tables only: what goes between the items (a new line by default, so each item is on its own line)
 --  keyseparator          tables only: what goes between a key and its value (":" by default)
+--  tags                  settings of their own for the <var=...> and <animnumber=...> tags in a text (the text type, or
+--                        a concat's text), by tag: {"<var=mariocoincount>": {"mindigits": 2, "prefix": "*"}}. Each one
+--                        can have valueoffset (number offsets), prefix, suffix, mindigits, maxdigits, default and round,
+--                        which work the same as the element's, on that tag's value
 
 customhud = {
 	elements = {},
@@ -68,7 +72,7 @@ CUSTOMHUD_ROUNDS = {"none", "round", "floor", "ceil"}
 
 --the order fields are written in, so the file stays easy to read
 local FIELDORDER = {"value", "tostring", "valueoffset", "valuetype", "prefix", "suffix", "localasset", "position",
-	"mindigits", "maxdigits", "default", "round", "align", "anchor", "color", "size", "outline", "showif", "separator", "keyseparator"}
+	"mindigits", "maxdigits", "default", "round", "align", "anchor", "color", "size", "outline", "showif", "separator", "keyseparator", "tags"}
 
 local ANCHORS = {
 	topleft = {0, 0}, topcenter = {0.5, 0}, topright = {1, 0},
@@ -979,18 +983,118 @@ local function tagtext(el, v, digits)
 	return tostring(v)
 end
 
+--the fields a tag's settings can have, the same as the element's
+CUSTOMHUD_TAGFIELDS = {"valueoffset", "prefix", "suffix", "mindigits", "maxdigits", "default", "round"}
+
+--a tag the way it's kept in an element's tags: "<var=" or "<animnumber=" in lowercase, then what's in it without the
+--spaces around it, then ">". "<Var= mariolives[1] >" -> "<var=mariolives[1]>"
+function customhud_tagcanon(tag, inner)
+	return "<" .. tostring(tag):lower() .. "=" .. tostring(inner):match("^%s*(.-)%s*$") .. ">"
+end
+
+--a tag's own settings in an element (nil when it has none)
+function customhud_tagsettings(el, canon)
+	if type(el.tags) == "table" and type(el.tags[canon]) == "table" then
+		return el.tags[canon]
+	end
+	return nil
+end
+
+--a tag's value as text with its own settings: its number offsets, digits and rounding, then its prefix and suffix
+--around it. A value that doesn't exist (an animation number that isn't set, a variable that isn't there) shows the
+--tag's default instead, with the prefix and suffix too. Without a default, an animation number shows 0 and a variable
+--shows nothing
+local function settingstext(el, set, v, isanim)
+	local fel = {mindigits = set.mindigits, maxdigits = set.maxdigits, round = set.round, separator = el.separator, keyseparator = el.keyseparator}
+	local s
+	if v ~= nil and v ~= false then
+		if type(v) == "number" then
+			s = formatnumber(fel, v, set.valueoffset)
+		elseif type(v) == "table" then
+			s = formattable(fel, v, set.valueoffset)
+		else
+			s = tostring(v)
+		end
+	end
+	if s == nil then
+		if set.default ~= nil then
+			if type(set.default) == "number" then
+				s = formatnumber(fel, set.default)
+			else
+				s = tostring(set.default)
+			end
+		elseif isanim then
+			s = formatnumber(fel, 0)
+		end
+	end
+	if s == nil then
+		return ""
+	end
+	return addchars(set, s)
+end
+
+--every tag in an element's texts (a text type's value, and its concats' texts), in the order they're written, without
+--doubles, then any tag that has settings but isn't written anywhere now (so its settings can still be seen and cleared)
+function customhud_tagsin(el)
+	local list, seen = {}, {}
+	local function scan(text)
+		for tag, inner in tostring(text):gmatch("<(%a+)=([^<>]-)>") do
+			local t = tag:lower()
+			if (t == "var" or t == "animnumber") and inner:match("%S") then
+				local canon = customhud_tagcanon(tag, inner)
+				if not seen[canon] then
+					seen[canon] = true
+					list[#list+1] = canon
+				end
+			end
+		end
+	end
+	if tostring(el.valuetype):lower() == "text" and el.value ~= nil then
+		scan(el.value)
+	end
+	for _, o in ipairs(customhud_offsetlist(el.valueoffset)) do
+		if o[1] == "concat" and customhud_concatisliteral(o[2]) then
+			scan(o[2].text)
+		end
+	end
+	if type(el.tags) == "table" then
+		local rest = {}
+		for canon in pairs(el.tags) do
+			if type(canon) == "string" and not seen[canon] then
+				rest[#rest+1] = canon
+			end
+		end
+		table.sort(rest)
+		for _, canon in ipairs(rest) do
+			list[#list+1] = canon
+		end
+	end
+	return list
+end
+
 --a text of its own (the text type, or a concat's text) as it's shown: everything in it as it's written, with every
 --"<var=key>" replaced by that variable's value and every "<animnumber=name>" by that animation number (0 while it
 --isn't set). With digits, their numbers get the element's digits and rounding. Any other <...=...> is left as it is
 function customhud_template(el, s, digits)
 	return (s:gsub("<(%a+)=([^<>]-)>", function(tag, inner)
 		local t = tag:lower()
-		if t == "animnumber" then
-			return tagtext(el, customhud_animnumber(inner) or 0, digits)
-		elseif t == "var" then
-			return tagtext(el, customhud_lookup(customhud_tagkey(inner)), digits)
+		if t ~= "animnumber" and t ~= "var" then
+			return nil --(left as it is)
 		end
-		return nil --(left as it is)
+		local v
+		if t == "animnumber" then
+			v = customhud_animnumber(inner)
+		else
+			v = customhud_lookup(customhud_tagkey(inner))
+		end
+		local set = customhud_tagsettings(el, customhud_tagcanon(tag, inner))
+		if not set then
+			if t == "animnumber" and v == nil then
+				v = 0
+			end
+			return tagtext(el, v, digits)
+		end
+		return settingstext(el, set, v, t == "animnumber")
 	end))
 end
 
@@ -1593,8 +1697,11 @@ local function layout()
 	local cx = ED.cx or 70
 	local pos, labels, glyphs = {}, {}, {}
 	local y = 73
+	pos.customhudediting = y+1 --what the formatting fields edit: the element, or one of its tags
+	labels[#labels+1] = {"edit", y+2}
+	y = y + 14
 	pos.customhudvalue = y
-	labels[#labels+1] = {"value", y+2}
+	labels[#labels+1] = {"value", y+2, nil, true}
 	y = y + 14
 	pos.customhudtostring = y+2 --the convert to string checkbox, under the value
 	for i = 1, ED.offsetrows do
@@ -1611,7 +1718,7 @@ local function layout()
 	pos.customhudoffsetadd = y
 	y = y + 14
 	pos.customhudtype, pos.customhudalign = y+1, y+1
-	labels[#labels+1] = {"type", y+2}
+	labels[#labels+1] = {"type", y+2, nil, true}
 	y = y + 14
 	pos.customhudprefix = y
 	labels[#labels+1] = {"prefix", y+2}
@@ -1620,7 +1727,7 @@ local function layout()
 	labels[#labels+1] = {"suffix", y+2}
 	y = y + 14
 	pos.customhudx, pos.customhudy = y, y
-	labels[#labels+1] = {"pos", y+2}
+	labels[#labels+1] = {"pos", y+2, nil, true}
 	y = y + 14
 	pos.customhudmindigits, pos.customhudmaxdigits = y, y
 	labels[#labels+1] = {"digits", y+2}
@@ -1773,6 +1880,9 @@ end
 --which kind of offsets the rows are for right now: "concat" with the string type, or with convert to string ticked
 --(not for text and image, which have no offsets), otherwise "number"
 local function currentmode()
+	if ED.editing then
+		return "number" --(a tag's offsets are always number offsets)
+	end
 	local vt = CUSTOMHUD_TYPES[guielements["customhudtype"].var]
 	if vt == "string" then
 		return "concat"
@@ -1940,6 +2050,97 @@ function customhud_toggletostring(var)
 	guielements["customhudtostring"].var = (var == true)
 end
 
+--what the formatting fields (offsets, prefix, suffix, digits, fallback and round) are editing: the element, or the
+--settings of the tag picked in the edit dropdown (an empty table while that tag has none)
+local function edittarget(el)
+	if ED.editing then
+		return customhud_tagsettings(el, ED.editing) or {}
+	end
+	return el
+end
+
+--the elements only the element has (not a tag): they're greyed out while a tag is being edited
+local ELEMENTONLY = {"customhudvalue", "customhudtype", "customhudalign", "customhudx", "customhudy", "customhudlocal", "customhudtostring"}
+
+--puts the formatting of t (the element, or a tag's settings) into the formatting fields
+local function fillformatting(t)
+	if t.prefix ~= nil then
+		setinput("customhudprefix", tostring(t.prefix))
+	else
+		setinput("customhudprefix", "")
+	end
+	if t.suffix ~= nil then
+		setinput("customhudsuffix", tostring(t.suffix))
+	else
+		setinput("customhudsuffix", "")
+	end
+	setinput("customhudmindigits", numtext(tonumber(t.mindigits)))
+	setinput("customhudmaxdigits", numtext(tonumber(t.maxdigits)))
+	if t.default ~= nil then
+		setinput("customhuddefault", tostring(t.default))
+	else
+		setinput("customhuddefault", "")
+	end
+	local mode, step = customhud_roundspec(t.round)
+	guielements["customhudround"].var = indexof(CUSTOMHUD_ROUNDS, mode or "none", 1)
+	if step == 1 then
+		setinput("customhudstep", "")
+	else
+		setinput("customhudstep", numtext(step))
+	end
+	--the rows show the offsets of the kind the type and convert to string give (see currentmode)
+	ED.offsetmode = currentmode()
+	filloffsets(offsetsofmode(t.valueoffset, ED.offsetmode))
+end
+
+--reads the formatting fields into t (the element, or a tag's settings). textdefault: a fallback that looks like a
+--number stays text
+local function readformatting(t, textdefault)
+	--the offsets, done one after another (see customhud_makeoffset for how they're saved)
+	t.valueoffset = customhud_makeoffset(readoffsets(t))
+
+	local prefix = guielements["customhudprefix"].value
+	if prefix == "" then
+		t.prefix = nil
+	else
+		t.prefix = prefix
+	end
+	local suffix = guielements["customhudsuffix"].value
+	if suffix == "" then
+		t.suffix = nil
+	else
+		t.suffix = suffix
+	end
+
+	t.mindigits = tonumber(guielements["customhudmindigits"].value)
+	t.maxdigits = tonumber(guielements["customhudmaxdigits"].value)
+
+	local d = guielements["customhuddefault"].value
+	if d == "" then
+		t.default = nil
+	elseif tonumber(d) and not textdefault then
+		t.default = tonumber(d)
+	else
+		t.default = d
+	end
+
+	local mode = CUSTOMHUD_ROUNDS[guielements["customhudround"].var]
+	local step = tonumber(guielements["customhudstep"].value) or 1
+	if mode == "none" then
+		t.round = nil
+	elseif step == 1 then
+		if mode == "round" then
+			t.round = true
+		else
+			t.round = mode
+		end
+	elseif mode == "round" then
+		t.round = step
+	else
+		t.round = {step, mode}
+	end
+end
+
 --puts the selected element into the fields
 local function fillfields()
 	local el = selectedelement()
@@ -1948,6 +2149,7 @@ local function fillfields()
 			setinput(name, "")
 		end
 		guielements["customhudtostring"].var = false
+		ED.editing = nil
 		ED.offsetmode = currentmode()
 		filloffsets({})
 		return
@@ -1959,41 +2161,15 @@ local function fillfields()
 	end
 	guielements["customhudtype"].var = indexof(CUSTOMHUD_TYPES, vt, 1)
 	guielements["customhudalign"].var = indexof(CUSTOMHUD_ALIGNS, el.align, 1)
-	if el.prefix ~= nil then
-		setinput("customhudprefix", tostring(el.prefix))
-	else
-		setinput("customhudprefix", "")
-	end
-	if el.suffix ~= nil then
-		setinput("customhudsuffix", tostring(el.suffix))
-	else
-		setinput("customhudsuffix", "")
-	end
 	local x, y = 0, 0
 	if type(el.position) == "table" then
 		x, y = tonumber(el.position[1]) or 0, tonumber(el.position[2]) or 0
 	end
 	setinput("customhudx", numtext(x))
 	setinput("customhudy", numtext(y))
-	setinput("customhudmindigits", numtext(tonumber(el.mindigits)))
-	setinput("customhudmaxdigits", numtext(tonumber(el.maxdigits)))
-	if el.default ~= nil then
-		setinput("customhuddefault", tostring(el.default))
-	else
-		setinput("customhuddefault", "")
-	end
-	local mode, step = customhud_roundspec(el.round)
-	guielements["customhudround"].var = indexof(CUSTOMHUD_ROUNDS, mode or "none", 1)
-	if step == 1 then
-		setinput("customhudstep", "")
-	else
-		setinput("customhudstep", numtext(step))
-	end
 	guielements["customhudlocal"].var = (el.localasset == true)
 	guielements["customhudtostring"].var = (el.tostring == true)
-	--the rows show the offsets of the kind the type and convert to string give (see currentmode)
-	ED.offsetmode = currentmode()
-	filloffsets(offsetsofmode(el.valueoffset, ED.offsetmode))
+	fillformatting(edittarget(el))
 end
 
 --the value field as a value: "[mariolives, 1]" (or "mariolives,1") is an indexed key, {"mariolives", 1}.
@@ -2073,27 +2249,11 @@ local function readfields()
 		el.tostring = nil
 	end
 
-	--the offsets, done one after another (see customhud_makeoffset for how they're saved)
-	el.valueoffset = customhud_makeoffset(readoffsets(el))
-
 	local align = CUSTOMHUD_ALIGNS[guielements["customhudalign"].var]
 	if align == "left" then
 		el.align = nil
 	else
 		el.align = align
-	end
-
-	local prefix = guielements["customhudprefix"].value
-	if prefix == "" then
-		el.prefix = nil
-	else
-		el.prefix = prefix
-	end
-	local suffix = guielements["customhudsuffix"].value
-	if suffix == "" then
-		el.suffix = nil
-	else
-		el.suffix = suffix
 	end
 
 	--a half-typed position ("", "-") keeps the last one
@@ -2109,43 +2269,100 @@ local function readfields()
 		el.position[2] = y
 	end
 
-	el.mindigits = tonumber(guielements["customhudmindigits"].value)
-	el.maxdigits = tonumber(guielements["customhudmaxdigits"].value)
-
-	local d = guielements["customhuddefault"].value
-	local textdefault = (vt == "string" or vt == "text" or vt == "image" or vt == "table")
-	if d == "" then
-		el.default = nil
-	elseif tonumber(d) and not textdefault then
-		el.default = tonumber(d)
-	else
-		el.default = d
-	end
-
-	local mode = CUSTOMHUD_ROUNDS[guielements["customhudround"].var]
-	local step = tonumber(guielements["customhudstep"].value) or 1
-	if mode == "none" then
-		el.round = nil
-	elseif step == 1 then
-		if mode == "round" then
-			el.round = true
-		else
-			el.round = mode
-		end
-	elseif mode == "round" then
-		el.round = step
-	else
-		el.round = {step, mode}
-	end
-
 	if guielements["customhudlocal"].var then
 		el.localasset = true
 	else
 		el.localasset = nil
 	end
+
+	if ED.editing then
+		--the formatting fields are the tag's: kept in el.tags while it has any, and taken out once it has none
+		local t = customhud_tagsettings(el, ED.editing) or {}
+		readformatting(t, false)
+		local any = false
+		for _, k in ipairs(CUSTOMHUD_TAGFIELDS) do
+			if t[k] ~= nil then
+				any = true
+			end
+		end
+		if any then
+			if type(el.tags) ~= "table" then
+				el.tags = {}
+			end
+			el.tags[ED.editing] = t
+		elseif type(el.tags) == "table" then
+			el.tags[ED.editing] = nil
+			if next(el.tags) == nil then
+				el.tags = nil
+			end
+		end
+	else
+		readformatting(el, vt == "string" or vt == "text" or vt == "image" or vt == "table")
+	end
+end
+
+--the edit dropdown's entries: "element", then every tag of the element (see customhud_tagsin)
+local function editinglist(el)
+	local list = {false}
+	if el then
+		for _, canon in ipairs(customhud_tagsin(el)) do
+			list[#list+1] = canon
+		end
+	end
+	return list
+end
+
+--keeps the edit dropdown's entries up to date with the element's tags, and switches the fields over when another
+--entry is picked. readfields has already put the fields into what they were editing
+local function updateediting(el)
+	local d = guielements["customhudediting"]
+	local list = editinglist(el)
+	local key = {}
+	for i = 2, #list do
+		key[#key+1] = list[i]
+	end
+	key = table.concat(key, "\n")
+	--a tag that's gone from the texts (and has no settings left) can't be edited any more
+	if ED.editing then
+		local found = false
+		for i = 2, #list do
+			if list[i] == ED.editing then
+				found = true
+			end
+		end
+		if not found then
+			ED.editing = nil
+			fillfields()
+			ED.justfilled = true
+		end
+	end
+	if key ~= ED.editingkey then
+		ED.editingkey = key
+		ED.editinglist = list
+		local entries = {TEXT["element"] or "element"}
+		for i = 2, #list do
+			entries[i] = list[i]
+		end
+		local var = 1
+		for i = 2, #list do
+			if list[i] == ED.editing then
+				var = i
+			end
+		end
+		d:setentries(entries, var)
+		d.var = var
+	end
+	local picked = ED.editinglist and ED.editinglist[d.var] or false
+	if (picked or nil) ~= ED.editing then
+		ED.editing = picked or nil
+		fillfields()
+		ED.justfilled = true
+	end
 end
 
 local function selectindex(i)
+	ED.editing = nil
+	ED.editingkey = nil
 	if #customhud.elements == 0 then
 		ED.selected = 0
 	else
@@ -2232,7 +2449,7 @@ function customhud_editorload()
 	end
 
 	--labels go in the left column, the fields after the longest one
-	local labelkeys = {"value", "offset", "type", "prefix", "suffix", "pos", "digits", "fallback", "round"}
+	local labelkeys = {"edit", "value", "offset", "type", "prefix", "suffix", "pos", "digits", "fallback", "round"}
 	local longest = 0
 	for _, k in ipairs(labelkeys) do
 		longest = math.max(longest, utf8.len(TEXT[k] or k))
@@ -2252,6 +2469,8 @@ function customhud_editorload()
 	guielements["customhuddown"] = guielement:new("button", bx+42, 57, "↓", customhud_moveelement, 1, {1})
 
 	--everything under the picker scrolls (layout and placeall put it in place)
+	guielements["customhudediting"] = guielement:new("dropdown", cx, 0, math.max(4, math.floor((right-cx-5-13)/8)), dropdownfunc("customhudediting"), 1, TEXT["element"] or "element")
+	ED.editing, ED.editingkey = nil, nil
 	guielements["customhudvalue"] = guielement:new("input", cx, 0, math.max(4, math.floor((right-cx-5)/8)), nil, "", 100)
 	--the offsets (numbers only, see customhud_offsetavailable): one row each, how, then the amount for the ways that
 	--use one, then x to take the row out. + under them adds one
@@ -2353,7 +2572,7 @@ function customhud_offsetamountused(i)
 end
 
 --the elements that scroll with the column and are switched on whenever an element is selected
-local FIELDS = {"customhudvalue", "customhudtype", "customhudalign", "customhudprefix", "customhudsuffix", "customhudx", "customhudy",
+local FIELDS = {"customhudediting", "customhudvalue", "customhudtype", "customhudalign", "customhudprefix", "customhudsuffix", "customhudx", "customhudy",
 	"customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudround", "customhudstep"}
 
 --switches the offset rows on and off with the type and each row's method (they can change at any time)
@@ -2383,7 +2602,13 @@ local function updateoffsetfields(has)
 		end
 	end
 	guielements["customhudoffsetadd"].active = available
-	set("customhudtostring", has and customhud_tostringavailable())
+	set("customhudtostring", has and customhud_tostringavailable() and not ED.editing)
+	--while a tag is being edited, only the formatting fields are its: the element's own are greyed out
+	for _, name in ipairs(ELEMENTONLY) do
+		if name ~= "customhudtostring" then
+			set(name, has and not ED.editing)
+		end
+	end
 end
 
 --texttabtab runs this when the custom hud tab opens (everything else was switched off before it)
@@ -2588,6 +2813,7 @@ function customhud_editorupdate(dt)
 	end
 	local before = customhud_encodeelement(el)
 	readfields()
+	updateediting(el)
 	--the type or convert to string changed which kind of offsets the rows are for: they show that kind now
 	local mode = currentmode()
 	if mode ~= ED.offsetmode then
@@ -3741,7 +3967,7 @@ function customhud_editordraw()
 		--the offsets are greyed out where they do nothing (string, text and image)
 		local offsetavailable = customhud_offsetavailable()
 		for _, l in ipairs(ED.rowlabels) do
-			if l[3] and not offsetavailable then
+			if (l[3] and not offsetavailable) or (l[4] and ED.editing) then
 				love.graphics.setColor(127, 127, 127)
 			else
 				love.graphics.setColor(255, 255, 255)
@@ -3753,11 +3979,17 @@ function customhud_editordraw()
 			properprintF(g[1], (g[2]-(ED.hscroll or 0))*scale, (g[3]-scroll+slideoffset(g[3]))*scale)
 		end
 
+		--the element's own fields are greyed out while a tag is being edited
+		love.graphics.push()
+		if ED.editing then
+			graphicsalphamult = graphicsalphamult*0.5
+		end
 		guielements["customhudvalue"]:draw()
-		guielements["customhudprefix"]:draw()
-		guielements["customhudsuffix"]:draw()
 		guielements["customhudx"]:draw()
 		guielements["customhudy"]:draw()
+		love.graphics.pop()
+		guielements["customhudprefix"]:draw()
+		guielements["customhudsuffix"]:draw()
 		guielements["customhudmindigits"]:draw()
 		guielements["customhudmaxdigits"]:draw()
 		guielements["customhuddefault"]:draw()
@@ -3797,14 +4029,20 @@ function customhud_editordraw()
 		love.graphics.pop()
 		--convert to string, greyed out where it does nothing (string, text and image)
 		love.graphics.push()
-		if not customhud_tostringavailable() then
+		if not customhud_tostringavailable() or ED.editing then
 			graphicsalphamult = graphicsalphamult*0.5
 		end
 		guielements["customhudtostring"]:draw()
 		love.graphics.pop()
 		love.graphics.setColor(255, 255, 255)
+		love.graphics.push()
+		if ED.editing then
+			graphicsalphamult = graphicsalphamult*0.5
+		end
 		guielements["customhudalign"]:draw()
 		guielements["customhudtype"]:draw()
+		love.graphics.pop()
+		guielements["customhudediting"]:draw()
 		if ox then
 			love.graphics.setScissor(ox, oy, ow, oh)
 		else
@@ -3816,7 +4054,12 @@ function customhud_editordraw()
 		if guielements["customhudhscroll"].active then
 			guielements["customhudhscroll"]:draw()
 		end
+		love.graphics.push()
+		if ED.editing then
+			graphicsalphamult = graphicsalphamult*0.5
+		end
 		guielements["customhudlocal"]:draw()
+		love.graphics.pop()
 	else
 		love.graphics.setColor(127, 127, 127)
 		properprintF(TEXT["no elements yet:\npress + to add one"], 10*scale, 75*scale)
