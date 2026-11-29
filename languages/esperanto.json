@@ -414,6 +414,7 @@
 				"local asset": "loka risurco",
 				"stringify": "konverti al teksto",
 				"element": "elemento",
+				"name": "nomo",
 				"group": "grupo",
 				"shape": "formo",
 				"anchor": "ankro",

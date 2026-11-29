@@ -451,6 +451,7 @@
 				"local asset": "local asset",
 				"stringify": "convert to string",
 				"element": "element",
+				"name": "name",
 				"group": "group",
 				"shape": "shape",
 				"anchor": "anchor",

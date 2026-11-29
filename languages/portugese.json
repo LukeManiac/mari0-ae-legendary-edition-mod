@@ -419,6 +419,7 @@
 				"local asset": "recurso local",
 				"stringify": "converter em texto",
 				"element": "elemento",
+				"name": "nome",
 				"group": "grupo",
 				"shape": "forma",
 				"anchor": "âncora",

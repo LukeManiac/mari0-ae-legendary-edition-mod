@@ -420,6 +420,7 @@
 				"local asset": "yerel dosya",
 				"stringify": "metne dönüştür",
 				"element": "öğe",
+				"name": "isim",
 				"group": "grup",
 				"shape": "şekil",
 				"anchor": "çapa",

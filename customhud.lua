@@ -10,7 +10,9 @@
 --  {element}            (a single element: replacedefault is true)
 --
 --An element:
---  value                 a text shown as it's written, an image name, or a variable: a whole "<var=key>" tag, like
+--  name                  what the Course Maker's element picker calls it ("1 coins"). Only a label: it changes nothing
+--                        about what's drawn. Without one, the picker says "1 element"
+--  value               a text shown as it's written, an image name, or a variable: a whole "<var=key>" tag, like
 --                        "<var=mariocoincount>" or "<var=mariolives[1]>" (the 1st of mariolives), a whole
 --                        "<animnumber=name>" tag (the mappack's animation number called name), or a key written as a
 --                        list, ["mariolives", 1]. Only those are variables: any other value is a text of its own, so
@@ -103,7 +105,7 @@ CUSTOMHUD_GROUPANCHORS = {"left", "center", "right"} --a group's anchor
 CUSTOMHUD_HEADINGANCHORS = {"left", "center", "right"} --where a group's heading sits
 
 --the order fields are written in, so the file stays easy to read
-local FIELDORDER = {"value", "tostring", "valueoffset", "valuetype", "localasset", "position", "group",
+local FIELDORDER = {"name", "value","tostring", "valueoffset", "valuetype", "localasset", "position", "group",
 	"mindigits", "maxdigits", "default", "round", "align", "anchor", "color", "size", "outline", "showif", "separator", "keyseparator", "tags"}
 
 local ANCHORS = {
@@ -1961,7 +1963,7 @@ customhud_editor = {
 local ED = customhud_editor
 
 --the editor's text inputs and what they hold (the offset rows' amounts aren't here, see setoffsetrows)
-local INPUTS = {"customhudvalue", "customhudgroup", "customhudheading", "customhudpadw", "customhudpadh", "customhudx", "customhudy", "customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudstep"}
+local INPUTS = {"customhudname", "customhudvalue","customhudgroup", "customhudheading", "customhudpadw", "customhudpadh", "customhudx", "customhudy", "customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudstep"}
 
 local function setinput(name, s)
 	local e = guielements[name]
@@ -2106,7 +2108,16 @@ local function selectedelement()
 	return customhud.elements[ED.selected]
 end
 
---the element dropdown's entries: "1 mariocoincount"
+--an element's name, or nil without one (a name that's only spaces counts as none)
+local function elementname(el)
+	if el.name ~= nil and tostring(el.name):match("%S") then
+		return tostring(el.name)
+	end
+	return nil
+end
+
+--the element dropdown's entries: "1 coins" for an element called coins, "2 element" for one without a name. The value
+--isn't in them, so typing in the value field doesn't change the list
 local function elementlabels()
 	local entries = {}
 	local maxchars = 17
@@ -2114,7 +2125,7 @@ local function elementlabels()
 		maxchars = guielements["customhudelement"].width
 	end
 	for i, el in ipairs(customhud.elements) do
-		local s = i .. " " .. valuetext(el)
+		local s = i .. " " .. (elementname(el) or TEXT["element"] or "element")
 		if utf8.len(s) > maxchars then
 			s = utf8.sub(s, 1, maxchars-1) .. "."
 		end
@@ -2211,6 +2222,9 @@ local function layout()
 	local cx = ED.cx or 70
 	local pos, labels, glyphs = {}, {}, {}
 	local y = 73
+	pos.customhudname = y --the element's name, for the picker
+	labels[#labels+1] = {"name", y+2, nil, true}
+	y = y + 14
 	pos.customhudediting = y+1 --what the formatting fields edit: the element, or one of its tags
 	labels[#labels+1] = {"edit", y+2}
 	y = y + 14
@@ -2596,7 +2610,7 @@ local function edittarget(el)
 end
 
 --the elements only the element has (not a tag): they're greyed out while a tag is being edited
-local ELEMENTONLY = {"customhudvalue", "customhudtype", "customhudalign", "customhudx", "customhudy", "customhudlocal", "customhudtostring", "customhudgroup"}
+local ELEMENTONLY = {"customhudname", "customhudvalue","customhudtype", "customhudalign", "customhudx", "customhudy", "customhudlocal", "customhudtostring", "customhudgroup"}
 
 --puts the formatting of t (the element, or a tag's settings) into the formatting fields
 local function fillformatting(t)
@@ -2746,6 +2760,7 @@ local function fillfields()
 		filloffsets({})
 		return
 	end
+	setinput("customhudname", elementname(el) or "")
 	setinput("customhudvalue", valuetext(el))
 	local vt = "auto"
 	if el.valuetype then
@@ -2791,6 +2806,14 @@ local function readfields()
 	if not el then
 		return
 	end
+	--the name: an empty field (or only spaces) is no name
+	local name = guielements["customhudname"].value
+	if name:match("%S") then
+		el.name = name
+	else
+		el.name = nil
+	end
+
 	local vt = CUSTOMHUD_TYPES[guielements["customhudtype"].var]
 	if vt == "auto" then
 		el.valuetype = nil
@@ -2983,7 +3006,12 @@ function customhud_addelement()
 		table.insert(customhud.elements, insertat, copy)
 		ED.dirty = true
 		selectindex(insertat)
-		notice.new("Duplicated element " .. (insertat-1), nil, 2)
+		local copied = elementname(source)
+		if copied then
+			notice.new("Duplicated element " .. (insertat-1) .. " (" .. copied .. ")", nil, 2)
+		else
+			notice.new("Duplicated element " .. (insertat-1), nil, 2)
+		end
 		return
 	end
 	--a new element starts empty: no value, no offset, auto type, left, at (0, 0), no digits,
@@ -3053,7 +3081,7 @@ function customhud_editorload()
 	end
 
 	--labels go in the left column, the fields after the longest one
-	local labelkeys = {"edit", "value", "offset", "type", "group", "shape", "anchor", "heading", "padding", "pos", "digits", "fallback", "round"}
+	local labelkeys = {"name", "edit", "value","offset", "type", "group", "shape", "anchor", "heading", "padding", "pos", "digits", "fallback", "round"}
 	local longest = 0
 	for _, k in ipairs(labelkeys) do
 		longest = math.max(longest, utf8.len(TEXT[k] or k))
@@ -3073,6 +3101,7 @@ function customhud_editorload()
 	guielements["customhuddown"] = guielement:new("button", bx+42, 57, "↓", customhud_moveelement, 1, {1})
 
 	--everything under the picker scrolls (layout and placeall put it in place)
+	guielements["customhudname"] = guielement:new("input", cx, 0, math.max(4, math.min(16, math.floor((right-cx-5)/8))), nil, "", 30)
 	guielements["customhudediting"] = guielement:new("dropdown", cx, 0, math.max(4, math.floor((right-cx-5-13)/8)), dropdownfunc("customhudediting"), 1, TEXT["element"] or "element")
 	ED.editing, ED.editingkey = nil, nil
 	ED.detectedshown = nil --(the type dropdown is new: it shows auto until something is detected)
@@ -3185,7 +3214,7 @@ function customhud_offsetamountused(i)
 end
 
 --the elements that scroll with the column and are switched on whenever an element is selected
-local FIELDS = {"customhudediting", "customhudvalue", "customhudtype", "customhudalign", "customhudx", "customhudy",
+local FIELDS = {"customhudname", "customhudediting", "customhudvalue","customhudtype", "customhudalign", "customhudx", "customhudy",
 	"customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudround", "customhudstep"}
 
 --switches the offset rows on and off with the type and each row's method (they can change at any time)
@@ -4678,6 +4707,7 @@ function customhud_editordraw()
 		if ED.editing then
 			graphicsalphamult = graphicsalphamult*0.5
 		end
+		guielements["customhudname"]:draw()
 		guielements["customhudvalue"]:draw()
 		guielements["customhudx"]:draw()
 		guielements["customhudy"]:draw()

@@ -427,6 +427,7 @@
 				"local asset": "recurso local",
 				"stringify": "convertir a texto",
 				"element": "elemento",
+				"name": "nombre",
 				"group": "grupo",
 				"shape": "forma",
 				"anchor": "anclaje",
