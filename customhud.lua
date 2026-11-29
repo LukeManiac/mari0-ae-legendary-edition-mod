@@ -19,7 +19,8 @@
 --                        amount, and "reverse" (times -1), "abs" and "sqrt" need none. A list of offsets is done one
 --                        after another: [["multiply", 2], ["add", 1], "abs"] (a list with a list in it). Never used on default.
 --                        With the string type, or tostring, offsets concat instead: ["concat", key, "start", "end" or "both"]
---                        puts the text of the variable key before, after or around the value
+--                        puts the text of the variable key before, after or around the value. A key of {"text": "..."}
+--                        is that text itself: ["concat", {"text": "'s lives"}, "end"]
 --  tostring              true: the value is turned into its text (numbers with their digits and rounding), and the
 --                        offsets only concat. The string type always works this way
 --  valuetype             "number", "string", "text", "table" or "image". Left out: worked out from the value.
@@ -887,9 +888,17 @@ function customhud_concats(el)
 	return tostring(el.valuetype):lower() == "string" or el.tostring == true
 end
 
---the text a concat's key holds: numbers as they are, tables the same way the table type shows them. Nothing when the
---key doesn't exist (or is false)
+--whether a concat's key is a text of its own, {text = "..."}, instead of a variable key
+function customhud_concatisliteral(key)
+	return type(key) == "table" and key.text ~= nil and key[1] == nil
+end
+
+--the text a concat's key holds: a text of its own as it is (with its animation numbers put in), a variable's number as
+--it is, a table the same way the table type shows it. Nothing when the variable doesn't exist (or is false)
 local function concattext(el, key)
+	if customhud_concatisliteral(key) then
+		return customhud_animtext(el, tostring(key.text))
+	end
 	local v = customhud_lookup(key)
 	if v == nil or v == false then
 		return ""
@@ -1242,6 +1251,9 @@ customhud_editor = {
 	--the left column scrolls between viewtop and viewbottom (game pixels), with its scrollbar at barx
 	viewtop = 72, viewbottom = 198, right = 208, barx = 212,
 	scroll = 0,
+	--and sideways, when something in it is wider than it (a concat row): its scrollbar goes along the bottom, at
+	--hbary, and the column's bottom moves up to hbarviewbottom to make room
+	hscroll = 0, viewright = 211, hbary = 192, hbarviewbottom = 191, fullviewbottom = 198,
 	offsetrows = 0, --how many offset rows there are (always at least 1 once the tab has loaded)
 }
 
@@ -1524,14 +1536,37 @@ local function layout()
 	ED.placedscroll = nil --(placed again on the next update)
 end
 
+--how far right the widest thing in the column reaches (game pixels, not scrolled): the end of a concat row or a number
+--row, or of the convert to string checkbox's label
+local function contentright()
+	local r = ED.right
+	if ED.offsetmode == "concat" then
+		r = math.max(r, (ED.concatxx or 0) + 13)
+	else
+		r = math.max(r, (ED.numberxx or 0) + 13)
+	end
+	local cb = guielements["customhudtostring"]
+	if cb and cb.text then
+		r = math.max(r, 10 + 10 + utf8.len(cb.text)*8)
+	end
+	return r
+end
+
+--how far the column can scroll sideways, in game pixels
+local function tabhscrollrange()
+	return math.max(0, contentright() - ED.viewright)
+end
+
 --how far the left column can scroll, in game pixels
 local function tabscrollrange()
 	return math.max(0, ED.contentbottom - ED.viewbottom)
 end
 
---moves every scrolled element to where the scroll (and any slide going on) puts it
+--moves every scrolled element to where the scroll (and any slide going on) puts it, up and down and sideways. Each
+--element's x when the column isn't scrolled sideways is kept in its basex
 local function placeall()
 	local scroll = ED.scroll or 0
+	local hscroll = ED.hscroll or 0
 	local now = love.timer.getTime()
 	for i = #ED.slides, 1, -1 do
 		if now - ED.slides[i].start >= CUSTOMHUD_OFFSETSLIDETIME then
@@ -1542,6 +1577,10 @@ local function placeall()
 	for name, by in pairs(ED.pos) do
 		local e = guielements[name]
 		if e then
+			if e.basex == nil then
+				e.basex = e.x
+			end
+			e.x = e.basex - hscroll
 			e.y = by - scroll + slideoffset(by)
 			if e.type == "dropdown" and not e.extended then
 				e:updatePos() --(works out again whether its list fits under it)
@@ -1574,6 +1613,31 @@ local function updatetabbar()
 		end
 	end
 	ED.scroll = bar.value*range
+end
+
+--the sideways scrollbar along the bottom of the column, the same way: its handle is as wide as the part that shows,
+--at least 30 game pixels
+local function updatetabhbar()
+	local bar = guielements["customhudhscroll"]
+	if not bar then
+		return
+	end
+	local range = tabhscrollrange()
+	local view = ED.viewright
+	if range ~= ED.hbarrange then
+		ED.hbarrange = range
+		local handle = math.min(view, math.max(30, math.min(1, view/(range+view))*view))
+		bar.width = handle
+		bar.xrange = view - handle
+		bar.scrollstep = math.max(0.0001, 73/math.max(range, 1))
+		bar.wheelanim = nil
+		if range > 0 then
+			bar.value = math.max(0, math.min(1, (ED.hscroll or 0)/range))
+		else
+			bar.value = 0
+		end
+	end
+	ED.hscroll = bar.value*range
 end
 
 --makes or removes offset rows so there are n of them (at least 1). New rows start on the method with index method
@@ -1627,6 +1691,60 @@ local function offsetsofmode(o, mode)
 	return list
 end
 
+--whether a concat entry's text is a variable key: a name (with dots between its parts, the older way), an indexed key,
+--var[n1][n2], or an animation number tag. Anything else is a text of its own
+local function concatkeyshaped(text)
+	local t = text:match("^%s*(.-)%s*$")
+	if t == "" then
+		return false
+	end
+	if customhud_animnumbername(t) then
+		return true
+	end
+	if t:match("^[%a_][%w_]*$") or t:match("^[%a_][%w_]*%.[%w_%.]*[%w_]$") then
+		return true
+	end
+	if t:find("%[") then
+		local root, parts, open, ok = customhud_scankey(t)
+		return ok and open == nil and #parts > 0 and root:match("^[%a_][%w_]*$") ~= nil
+	end
+	return false
+end
+
+--a concat entry's text as a concat key: a variable key when it looks like one, otherwise a text of its own,
+--{text = "..."}, kept exactly as typed (spaces and all). Quotes around it ("lives" or 'lives') make it a text whatever
+--it looks like, without the quotes. nil for an empty entry (or one that's only spaces)
+local function concatkey(text)
+	local t = text:match("^%s*(.-)%s*$")
+	if t == "" then
+		return nil
+	end
+	local quoted = t:match('^"(.*)"$') or t:match("^'(.*)'$")
+	if quoted and #t >= 2 then
+		return {text = quoted}
+	end
+	if concatkeyshaped(t) then
+		return parsevalue(t, "string")
+	end
+	return {text = text}
+end
+
+--a concat key as its entry shows it: the inverse of concatkey. A text that would read as a key (or has spaces at its
+--ends, or is only spaces) gets quotes
+local function concatentrytext(key)
+	if customhud_concatisliteral(key) then
+		local t = tostring(key.text)
+		if concatkeyshaped(t) or t:match("^%s") or t:match("%s$") or (t:match('^".*"$') or t:match("^'.*'$")) then
+			if t:find('"') then
+				return "'" .. t .. "'"
+			end
+			return '"' .. t .. '"'
+		end
+		return t
+	end
+	return valuetext({value = key})
+end
+
 --empties offset row i: none and no amount, no concat key and end
 local function clearrow(i)
 	local m, a = offsetnames(i)
@@ -1648,7 +1766,7 @@ local function filloffsets(list)
 		local c, at = concatnames(i)
 		local o = list[i]
 		if o and o[1] == "concat" then
-			setinput(c, valuetext({value = o[2]}))
+			setinput(c, concatentrytext(o[2]))
 			guielements[at].var = indexof(CUSTOMHUD_CONCATATS, o[3], 2)
 		elseif o then
 			guielements[m].var = indexof(CUSTOMHUD_OFFSETS, o[1], 1)
@@ -1674,12 +1792,9 @@ local function readoffsets(el)
 		local m, a = offsetnames(i)
 		local c, at = concatnames(i)
 		if concat then
-			local text = guielements[c].value:match("^%s*(.-)%s*$")
-			if text ~= "" then
-				local key = parsevalue(text, "string")
-				if key ~= nil and key ~= "" then
-					list[#list+1] = {"concat", key, CUSTOMHUD_CONCATATS[guielements[at].var] or "end"}
-				end
+			local key = concatkey(guielements[c].value)
+			if key ~= nil and key ~= "" then
+				list[#list+1] = {"concat", key, CUSTOMHUD_CONCATATS[guielements[at].var] or "end"}
 			end
 		else
 			local method = CUSTOMHUD_OFFSETS[guielements[m].var]
@@ -2078,7 +2193,7 @@ function customhud_editorload()
 	ED.offsetamountw = math.max(2, math.floor((right - (cx+82) - 5 - 3 - 13)/8))
 	ED.numberxx = cx+82 + ED.offsetamountw*8+5 + 3 --where a number row's x goes
 	--a concat row: the entry, then its start/end/both dropdown (5 characters wide), then the x
-	ED.concatw = math.max(3, math.floor((right - cx - 5 - 4 - 53 - 3 - 13)/8))
+	ED.concatw = math.max(4, math.floor((right-cx-5)/8)) --as wide as the value field: the column scrolls sideways for the rest
 	ED.concatatx = cx + ED.concatw*8+5 + 4
 	ED.concatxx = ED.concatatx + 53 + 3
 	--convert to string, under the value: the value is turned into its text, and the offsets concat
@@ -2112,8 +2227,12 @@ function customhud_editorload()
 	--scrollbar doesn't take the wheel itself
 	guielements["customhudscroll"] = guielement:new("scrollbar", ED.barx, ED.viewtop, 40, 8, 30, 0, "ver")
 	guielements["customhudscroll"].scrollstepdisabled = true
-	ED.scroll = 0
-	ED.barrange = nil
+	--and the sideways one, along the bottom (shift and the wheel scroll it)
+	guielements["customhudhscroll"] = guielement:new("scrollbar", 0, ED.hbary, ED.viewright, 30, 6, 0, "hor")
+	guielements["customhudhscroll"].scrollstepdisabled = true
+	guielements["customhudhscroll"].typeable = false --(a plain scrollbar, not a slider you can type a number into)
+	ED.scroll, ED.hscroll = 0, 0
+	ED.barrange, ED.hbarrange = nil, nil
 	updatetabbar()
 	placeall()
 
@@ -2193,9 +2312,9 @@ local function updateoffsetfields(has)
 		set(at, available and concat)
 		guielements[x].active = available
 		if concat then
-			guielements[x].x = ED.concatxx
+			guielements[x].basex = ED.concatxx
 		else
-			guielements[x].x = ED.numberxx
+			guielements[x].basex = ED.numberxx
 		end
 	end
 	guielements["customhudoffsetadd"].active = available
@@ -2217,6 +2336,8 @@ function customhud_editoractivate()
 	updateoffsetfields(has)
 	updatetabbar()
 	guielements["customhudscroll"].active = has and tabscrollrange() > 0
+	updatetabhbar()
+	guielements["customhudhscroll"].active = has and tabhscrollrange() > 0
 	guielements["customhudreplace"].active = true
 	guielements["customhudreplace"].var = customhud.replacedefault
 	guielements["customhudopenfolder"].active = true
@@ -2234,12 +2355,20 @@ end
 --keeps the column scrolled where its scrollbar says, and only lets the mouse reach the scrolled elements on the part of
 --the column that shows. An open dropdown's list can go past it, so it's left alone
 local function updatecolumn()
+	local has = selectedelement() ~= nil
+	--the sideways scrollbar first: while it shows, the column ends above it
+	updatetabhbar()
+	local hbar = guielements["customhudhscroll"]
+	hbar.active = has and tabhscrollrange() > 0
+	if hbar.active then
+		ED.viewbottom = ED.hbarviewbottom
+	else
+		ED.viewbottom = ED.fullviewbottom
+	end
 	local bar = guielements["customhudscroll"]
 	updatetabbar()
-	bar.active = selectedelement() ~= nil and tabscrollrange() > 0
-	if ED.placedscroll ~= ED.scroll or #ED.slides > 0 then
-		placeall()
-	end
+	bar.active = has and tabscrollrange() > 0
+	placeall() --(every frame: the x buttons move with the kind of row, and the column can scroll both ways)
 	local mx, my = love.mouse.getPosition()
 	local inside = incolumn(mx, my)
 	for name in pairs(ED.pos) do
@@ -2309,7 +2438,16 @@ function customhud_editormousepressed(x, y, button)
 			return true
 		end
 		local bar = guielements["customhudscroll"]
-		if not guielement.getopendropdown() and bar and bar.active and incolumn(x, y) then
+		local hbar = guielements["customhudhscroll"]
+		local sideways = love.keyboard.isDown("lshift") or love.keyboard.isDown("rshift")
+		if sideways and not (hbar and hbar.active) then
+			sideways = false --(nothing to scroll sideways: the wheel scrolls up and down as usual)
+		end
+		if sideways then
+			bar = hbar
+		end
+		local over = incolumn(x, y) or (sideways and hbar.active and y/scale >= ED.hbary and y/scale < ED.hbary+6)
+		if not guielement.getopendropdown() and bar and bar.active and over then
 			bar:wheelscrollbar(button)
 			ignoregui = true
 			return true
@@ -3451,11 +3589,11 @@ function customhud_editordraw()
 			else
 				love.graphics.setColor(255, 255, 255)
 			end
-			label(l[1], 10, l[2]-scroll+slideoffset(l[2]))
+			label(l[1], 10-(ED.hscroll or 0), l[2]-scroll+slideoffset(l[2]))
 		end
 		love.graphics.setColor(255, 255, 255)
 		for _, g in ipairs(ED.glyphs) do
-			properprintF(g[1], g[2]*scale, (g[3]-scroll+slideoffset(g[3]))*scale)
+			properprintF(g[1], (g[2]-(ED.hscroll or 0))*scale, (g[3]-scroll+slideoffset(g[3]))*scale)
 		end
 
 		guielements["customhudvalue"]:draw()
@@ -3517,6 +3655,9 @@ function customhud_editordraw()
 		end
 		if guielements["customhudscroll"].active then
 			guielements["customhudscroll"]:draw()
+		end
+		if guielements["customhudhscroll"].active then
+			guielements["customhudhscroll"]:draw()
 		end
 		guielements["customhudlocal"]:draw()
 	else
