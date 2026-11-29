@@ -635,6 +635,16 @@ These have new sprites:
   * A big player in mid-air no longer collects a coin or collectable in the tile above them that their hitbox doesn't reach, and always collects one in every tile their hitbox does reach. Before, the game only checked a few fixed points, so it could do either.
   * Just touching the edge of the tile doesn't count. The hitbox has to reach `coinoverlapepsilon` tiles into it (0.0001, in `variables.lua`).
   * This covers small, big and every other size. Huge and Mega players, and coins hit from below a block, work the same as before.
+* **Coyote time** (accessibility) now jumps as Raccoon, Tanooki, Bunny or Cape Mario. Before, pressing jump just after walking off a ledge wagged your tail (or floated with your ears) instead. The jump bind wags before it jumps, and while coyote time lasts you're still falling, so the wag started a float that held you at a slow fall and ate the jump.
+  * A press that coyote time turns into a jump no longer wags, or plays the tail swing sound.
+  * A coyote jump also clears any float or cape flight left over from the air, so it's always a full jump from the ground.
+  * Pressing jump once coyote time is over wags like before.
+  * For anyone working with the player code: `mario:wag()` does nothing while `accessibility_coyote(self)` is `true`, and `mario:jump()` clears `float`, `floattimer`, `ignoregravity` and `capefly` when it uses coyote time.
+* **Hold to fire** and **Rapid hold execution** (accessibility) now keep throwing while you carry something, like a cube. Before, they stopped as soon as you picked anything up, or even stood next to something you could pick up, though pressing run yourself still threw.
+  * Carrying something with the use button (a cube, for example) no longer stops the repeats. You keep holding it while you throw.
+  * Carrying something with the run button (a shell or an enemy) still stops them, since a run press drops it.
+  * Standing next to something that a run press would pick up still stops them too, so they don't keep picking it up and dropping it. Something that can't be picked up with run doesn't stop them.
+  * For anyone working with the accessibility code: `canautofire(p)` no longer checks `p.pickup` and `p.pickupready` on their own. It only stops on a carried object with `rigidgrab`, or when `runwouldgrab(p)` is `true`. `runwouldgrab(p)` says whether a run press right now would pick up `p.pickupready`, with the same checks as the pick up part of `mario:fire`.
 
 ## v1.4.0
 

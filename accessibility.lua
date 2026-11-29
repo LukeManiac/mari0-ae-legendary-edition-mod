@@ -438,8 +438,26 @@ end
 
 --whether a projectile power-up's throw can repeat (hold to fire): not a tail whip, pick up, Cappy or Yoshi
 local THROWSIZES = {[3] = true, [4] = true, [7] = true, [13] = true, [15] = true}
+--whether a run press right now would grab the thing in reach (see the pick up part of mario:fire)
+local function runwouldgrab(p)
+	local r = p.pickupready
+	if not (r and r.pickupready) then
+		return false
+	end
+	if r.pickupreadyplayers and not r.pickupreadyplayers[p.playernumber] then
+		return false
+	end
+	return not r.parent and not r.carryonlywithrunbutton
+end
+
 local function canautofire(p)
-	if p.yoshi or p.pickup or p.pickupready or p.fence or p.vine or p.statue or p.ducking then
+	if p.yoshi or p.fence or p.vine or p.statue or p.ducking then
+		return false
+	end
+	--carrying is fine (a cube held with use keeps being held while throwing), except a rigid grab like a shell,
+	--which a run press drops. Something in reach that a run press would grab stops the repeats too, so they
+	--don't keep grabbing and dropping it
+	if (p.pickup and p.pickup.rigidgrab) or runwouldgrab(p) then
 		return false
 	end
 	--in a shoe, throws work as usual (holding up too: the repeats never take the shoe off, see mario:fire)

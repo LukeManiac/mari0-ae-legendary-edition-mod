@@ -4161,6 +4161,14 @@ function mario:jump(force)
 				--coyote time (accessibility): walked off a ledge a moment ago, so this jump counts as from the ground
 				if (not force) and (not sizechangejump) and accessibility_coyote(self) then
 					self.falling = false
+					--a jump from the ground: nothing that only happens in the air (a raccoon, tanooki or bunny
+					--wag, a cape flight) carries over into it
+					if self.float then
+						self.float = false
+						self.floattimer = 0
+						self.ignoregravity = false
+					end
+					self.capefly = false
 				end
 
 				if ( ((not sizechangejump) or self.falling)
@@ -4309,7 +4317,8 @@ function mario:wag() --raccoon
 		if (self.size == 6 or self.size == 9 or self.size == 11) then
 			if not self.water and (not self.noteblock) and (not self.noteblock2) and
 				not self.statue and not self.fence and not self.vine and not self.spring and not self.groundpounding then
-				if self.falling and self.speedy > 0 then
+				--coyote time (accessibility): this press is a jump from the ground, not a wag (see mario:jump)
+				if self.falling and self.speedy > 0 and not accessibility_coyote(self) then
 					self.float = true
 					self.floattimer = 0
 					if not self.raccoonfly then
