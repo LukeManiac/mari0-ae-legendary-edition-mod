@@ -2050,7 +2050,7 @@ local function moveto(mx, my)
 end
 
 --the value field's suggestion list (defined with the autocomplete, further down)
-local acrowat, acupdate, acwheel, acbarclick
+local acrowat, acupdate, acwheel, acbarclick, acmarqueeupdate
 
 --editor_mousepressed runs this first: true when the click was used
 function customhud_editormousepressed(x, y, button)
@@ -2661,6 +2661,7 @@ acupdate = function(dt)
 		AC.keycursor = nil
 	end
 	AC.hover = acrowat(mx, my)
+	acmarqueeupdate(dt)
 	local high = AC.keycursor or AC.hover
 
 	--the highlight glides to where its suggestion is on the screen and fades in and out, like a dropdown's (glidepill
@@ -2721,6 +2722,181 @@ function customhud_autocompletekeypressed(key)
 	return false
 end
 
+------------------------------------------------------------
+-- course maker: suggestions too long for their row
+------------------------------------------------------------
+
+--A suggestion too long for its row isn't cut short: it runs on past the row's edge and fades out there. Hovered with the
+--mouse for over a second, it scrolls right at CUSTOMHUD_MARQUEESPEED until its end shows, waits CUSTOMHUD_MARQUEEWAIT,
+--scrolls back left to its start, waits again, and so on. Once it isn't hovered, it eases back (ease_out_quad) to its start
+CUSTOMHUD_MARQUEEDELAY = 1 --seconds hovered before it starts scrolling
+CUSTOMHUD_MARQUEESPEED = 8 --game pixels a second
+CUSTOMHUD_MARQUEEWAIT = 2 --seconds it waits at each end
+CUSTOMHUD_MARQUEEREVERTTIME = 0.25 --seconds it takes to ease back to its start
+CUSTOMHUD_FADEWIDTH = 8 --game pixels: how wide the fade is at an edge the text runs past
+
+AC.marquee = {} --by suggestion: {offset (game pixels scrolled), phase, wait, revert}
+
+--how many game pixels suggestion i is wider than the room it has in its row (0 when it fits)
+local function acoverflow(i)
+	local item = AC.items[i]
+	if not item then
+		return 0
+	end
+	local _, _, w = acbox(rowcount())
+	return math.max(0, utf8.len(item.text)*8 - (w-4))
+end
+
+--moves a scrolling suggestion on by dt seconds: right to its end, wait, left to its start, wait, and again. Time left
+--over when it reaches an end or finishes waiting goes on into the next part, so every wait is exactly as long as it says
+local function marqueeadvance(m, dt, over)
+	m.offset = math.min(m.offset, over)
+	local steps = 0
+	while dt > 0 and steps < 16 do
+		steps = steps + 1
+		if m.phase == "right" then
+			local need = (over - m.offset)/CUSTOMHUD_MARQUEESPEED
+			if dt < need then
+				m.offset = m.offset + CUSTOMHUD_MARQUEESPEED*dt
+				dt = 0
+			else
+				m.offset = over
+				dt = dt - math.max(0, need)
+				m.phase, m.wait = "waitright", 0
+			end
+		elseif m.phase == "left" then
+			local need = m.offset/CUSTOMHUD_MARQUEESPEED
+			if dt < need then
+				m.offset = m.offset - CUSTOMHUD_MARQUEESPEED*dt
+				dt = 0
+			else
+				m.offset = 0
+				dt = dt - need
+				m.phase, m.wait = "waitleft", 0
+			end
+		else
+			local need = CUSTOMHUD_MARQUEEWAIT - m.wait
+			if dt < need then
+				m.wait = m.wait + dt
+				dt = 0
+			else
+				dt = dt - need
+				if m.phase == "waitright" then
+					m.phase = "left"
+				else
+					m.phase = "right"
+				end
+				m.wait = 0
+			end
+		end
+	end
+end
+
+--acupdate runs this every frame, once it knows which suggestion is under the mouse
+acmarqueeupdate = function(dt)
+	if AC.marqueeitems ~= AC.items then
+		AC.marquee = {} --(a new list: nothing in it has scrolled)
+		AC.marqueeitems = AC.items
+		AC.marqueehover = nil
+	end
+	local hover = nil
+	if AC.open then
+		hover = AC.hover
+	end
+	if hover ~= AC.marqueehover then
+		AC.marqueehover = hover
+		AC.hovertime = 0
+	end
+	local now = love.timer.getTime()
+	local active = nil --the suggestion that scrolls this frame
+	local activedt = 0
+	if hover then
+		local before = AC.hovertime
+		AC.hovertime = before + dt
+		if AC.hovertime > CUSTOMHUD_MARQUEEDELAY and acoverflow(hover) > 0 then
+			active = hover
+			activedt = math.min(dt, AC.hovertime - CUSTOMHUD_MARQUEEDELAY) --(it starts exactly a second in)
+		end
+	end
+	if active then
+		local m = AC.marquee[active]
+		if not m or m.revert then
+			--starts going right, from wherever it eased back to
+			m = {offset = (m and m.offset) or 0, phase = "right", wait = 0}
+			AC.marquee[active] = m
+		end
+		marqueeadvance(m, activedt, acoverflow(active))
+	end
+	--every other one eases back to its start
+	for i, m in pairs(AC.marquee) do
+		if i ~= active then
+			if not m.revert then
+				if m.offset > 0 then
+					m.revert = {from = m.offset, start = now}
+				else
+					AC.marquee[i] = nil
+				end
+			end
+			if m.revert then
+				local t = (now - m.revert.start)/CUSTOMHUD_MARQUEEREVERTTIME
+				if t >= 1 then
+					AC.marquee[i] = nil
+				else
+					m.offset = m.revert.from*(1 - ease_out_quad(t))
+				end
+			end
+		end
+	end
+end
+
+--the shader that cuts a suggestion's text to its row and fades it out at the edges it runs past
+local fadecode = [[
+extern vec4 rect; //what shows: left, top, right, bottom (target pixels)
+extern vec2 fade; //how wide the fade is at the left and right edges (target pixels), 0 for none
+vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc)
+{
+	vec4 c = Texel(tex, tc)*color;
+	float a = step(rect.x, sc.x)*step(sc.x, rect.z)*step(rect.y, sc.y)*step(sc.y, rect.w);
+	if (fade.x > 0.0) a *= clamp((sc.x - rect.x)/fade.x, 0.0, 1.0);
+	if (fade.y > 0.0) a *= clamp((rect.z - sc.x)/fade.y, 0.0, 1.0);
+	c.a *= a;
+	return c;
+}
+]]
+local fadeshader
+local fadesupported = true
+
+--prints s at x, y (screen pixels in the current coordinates), showing only what's inside left..right and top..bottom
+--(screen pixels too), faded over fadel and fader screen pixels at the left and right. False when shaders can't be used
+local function printfaded(s, x, y, left, top, right, bottom, fadel, fader)
+	if fadesupported and not fadeshader then
+		local ok, shader = pcall(love.graphics.newShader, fadecode)
+		if ok then
+			fadeshader = shader
+		else
+			fadesupported = false
+		end
+	end
+	if not fadeshader then
+		return false
+	end
+	if right <= left or bottom <= top then
+		return true --(nothing of it shows)
+	end
+	local x0, y0 = love.graphics.transformPoint(left, top)
+	local x1, y1 = love.graphics.transformPoint(right, bottom)
+	local ox = love.graphics.transformPoint(0, 0)
+	local ux = love.graphics.transformPoint(1, 0)
+	local unit = math.abs(ux - ox) --(the panel's pop scales it)
+	fadeshader:send("rect", {math.min(x0, x1), math.min(y0, y1), math.max(x0, x1), math.max(y0, y1)})
+	fadeshader:send("fade", {fadel*unit, fader*unit})
+	local previous = love.graphics.getShader()
+	love.graphics.setShader(fadeshader)
+	properprintF(s, x, y)
+	love.graphics.setShader(previous)
+	return true
+end
+
 local function acdraw()
 	if not valueinput() then
 		return
@@ -2762,17 +2938,31 @@ local function acdraw()
 		local item = items[i]
 		local ry = top + (i-1)*AC_ROWH - scroll
 		table.insert(rows, {y = ry, h = AC_ROWH, draw = function()
-			local cut = (ry < top or ry+AC_ROWH > bottom)
-			if cut then
-				guiglass.beginround(x*scale, top*scale, (w-barw)*scale, (bottom-top)*scale, 0)
-			end
+			--the text is cut to the row (and to the part of the list that shows, for a row cut in half at the top
+			--or bottom) by the fade shader
+			local left, right = x+2, x+w-2
+			local cuttop, cutbottom = math.max(ry, top), math.min(ry+AC_ROWH, bottom)
 			local name = item.text
-			if utf8.len(name) > chars then
-				name = utf8.sub(name, 1, chars-1) .. "."
+			local over = math.max(0, utf8.len(name)*8 - (right-left))
+			local m = AC.marquee[i]
+			local offset = 0
+			if m and AC.drawnitems == AC.items then
+				offset = math.min(m.offset, over)
 			end
+			--it fades out at an edge only where it runs past it, and the fade grows in as it starts to
+			local fadel = math.min(CUSTOMHUD_FADEWIDTH, offset)
+			local fader = math.min(CUSTOMHUD_FADEWIDTH, over - offset)
 			love.graphics.setColor(255, 255, 255)
-			properprintF(name, (x+2)*scale, (ry+1)*scale)
-			--the value it holds right now, in grey on the right, when there's room
+			if not printfaded(name, (left-offset)*scale, (ry+1)*scale, left*scale, cuttop*scale, right*scale, cutbottom*scale, fadel*scale, fader*scale) then
+				--(no shaders: cut short like before)
+				if utf8.len(name) > chars then
+					name = utf8.sub(name, 1, chars-1) .. "."
+				end
+				guiglass.beginround(x*scale, top*scale, (w-barw)*scale, (bottom-top)*scale, 0)
+				properprintF(name, (x+2)*scale, (ry+1)*scale)
+				guiglass.endround()
+			end
+			--the value it holds right now, in grey on the right, when the name leaves room for it
 			if item.done then
 				local pv = preview(customhud_lookup(itempath(item)))
 				local room = chars - utf8.len(name) - 1
@@ -2781,11 +2971,11 @@ local function acdraw()
 						pv = utf8.sub(pv, 1, room-1) .. "."
 					end
 					love.graphics.setColor(127, 127, 127)
-					properprintF(pv, (x+w-2-barw-utf8.len(pv)*8)*scale, (ry+1)*scale)
+					local px = x+w-2-barw-utf8.len(pv)*8
+					if not printfaded(pv, px*scale, (ry+1)*scale, left*scale, cuttop*scale, right*scale, cutbottom*scale, 0, 0) then
+						properprintF(pv, px*scale, (ry+1)*scale)
+					end
 				end
-			end
-			if cut then
-				guiglass.endround()
 			end
 		end})
 	end
