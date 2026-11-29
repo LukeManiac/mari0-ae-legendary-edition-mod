@@ -1571,9 +1571,12 @@ function saveconfig()
 		s = s .. "mariocharacter:"
 		for i = 1, 4 do
 			if mariocharacter[i] then
-				s = s .. mariocharacter[i] .. ","
+				s = s .. mariocharacter[i]
 			else
-				s = s .. "mario,"
+				s = s .. "mario"
+			end
+			if i ~= 4 then
+				s = s .. ","
 			end
 		end
 		s = s .. ";"
