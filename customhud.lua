@@ -43,8 +43,10 @@
 --  round                 false, true, "floor", "ceil", 5 (to the nearest 1/5) or [5, "floor"]
 --  align                 text only: "left" (default), "center" or "right"
 --  anchor                "topleft", "center", "bottomright" and so on: which part of the element sits on its position.
---                        Images: overrides the quadanchor from quads.json. Text: worked out from the text as it's shown,
---                        after mindigits, maxdigits and round, so "5" with 3 mindigits is anchored as "005". Without
+--                        It goes by the element as it's shown, after its offsets (number offsets and concats),
+--                        mindigits, maxdigits and round, so "5" with 3 mindigits is anchored as "005".
+--                        Images: overrides the quadanchor from quads.json, and goes by the picture and its concat texts
+--                        together (a quadanchor without an anchor does too). Without
 --                        an anchor, a text's top sits on its y and align places it sideways. With one, align lines up
 --                        each line inside the text (and goes by the anchor's side when it isn't set)
 --  color                 [r, g, b] (0-255). Text defaults to the mappack's HUD colour, images to white
@@ -1455,43 +1457,57 @@ local function drawimageelement(el, x, y)
 	if type(el.anchor) == "string" and ANCHORS[el.anchor:lower()] then
 		anchor = ANCHORS[el.anchor:lower()]
 	end
-	if not measuring then
-		love.graphics.setColor(colour(el, {255, 255, 255}))
-	end
-	local w, h
+	local frame, w, h
 	if #f.frames > 0 then
 		local i = 1
 		if #f.frames > 1 and f.time > 0 then
 			i = math.floor(customhud.timer/f.time) % #f.frames + 1
 		end
+		frame = f.frames[i]
 		w, h = f.sizes[i][1], f.sizes[i][2]
-		if not measuring then
-			love.graphics.draw(img, f.frames[i], x*scale, y*scale, 0, size*scale, size*scale, w*anchor[1], h*anchor[2])
-		end
 	else
 		w, h = img:getWidth(), img:getHeight()
-		if not measuring then
-			love.graphics.draw(img, x*scale, y*scale, 0, size*scale, size*scale, w*anchor[1], h*anchor[2])
-		end
 	end
-	local ileft, itop, iw, ih = x-w*anchor[1]*size, y-h*anchor[2]*size, w*size, h*size
-	local left, top, right, bottom = ileft, itop, ileft + iw, itop + ih
-	--the concats: their text on either side of the picture, centred up and down on it
+	local iw, ih = w*size, h*size
+	--the concats (the image's offsets, with their digits and tags already in them): their text on either side of the
+	--picture, centred up and down on it. The anchor goes by all of it together, picture and texts, so it's worked out
+	--after the offsets: the whole thing is measured first, with the picture's top left at 0, 0
 	local before, after = imageconcats(el)
+	local bw, bh, aw, ah = 0, 0, 0, 0
 	if before ~= "" then
-		local _, bw = textlines(before, size)
-		local _, bh = drawimagetext(el, before, ileft - bw, itop, ih, size)
-		left = ileft - bw
-		top = math.min(top, itop + (ih - bh)/2)
-		bottom = math.max(bottom, itop + (ih + bh)/2)
+		local lines
+		lines, bw = textlines(before, size)
+		bh = (#lines-1)*10*size + 8*size
 	end
 	if after ~= "" then
-		local aw, ah = drawimagetext(el, after, ileft + iw, itop, ih, size)
-		right = ileft + iw + aw
-		top = math.min(top, itop + (ih - ah)/2)
-		bottom = math.max(bottom, itop + (ih + ah)/2)
+		local lines
+		lines, aw = textlines(after, size)
+		ah = (#lines-1)*10*size + 8*size
 	end
-	return left, top, right-left, bottom-top
+	local rleft, rright = -bw, iw + aw
+	local rtop, rbottom = 0, ih
+	if before ~= "" then
+		rtop, rbottom = math.min(rtop, (ih - bh)/2), math.max(rbottom, (ih + bh)/2)
+	end
+	if after ~= "" then
+		rtop, rbottom = math.min(rtop, (ih - ah)/2), math.max(rbottom, (ih + ah)/2)
+	end
+	--then the whole thing is placed by its anchor, and the picture goes where that puts it. Without concats, that's
+	--just the picture, the same as before
+	local bwidth, bheight = rright - rleft, rbottom - rtop
+	local left, top = x - bwidth*anchor[1], y - bheight*anchor[2]
+	local ileft, itop = left - rleft, top - rtop
+	if not measuring then
+		love.graphics.setColor(colour(el, {255, 255, 255}))
+		if frame then
+			love.graphics.draw(img, frame, ileft*scale, itop*scale, 0, size*scale, size*scale)
+		else
+			love.graphics.draw(img, ileft*scale, itop*scale, 0, size*scale, size*scale)
+		end
+	end
+	drawimagetext(el, before, ileft - bw, itop, ih, size)
+	drawimagetext(el, after, ileft + iw, itop, ih, size)
+	return left, top, bwidth, bheight
 end
 
 --how far along a line of text its x is, by align

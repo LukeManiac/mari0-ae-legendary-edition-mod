@@ -442,6 +442,7 @@ It can be written in three ways:
 
 * `value`: what the element shows.
   * A variable key, like `"mariocoincount"`, `"marioscore"`, `"playername"` or `"mariotime"`.
+  * A plain name for one of the usual HUD values: `"score"`, `"coins"`, `"lives"`, `"time"`, `"world"`, `"level"`, `"keys"` or `"health"` (see **Extra values** below). `"score"` shows the same as `"marioscore"`, so a layout doesn't need the game's own variable names for these.
   * An indexed key: `["mariolives", 1]` gets the 1st item of `mariolives`. It can go as deep as needed, like `["objects", "player", 1, "key"]`, and `"objects.player.1.key"` means the same.
   * An image name, with `"valuetype": "image"`. For `tickle.png`, put `"tickle"`.
   * A text shown as it is, with `"valuetype": "text"`.
@@ -472,6 +473,7 @@ It can be written in three ways:
       * Tags in it work the same as in any concat, with the element's `tags` settings, and the **edit** dropdown lists them.
       * It only shows while the picture does (the value's picture, or the `default` one).
       * The element's place, for its group's shape and the Course Maker's red frame, covers the picture and both texts.
+      * The element's `anchor` (or the picture's `quadanchor`) places the picture and both texts together, as one block (see `anchor` below).
 * `tostring`: `true` turns the value into its text, then only concats (see **Concat** above): a number still gets its `mindigits`, `maxdigits` and `round` first, and a table is shown the way the `"table"` type shows it. Number offsets aren't done. It makes no difference with the `"string"` type (which always concats), `"text"` or `"image"`.
 * `valuetype`: `"number"`, `"string"`, `"table"`, `"image"` or `"text"`. Left out (**auto**), it's worked out from what's entered, and the element then works exactly as if that type were set:
   * A variable (or tag) that exists is the type of its value: `"number"` for a number, `"string"` for a text (even one that's all digits, like `"42"`), and `"table"` for a table with a number, a text, or `true` or `false` in it.
@@ -499,11 +501,20 @@ It can be written in three ways:
   * `"floor"` or `"ceil"`: always down or always up.
   * A number, like `5`: multiplied by 5, rounded, then divided by 5, so it goes to the nearest fifth.
   * A list, like `[5, "floor"]`: the same, rounded down. `"ceil"` and `"round"` work there too.
-* `align`: text only. Whether `position` is the text's left edge (`"left"`, the default), its middle (`"center"`) or its right edge (`"right"`).
+* `align`: text only. Whether `position` is the text's left edge (`"left"`, the default), its middle (`"center"`) or its right edge (`"right"`). With an `anchor` (below), it lines up each line inside the text instead.
 
 A few more fields, which the Course Maker keeps but doesn't show:
 
-* `anchor`: images only. Which point of the picture sits on `position`, the same values as `quadanchor` below. It overrides `quads.json`.
+* `anchor`: which point of the element sits on `position`, the same values as `quadanchor` below (`"topleft"`, `"center"`, `"bottomright"` and so on).
+  * **Images:** which point of the picture. It overrides `quads.json`.
+  * It's worked out after the element's offsets: number offsets, concats, `mindigits`, `maxdigits` and `round` are all done first, and the anchor goes by what's left to show. A `5` with `["multiply", 100]` is anchored as `500`, and a `"string"` with a concat is anchored with its concat text included.
+  * **Images with concats:** the picture and its concat texts are anchored together, as one block from the left of the `"start"` text to the right of the `"end"` text. With `"anchor": "center"` at `[100, 50]`, a 16 pixel coin with `*05` after it runs from x 80 to 120, so the whole thing is centred on 100, not just the coin. A `quadanchor` from `quads.json` works the same way when there's no `anchor`. An image without concats is placed the same as before.
+  * Before this, an image's anchor only went by the picture, and its concat texts were added around it afterwards. An image with a `"start"` concat at the default top left now starts its text on `position` instead of the picture, so it sits further right by the width of that text.
+  * **Text** (every type that shows text: numbers, strings, text and tables): which point of the whole text. It's worked out from the text as it's shown, after `mindigits`, `maxdigits` and `round`, so the anchor goes by the digits that are really there. `5` with a `mindigits` of `3` is anchored as `005`, 24 pixels wide: with `"anchor": "center"` at `[100, 50]`, it's drawn from x 88 to 112, and from y 46 to 54.
+  * A text with more than one line is anchored as one block, as wide as its widest line and as tall as all its lines. `align` then lines up each line inside that block. Without `align`, each line goes by the anchor's own side: left for `"topleft"`, the middle for `"center"`, right for `"bottomright"`, and so on.
+  * Without an `anchor`, a text works the same as before: its top sits on `position`'s y, and `align` places it sideways.
+  * Its group's shape, and the Course Maker's red frame, go by where the anchored text really is.
+  * Before this, `anchor` did nothing on text.
 * `color`: `[r, g, b]`, from 0 to 255. Text uses the mappack's HUD colour by default, and images are drawn as they are.
 * `size`: how big text is, or how much an image is scaled. 1 by default.
 * `outline`: `true` or `false`, to outline this text or not, whatever **hud outline** says.
@@ -533,7 +544,7 @@ A few more fields, which the Course Maker keeps but doesn't show:
   * Tags don't have a `prefix` or `suffix` any more: write the text around the tag instead. An older layout's tag `prefix` and `suffix` are moved into the text when it loads, around every use of that tag (in a `"text"` value and in every concat's text), and taken out of the tag's settings. `"coins <var=mariocoincount>"` with a tag `prefix` of `*` becomes `"coins *<var=mariocoincount>"`, so it still shows `coins *07`. The one difference is that the moved text now shows even when the tag has nothing to show. A tag with no settings left is taken out of `tags`.
   * A tag's offsets are always number offsets.
 
-A text showing `mariotime` (or `hudtime`) turns red and pulses with **Low time warning** (accessibility), the same as the default HUD's timer.
+A text showing `mariotime` (or `hudtime`, or `time`) turns red and pulses with **Low time warning** (accessibility), the same as the default HUD's timer.
 
 **Groups**
 
@@ -542,7 +553,7 @@ Elements with the same `group` are a group. A group can have a shape behind its 
 ```json
 {
     "groups": {
-        "status": {"shape": "glass", "heading": "status", "padding": [4, 2]},
+        "status": {"shape": "glass", "heading": "status", "headinganchor": "center", "padding": [4, 2]},
         "scores": {"shape": "rounded", "padding": 3, "color": [0, 0, 64, 160]}
     },
     "elements": [
@@ -561,10 +572,15 @@ Elements with the same `group` are a group. A group can have a shape behind its 
   * It goes by every element in the group, shown or not, so an element hidden by `showif` doesn't move the point. How wide the group is only counts the elements that show.
   * It works out the group's width every frame, so a centred group stays centred while a number in it gets more digits.
   * It works with no `shape` too, to centre or right-align a few elements together.
-* `heading`: a line of text at the top of the shape, above the group's elements, lined up with their left edge. It uses the HUD's colour and outline, and `<var=...>` and `<animnumber=...>` tags work in it.
+* `heading`: a line of text at the top of the shape, above the group's elements. It uses the HUD's colour and outline, and `<var=...>` and `<animnumber=...>` tags work in it.
+  * A heading wider than the group's elements makes the group wider, so the shape always fits it. Before, a long heading ran out past the side of the shape.
+  * It's measured every frame, after its tags are filled in, so the group grows and shrinks with a heading whose numbers get more digits or fewer. A heading no wider than the elements leaves the group as wide as they make it.
+  * The extra width goes on the side away from `headinganchor` (below): on the right for `"left"`, on the left for `"right"`, and half on each side for `"center"`. The elements don't move inside the group: only the shape grows around them.
+  * The group is widened before its `anchor` is worked out, so the anchor goes by the whole shape, heading included. A group with `"anchor": "right"` keeps its right edge on the same x however long its heading gets, and a `"center"` group stays centred.
+* `headinganchor`: `"left"` (the default), `"center"` or `"right"`. Where the heading sits along the top of the group, inside the padding: lined up with the left edge of the elements, centred between their left and right edges, or lined up with their right edge. When the heading widens the group, it's lined up with the widened edges instead, so `"left"` and `"right"` headings start or end at the side the elements are on, and a `"center"` heading stays in the middle of the shape. A layout without it works the same as before.
 * `padding`: `[w, h]`, the game pixels of room between the elements and the shape's left and right sides (`w`) and its top and bottom (`h`). A single number is both.
 * `color`: `[r, g, b]` or `[r, g, b, a]`, from 0 to 255. It's the fill of a rectangle or a rounded one (black, half see-through, by default), or the tint of the glass.
-* The shape goes around every element of the group that shows, from the left of the leftmost one to the right of the rightmost, and from the top of the highest to the bottom of the lowest, with the heading and padding added. Elements hidden by `showif`, or with nothing to show, are left out, and a group with none showing draws nothing.
+* The shape goes around every element of the group that shows, from the left of the leftmost one to the right of the rightmost (or wider, for a long heading), and from the top of the highest to the bottom of the lowest, with the heading and padding added. Elements hidden by `showif`, or with nothing to show, are left out, and a group with none showing draws nothing.
 * Shapes are drawn behind every element. To know where the elements go first, the HUD works out every element's place without drawing it, draws the shapes, then draws the elements.
 * A group name used by elements doesn't need settings: without any, it draws nothing. A group with settings doesn't need elements either, and is kept when the Course Maker saves.
 
@@ -577,6 +593,19 @@ Some things the default HUD shows aren't a single variable, so they can be used 
 * `hudlives`: player 1's lives.
 * `hudkeys`: player 1's keys.
 * `hudhealth`: player 1's health.
+
+The usual HUD values also have plain names, so `"score"` works without knowing the game calls it `marioscore`:
+
+* `score`: the score (`marioscore`).
+* `coins`: the coin count (`mariocoincount`).
+* `lives`: player 1's lives, the same as `hudlives`.
+* `time`: the time left, rounded up, the same as `hudtime`. It turns red with **Low time warning** too.
+* `world`: the world, the same as `hudworld`.
+* `level`: the level number (`mariolevel`).
+* `keys`: player 1's keys, the same as `hudkeys`.
+* `health`: player 1's health, the same as `hudhealth`.
+
+They work wherever a variable key does: as a value, in a `<var=...>` tag, in `showif` and in a concat's text, with digits, rounding, offsets and anchors like any other number. None of them is a variable of the game's own, so they can't hide one. The value field's suggestions offer them too. Names that start with what's typed come first, so typing `sco` suggests `score`, then `marioscore`.
 
 **Animated images**
 
@@ -647,7 +676,7 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
   * A part is a number when it looks like one, and a name otherwise. Quotes make it a name whatever it looks like: `var["1"]` is the name `"1"`.
   * The older ways still work: `[mariolives, 1]`, `mariolives,1` and `objects.player.1.key`.
 * The value field has **autocomplete**. While you type in it, a list of suggestions opens under it, with the same animation as a dropdown list: it pops out of the field with a jelly, each row pops in after the last, and it shrinks away the same way when it closes.
-  * Typing a name suggests the game's variables, along with the extra values (`hudworld` and the rest), but only the ones whose value the selected **type** can show. Names that start with what you've typed come first, then, from 2 letters on, names that have it anywhere in them.
+  * Typing a name suggests the game's variables, along with the extra values (`hudworld`, `score` and the rest), but only the ones whose value the selected **type** can show. Names that start with what you've typed come first, then, from 2 letters on, names that have it anywhere in them.
     * **number:** numbers, and text that's a number.
     * **string:** numbers, text, and `true` or `false`.
     * **table:** tables that have a number, a text, or `true` or `false` in them (a table of only tables shows nothing).
@@ -690,6 +719,7 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
 * Under **pos** are the element's group and that group's settings:
   * **group** is the element's `group`. It has **autocomplete** too: every group name there is (every group with settings, and every group an element is in), with how many elements are in each in grey. With nothing typed, it lists them all. Picking one puts it in.
   * **shape**, **anchor** (**left**, **center** or **right**, under **shape**), **heading** and **padding** (w and h, after the `x`) are the group's, not the element's, so every element in the group shares them: changing them changes the group's shape around all of them. Typing another group name fills them with that group's settings.
+  * The **heading** row starts with a **left**, **center** or **right** dropdown for `headinganchor`, with the heading's text box after it, in the rest of the row. It's 6 characters wide, the same as the **anchor** dropdown above it, and **left** isn't written to the file, the same as **anchor**. Its list opens downwards over **padding**, and the **anchor** list above it opens over it. It shows the same **left**, **center** and **right** as **anchor**, and the row keeps its **heading** label, so nothing new was added to the language files.
   * They're greyed out, and can't be used, while **group** is empty. A group left with nothing set is taken out of `groups` (unless it has a `color`, which only the file sets).
   * **group** and the group's settings are greyed out while a tag is being edited, like the element's other fields.
   * Their labels are the new `"group"`, `"shape"`, `"anchor"`, `"heading"` and `"padding"` keys in the language files, translated into every language the game has.
@@ -742,6 +772,10 @@ For anyone working with the HUD code:
 * `customhud_detecttype(element)` works out an auto element's type (or `nil` while it's unrecognised), and `customhud_elementtype(element)` gives the type an element is shown as: its `valuetype`, or the detected one. Drawing, `customhud_text` and `customhud_concats` all go by `customhud_elementtype`, and the Course Maker's fields by `editortype()`.
 * `customhud.groups` holds the groups' settings by name, and `customhud_groupnames()` lists every group name there is, with how many elements are in each. `customhud_draw()` measures every element first (with `measuring` on, its draw functions work out `_bounds` without drawing), then draws the groups' shapes, then the elements. `customhud.groupbounds` holds where each group's shape was last drawn. `CUSTOMHUD_SHAPES` lists the shapes in the order the Course Maker shows them, and `CUSTOMHUD_GROUPANCHORS` the anchors.
 * A group's `anchor` is worked out in `drawgroups()`, after measuring: it keeps how far each anchored group moves in `groupshift` (by group name), and `elementposition(el)` adds it to the x of every element in that group, except while measuring. `customhud_draw()` empties it at the start of every frame. The anchor's dropdown in the Course Maker is the GUI element `customhudgroupanchor`, one of `GROUPFIELDS`.
+* A group's heading is handled by `groupheading(g)`, which gives the heading's text with its tags filled in and its width in game pixels (or `nil` and `0` without one), and `groupheadinganchor(g)`, which gives its `headinganchor` as `"left"`, `"center"` or `"right"`. `drawgroups()` runs `fitheading(g, l, r, width)` on a group's bounds before working out its `anchor`, which widens them to fit the heading, away from its anchor. `drawgroup` then draws the heading at its anchor inside them. `CUSTOMHUD_HEADINGANCHORS` lists the heading anchors, and `headinganchor` is in `CUSTOMHUD_GROUPFIELDS`. Its dropdown in the Course Maker is the GUI element `customhudheadinganchor`, one of `GROUPFIELDS`, filled by `fillgroup` and read by `readgroup`.
+* An image's anchor is worked out in `drawimageelement`: it measures the picture and its concat texts first, with the picture's top left at 0, 0, places that whole block by the anchor, then draws the picture and the texts where that puts them. The picture is drawn from its top left, without an origin offset.
+* A text element's `anchor` is worked out in `drawtextelement`, from the text `customhud_text` gives (so its offsets, concats, digits and rounding are already on it). `textanchor(el)` gives the anchor as `{ax, ay}` (or `nil` without one), and `ALIGNAT` turns `align` into how far along a line its x is (0, 0.5 or 1). The `_bounds` it gives, for the groups and the preview, are where the anchored text really is.
+* The plain names (`score`, `coins`, `lives`, `time`, `world`, `level`, `keys` and `health`) are in `COMPUTED`, next to `hudworld` and the others, so `customhud_lookup` and the suggestions' root names pick them up the same way.
 * `customhud_scankey(text)` reads `var[n1][n2]` text: it gives the root, the finished parts, the text of a bracket that isn't closed yet (or `nil`), and whether it's written right. `customhud_keytext(path)` turns `{"var", n1, n2}` back into `var[n1][n2]`.
 * `customhud_autocompletekeypressed(key)` gives the value field's suggestions the first go at Up, Down, Tab, Enter and Escape. `love.keypressed` runs it before the GUI elements get the key. `CUSTOMHUD_AUTOCOMPLETE_ROWS` (8) is how many suggestions show at once.
 * `customhud_editor.ac.marquee` holds the suggestions that are scrolling or easing back, by their place in the list, each with how far it's scrolled (`offset`), what it's doing (`phase`: `"right"`, `"waitright"`, `"left"` or `"waitleft"`) and how long it has waited. It's emptied whenever the list of suggestions changes. The text is cut to its row and faded by a small shader that works the same way as `guiglass.beginround`, from screen coordinates, so it follows the list's pop and jelly. Without shader support, long suggestions are cut short with a `.` like before.
