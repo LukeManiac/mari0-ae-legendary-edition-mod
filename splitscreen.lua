@@ -605,6 +605,13 @@ end
 function splitscreen_drawlives(i, view)
 	local playeri = splitscreen_viewplayer(i)
 	local p = objects["player"][playeri]
+	--a mappack's custom HUD that replaces the default one (customhud.lua) takes this one's place too
+	if customhud_replacesdefault() then
+		if splitscreenviewhud then
+			splitscreenviewhud(i, view, playeri)
+		end
+		return
+	end
 	local livesdisplay = (mariolivecount ~= false)
 	if not livesdisplay then
 		for j = 1, players do

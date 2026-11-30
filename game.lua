@@ -4730,6 +4730,7 @@ function drawHUD()
 		end
 	end
 
+	--collectables, keys, health and the neurotoxin timer. A custom HUD that replaces the default one hides these too
 	if gamestate == "game" and not customhud_hidesextras() then
 		if neurotoxin then
 			if not hudoutlined() then

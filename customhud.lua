@@ -6,6 +6,9 @@
 --
 --hudlayout.json can be:
 --  {"replacedefault": true, "hideextras": false, "groups": {name: {group}, ...}, "elements": [ {element}, ... ]}
+--  replacedefault (true by default) leaves out ALL of the default HUD: name, score, coins, world, time, the multiplayer
+--  HUD, and the collectables, keys, health and neurotoxin timer. hideextras only does something with it off: it leaves
+--  out the collectables, keys, health and neurotoxin timer while the rest of the default HUD is drawn under the custom one
 --  [ {element}, ... ]   (a list of elements: replacedefault is true)
 --  {element}            (a single element: replacedefault is true)
 --
@@ -61,6 +64,14 @@
 --  size                  text size or image scale (1 by default)
 --  outline               true or false: overrides the HUD outline for this text
 --  showif                a variable key: the element is only drawn while it's truthy, and not 0 or ""
+--  if                    rows the element has to pass to be drawn (as well as its showif), with "and" or "or" between
+--                        them: [["<var=mariocoincount>", "greater", 10], "and", ["<var=mariolives[1]>", "exists"]].
+--                        A row is [value, operator, compare]. Both sides are written like an element's value: a whole
+--                        <var=key> or <animnumber=name> tag (or a key written as a list) is a variable, anything else is
+--                        a text (or number) of its own. The operators are equal, notequal, greater, less,
+--                        greaterequal, lessequal, exists and notexists (the last two have no compare). "=", "==", "!=",
+--                        "~=", ">", "<", ">=" and "<=" work too. and goes before or, the same as in Lua:
+--                        a and b or c is (a and b) or c. A row on its own can be the whole of if. See customhud_conditionsmet
 --  separator             tables only: what goes between the items (a new line by default, so each item is on its own line)
 --  keyseparator          tables only: what goes between a key and its value (":" by default)
 --  group                 the name of the group the element is in (see "A group" below)
@@ -113,7 +124,7 @@ CUSTOMHUD_HEADINGANCHORS = {"left", "center", "right"} --where a group's heading
 
 --the order fields are written in, so the file stays easy to read
 local FIELDORDER = {"name", "value","tostring", "valueoffset", "valuetype", "localasset", "position", "group",
-	"mindigits", "maxdigits", "default", "round", "align", "anchor", "color", "imagecolor", "size", "outline", "showif", "separator", "keyseparator", "tags"}
+	"mindigits", "maxdigits", "default", "round", "align", "anchor", "color", "imagecolor", "size", "outline", "showif", "if", "separator", "keyseparator", "tags"}
 
 local ANCHORS = {
 	topleft = {0, 0}, topcenter = {0.5, 0}, topright = {1, 0},
@@ -133,6 +144,12 @@ ANCHORS.right = ANCHORS.rightcenter
 local OLDNUMERICTYPES = {int = true, integer = true, float = true}
 --older types that are just "table" now: lists and other tables are shown the same way
 local OLDTABLETYPES = {array = true, dictionary = true, dict = true}
+
+--an element's if rows (see customhud_conditionsmet): the operators, in the order the Course Maker shows them, and what
+--the Course Maker's operator dropdown shows for the ones that are symbols (exists and notexists show their words)
+CUSTOMHUD_CONDITIONOPS = {"equal", "notequal", "greater", "less", "greaterequal", "lessequal", "exists", "notexists"}
+CUSTOMHUD_CONDITIONSYMBOLS = {equal = "=", notequal = "!=", greater = ">", less = "<", greaterequal = ">=", lessequal = "<="}
+CUSTOMHUD_CONDITIONJOINS = {"and", "or"}
 
 CUSTOMHUD_CONCATATS = {"start", "end", "both"} --where a concat puts its text
 CUSTOMHUD_OFFSETS = {"none", "add", "subtract", "multiply", "divide", "reverse", "abs", "sqrt", "mod", "pow", "min", "max"}
@@ -363,9 +380,10 @@ function customhud_replacesdefault()
 	return customhud_active() and customhud.replacedefault
 end
 
---whether the collectables, keys, health and neurotoxin lines are left out
+--whether the collectables, keys, health and neurotoxin lines are left out. A custom HUD that takes the default HUD's
+--place (replacedefault, the default) takes all of it, extras included. hideextras only matters with replacedefault off
 function customhud_hidesextras()
-	return customhud_active() and customhud.hideextras
+	return customhud_active() and (customhud.replacedefault or customhud.hideextras)
 end
 
 function customhud_update(dt)
@@ -1453,15 +1471,212 @@ function customhud_text(el)
 	return s
 end
 
-local function shown(el)
-	if el.showif == nil or el.showif == "" then
-		return true
+------------------------------------------------------------
+-- conditions: an element's if rows
+------------------------------------------------------------
+
+--other ways of writing an operator, as they're typed (lowercase, without spaces, - or _)
+--helpers for the if rows, in one table: the file is at the most local variables LuaJIT allows in one chunk (200)
+local COND = {}
+
+COND.ALIASES = {
+	["="] = "equal", ["=="] = "equal", eq = "equal", equals = "equal",
+	["!="] = "notequal", ["~="] = "notequal", ["<>"] = "notequal", ne = "notequal", neq = "notequal", notequals = "notequal",
+	[">"] = "greater", gt = "greater", greaterthan = "greater",
+	["<"] = "less", lt = "less", lessthan = "less",
+	[">="] = "greaterequal", ge = "greaterequal", gte = "greaterequal", greaterorequal = "greaterequal",
+	["<="] = "lessequal", le = "lessequal", lte = "lessequal", lessorequal = "lessequal",
+	exist = "exists", notexist = "notexists", doesntexist = "notexists",
+}
+
+--an operator's name (one of CUSTOMHUD_CONDITIONOPS), or nil when s isn't one. Capitals, spaces, - and _ don't matter,
+--so "not equal", "Greater_Equal" and ">=" all work
+function customhud_conditionop(s)
+	if type(s) ~= "string" then
+		return nil
 	end
-	local v = customhud_lookup(el.showif)
-	if v == nil or v == false or v == 0 or v == "" then
+	local k = s:lower():gsub("[%s_%-]", "")
+	for _, op in ipairs(CUSTOMHUD_CONDITIONOPS) do
+		if k == op then
+			return op
+		end
+	end
+	return COND.ALIASES[k]
+end
+
+--whether an operator has no compare (exists and notexists)
+function customhud_conditionunary(op)
+	return op == "exists" or op == "notexists"
+end
+
+--"and" or "or" for a join between rows (&& and || work too), or nil
+function COND.conditionjoin(s)
+	if type(s) ~= "string" then
+		return nil
+	end
+	local k = s:lower():match("^%s*(.-)%s*$")
+	if k == "and" or k == "&&" then
+		return "and"
+	elseif k == "or" or k == "||" then
+		return "or"
+	end
+	return nil
+end
+
+--whether a part of an if list is a row: [value, operator, compare] (its 2nd part is an operator), or
+--{"value": ..., "operator": ..., "compare": ...}
+function COND.isconditionrow(t)
+	if type(t) ~= "table" then
 		return false
 	end
-	return true
+	if t.operator ~= nil or t.op ~= nil then
+		return true
+	end
+	return customhud_conditionop(t[2]) ~= nil
+end
+
+--an empty value (nothing, or a text with only spaces) doesn't make a row
+function COND.emptycondition(v)
+	return v == nil or (type(v) == "string" and not v:match("%S")) or (type(v) == "table" and #v == 0)
+end
+
+--an element's if as a list of rows, {value = ..., op = ..., compare = ..., join = "and" or "or"} (join is nil for the
+--first row). A row with no value, or an operator that isn't one, is left out, and so is anything that isn't a row or a
+--join. Two rows with nothing between them are joined with and
+function customhud_conditionrows(spec)
+	local rows = {}
+	if spec == nil or spec == "" or type(spec) ~= "table" then
+		return rows
+	end
+	local list = spec
+	if COND.isconditionrow(spec) then
+		list = {spec} --(a row on its own)
+	end
+	local join = nil
+	for _, part in ipairs(list) do
+		local j = COND.conditionjoin(part)
+		if j then
+			join = j
+		elseif COND.isconditionrow(part) then
+			local row
+			if part.operator ~= nil or part.op ~= nil then
+				row = {value = part.value, op = customhud_conditionop(part.operator or part.op), compare = part.compare}
+			else
+				row = {value = part[1], op = customhud_conditionop(part[2]), compare = part[3]}
+			end
+			if row.op and not COND.emptycondition(row.value) then
+				if #rows > 0 then
+					row.join = join or "and"
+				end
+				rows[#rows+1] = row
+			end
+			join = nil
+		end
+	end
+	return rows
+end
+
+--one side of a row: a variable's value (a whole <var=key> or <animnumber=name> tag, or a list key), or the text or
+--number as it's written. nil when it's empty or the variable isn't there
+function COND.conditionside(v)
+	if type(v) == "table" or customhud_valueisvariable(v) then
+		return customhud_lookup(v)
+	end
+	if v == nil or v == "" then
+		return nil
+	end
+	return v
+end
+
+--a side as a number: a number, or a text that's a plain number ("12", " 3.5 "). nil for anything else
+function COND.conditionnumber(v)
+	if type(v) == "number" then
+		if v ~= v then
+			return nil
+		end
+		return v
+	elseif type(v) == "string" then
+		local n = tonumber((v:match("^%s*(.-)%s*$")))
+		if n and n == n then
+			return n
+		end
+	end
+	return nil
+end
+
+--whether one row is true:
+-- * exists: the value is there, and isn't false. notexists is the other way round
+-- * Both sides numbers (or texts that are plain numbers): compared as numbers, so "10" equals 10 and 9 is less than 10
+-- * Otherwise equal and notequal compare the texts exactly (true and false as "true" and "false"), and greater, less,
+--   greaterequal and lessequal are false
+-- * A side that isn't there, or is a table, is never equal, greater or less than anything, so only notequal is true
+function customhud_testcondition(row)
+	local a = COND.conditionside(row.value)
+	if row.op == "exists" then
+		return a ~= nil and a ~= false
+	elseif row.op == "notexists" then
+		return a == nil or a == false
+	end
+	local b = COND.conditionside(row.compare)
+	if a == nil or b == nil or type(a) == "table" or type(b) == "table" then
+		return row.op == "notequal"
+	end
+	local na, nb = COND.conditionnumber(a), COND.conditionnumber(b)
+	if na and nb then
+		if row.op == "equal" then
+			return na == nb
+		elseif row.op == "notequal" then
+			return na ~= nb
+		elseif row.op == "greater" then
+			return na > nb
+		elseif row.op == "less" then
+			return na < nb
+		elseif row.op == "greaterequal" then
+			return na >= nb
+		elseif row.op == "lessequal" then
+			return na <= nb
+		end
+		return false
+	end
+	if row.op == "equal" then
+		return tostring(a) == tostring(b)
+	elseif row.op == "notequal" then
+		return tostring(a) ~= tostring(b)
+	end
+	return false
+end
+
+--whether an if list passes (true without any rows). and goes before or: the rows are split into groups at every or,
+--and it passes when every row of any one group is true. So a and b or c and d is (a and b) or (c and d)
+function customhud_conditionsmet(spec)
+	local rows = customhud_conditionrows(spec)
+	if #rows == 0 then
+		return true
+	end
+	local group = true --(whether every row of the group so far is true)
+	for i, row in ipairs(rows) do
+		if i > 1 and row.join == "or" then
+			if group then
+				return true
+			end
+			group = true
+		end
+		if group and not customhud_testcondition(row) then
+			group = false
+		end
+	end
+	return group
+end
+
+--whether an element is drawn: its showif, then its if rows
+local function shown(el)
+	if el.showif ~= nil and el.showif ~= "" then
+		local v = customhud_lookup(el.showif)
+		if v == nil or v == false or v == 0 or v == "" then
+			return false
+		end
+	end
+	return customhud_conditionsmet(el["if"])
 end
 
 ------------------------------------------------------------
@@ -2381,6 +2596,16 @@ local function rownames(i)
 	return {m, a, c, at, x}
 end
 
+--the names of if row i's and/or dropdown (rows after the first), value entry, operator dropdown, compare entry and x
+function COND.ifnames(i)
+	return "customhudifjoin" .. i, "customhudifvalue" .. i, "customhudifop" .. i, "customhudifcompare" .. i, "customhudifx" .. i
+end
+
+--every element of if row i
+function COND.ifrownames(i)
+	return {COND.ifnames(i)}
+end
+
 --switches an element off without leaving a list open or a cursor typing in it
 local function switchoff(e)
 	if not e then
@@ -2455,6 +2680,20 @@ local function layout()
 	y = y + 14
 	pos.customhudx, pos.customhudy = y, y
 	labels[#labels+1] = {"pos", y+2, nil, true}
+	--the if rows: [value][operator][compare][x], the first labelled "if" and every other one starting with its and/or
+	--dropdown where the labels go. + and and + or under them add a row joined that way
+	ED.ifrowy = {}
+	for i = 1, ED.ifrows or 0 do
+		y = y + 14
+		local j, v, o, c, x = COND.ifnames(i)
+		pos[j], pos[v], pos[o], pos[c], pos[x] = y+1, y, y+1, y, y
+		ED.ifrowy[i] = y
+		if i == 1 then
+			labels[#labels+1] = {"if", y+2, nil, true}
+		end
+	end
+	y = y + 14
+	pos.customhudifand, pos.customhudifor = y, y
 	--the colour: which part of the element it's for, whether it's a variable's, then its numbers (or the variable)
 	y = y + 14
 	pos.customhudcolourof = y+1
@@ -2515,6 +2754,9 @@ local function contentright()
 		r = math.max(r, 10 + 10 + utf8.len(vb.text)*8)
 	end
 	r = math.max(r, (ED.colourright or 0) + 3) --(the four colour numbers)
+	if (ED.ifrows or 0) > 0 then
+		r = math.max(r, (ED.ifxx or 0) + 13) --(an if row's x)
+	end
 	return r
 end
 
@@ -2841,6 +3083,227 @@ function customhud_toggletostring(var)
 	guielements["customhudtostring"].var = (var == true)
 end
 
+------------------------------------------------------------
+-- course maker: if rows
+------------------------------------------------------------
+
+--what the operator dropdown shows: the symbols, then exists and not exists in the open language
+function COND.conditionoplabels()
+	local labels = {}
+	for i, op in ipairs(CUSTOMHUD_CONDITIONOPS) do
+		if op == "exists" then
+			labels[i] = TEXT["exists"] or "exists"
+		elseif op == "notexists" then
+			labels[i] = TEXT["not exists"] or "not exists"
+		else
+			labels[i] = CUSTOMHUD_CONDITIONSYMBOLS[op]
+		end
+	end
+	return labels
+end
+
+--what the and/or dropdown shows, in the open language
+function COND.conditionjoinlabels()
+	return {TEXT["and"] or "and", TEXT["or"] or "or"}
+end
+
+--a side of a row as its entry shows it: a key written as a list as its tag, a number as it is, and a text as it is
+function COND.conditiontext(v)
+	if type(v) == "table" then
+		if #v == 0 then
+			return ""
+		end
+		return "<var=" .. customhud_keytext(v) .. ">"
+	elseif v == nil then
+		return ""
+	elseif type(v) == "number" then
+		return numtext(v)
+	end
+	return tostring(v)
+end
+
+--an entry's text as a side of a row: a whole tag is a variable, kept whole (spaces around it taken off). A compare
+--that's a plain number is saved as that number. Anything else is a text of its own, exactly as it's typed
+function COND.conditionvalue(s, compare)
+	local trimmed = s:match("^%s*(.-)%s*$")
+	if customhud_animnumbername(trimmed) or customhud_varkey(trimmed) ~= nil then
+		return trimmed
+	end
+	if compare and tonumber(trimmed) and trimmed ~= "" then
+		return tonumber(trimmed)
+	end
+	return s
+end
+
+--makes or removes if rows so there are n of them (at least 1). New rows start on equal, joined with join ("and" by
+--default), with nothing typed
+function COND.setconditionrows(n, join)
+	n = math.max(1, n)
+	local old = ED.ifrows or 0
+	for i = old+1, n do
+		local j, v, o, c, x = COND.ifnames(i)
+		guielements[j] = guielement:new("dropdown", 10, 0, ED.ifjoinw or 3, dropdownfunc(j), indexof(CUSTOMHUD_CONDITIONJOINS, join or "and", 1), unpack(COND.conditionjoinlabels()))
+		guielements[v] = guielement:new("input", ED.cx, 0, ED.ifvaluew or 6, nil, "", 100)
+		guielements[o] = guielement:new("dropdown", ED.ifopx or ED.cx, 0, ED.ifopw or 2, dropdownfunc(o), 1, unpack(COND.conditionoplabels()))
+		guielements[c] = guielement:new("input", ED.ifcmpx or ED.cx, 0, ED.ifcmpw or 5, nil, "", 100)
+		guielements[x] = guielement:new("button", ED.ifxx or 0, 0, "x", customhud_removecondition, 1, {i})
+		guielements[x].textcolor = {200, 0, 0}
+		for _, name in ipairs(COND.ifrownames(i)) do
+			guielements[name].active = false
+		end
+	end
+	for i = n+1, old do
+		for _, name in ipairs(COND.ifrownames(i)) do
+			switchoff(guielements[name])
+			guielements[name] = nil
+		end
+	end
+	ED.ifrows = n
+	layout()
+end
+
+--empties if row i: nothing typed, equal, and
+function COND.clearconditionrow(i)
+	local j, v, o, c = COND.ifnames(i)
+	guielements[j].var = 1
+	setinput(v, "")
+	guielements[o].var = 1
+	setinput(c, "")
+end
+
+--puts an element's if rows into the rows (one empty row without any)
+function COND.fillconditions(el)
+	local rows = {}
+	if el then
+		rows = customhud_conditionrows(el["if"])
+	end
+	COND.setconditionrows(#rows)
+	for i = 1, ED.ifrows do
+		COND.clearconditionrow(i)
+		local row = rows[i]
+		if row then
+			local j, v, o, c = COND.ifnames(i)
+			setinput(v, COND.conditiontext(row.value))
+			guielements[o].var = indexof(CUSTOMHUD_CONDITIONOPS, row.op, 1)
+			if not customhud_conditionunary(row.op) then
+				setinput(c, COND.conditiontext(row.compare))
+			end
+			guielements[j].var = indexof(CUSTOMHUD_CONDITIONJOINS, row.join or "and", 1)
+		end
+	end
+end
+
+--the rows as an element's if: [value, operator, compare] for each row with a value (exists and notexists without
+--the compare), with "and" or "or" between them. nil without any
+function COND.readconditions()
+	local list = {}
+	for i = 1, ED.ifrows or 0 do
+		local j, v, o, c = COND.ifnames(i)
+		local typed = guielements[v].value
+		if typed:match("%S") then
+			local op = CUSTOMHUD_CONDITIONOPS[guielements[o].var] or "equal"
+			local row = {COND.conditionvalue(typed, false), op}
+			if not customhud_conditionunary(op) then
+				row[3] = COND.conditionvalue(guielements[c].value, true)
+			end
+			if #list > 0 then
+				list[#list+1] = CUSTOMHUD_CONDITIONJOINS[guielements[j].var] or "and"
+			end
+			list[#list+1] = row
+		end
+	end
+	if #list == 0 then
+		return nil
+	end
+	return list
+end
+
+--whether if row i's compare is used: not with exists or notexists
+function customhud_conditioncompareused(i)
+	local _, _, o = COND.ifnames(i)
+	if not guielements[o] then
+		return false
+	end
+	return not customhud_conditionunary(CUSTOMHUD_CONDITIONOPS[guielements[o].var])
+end
+
+--+ and and + or under the rows: a new row at the end, joined that way
+function customhud_addcondition(join)
+	ED.slides = {} --(the new row moves everything under the rows down, so slides going on finish straight away)
+	COND.setconditionrows((ED.ifrows or 0)+1, join)
+	ED.barrange = nil
+end
+
+--a row's x: takes that row out, and the rows under it (and everything under them) move up into the gap, easing out
+--over CUSTOMHUD_OFFSETSLIDETIME, the same as an offset row. The last row left is only emptied
+function customhud_removecondition(i)
+	local n = ED.ifrows or 0
+	if i < 1 or i > n then
+		return
+	end
+	if n == 1 then
+		COND.clearconditionrow(1)
+		return
+	end
+	for _, name in ipairs(COND.ifrownames(i)) do
+		switchoff(guielements[name])
+	end
+	local cut = ED.pos[(select(2, COND.ifnames(i)))] --where the row was: everything from here down moves up
+	--the rows under it take the numbers one smaller (put over the existing keys, then the last row's keys are cleared,
+	--so no new key is made in guielements while the editor goes through it for this click)
+	for j = i, n-1 do
+		local namesj, namesk = COND.ifrownames(j), COND.ifrownames(j+1)
+		for k = 1, #namesj do
+			guielements[namesj[k]] = guielements[namesk[k]]
+		end
+		local jj, _, oj, _, xj = COND.ifnames(j)
+		guielements[jj].func = dropdownfunc(jj)
+		guielements[oj].func = dropdownfunc(oj)
+		guielements[xj].arguments = {j}
+	end
+	for _, name in ipairs(COND.ifrownames(n)) do
+		guielements[name] = nil
+	end
+	ED.ifrows = n-1
+	for _, slide in ipairs(ED.slides) do
+		if slide.cut > cut then
+			slide.cut = slide.cut - 14
+		end
+	end
+	if not accessibility_reducemotion() then
+		table.insert(ED.slides, {cut = cut, dy = 14, start = love.timer.getTime()})
+	end
+	layout()
+	ED.barrange = nil
+end
+
+--shows and hides the if rows' parts: the first row has no and/or, and exists and notexists have no compare. Greyed out
+--(switched off) while a tag is being edited, since they're the element's
+function COND.updateconditionfields(has)
+	local on = has and not ED.editing
+	local function set(name, show)
+		local e = guielements[name]
+		if not e then
+			return
+		end
+		if show then
+			e.active = true
+		elseif e.active or e.inputting or e.extended then
+			switchoff(e)
+		end
+	end
+	for i = 1, ED.ifrows or 0 do
+		local j, v, o, c, x = COND.ifnames(i)
+		set(j, on and i > 1)
+		set(v, on)
+		set(o, on)
+		set(c, on and customhud_conditioncompareused(i))
+		set(x, on)
+	end
+	set("customhudifand", on)
+	set("customhudifor", on)
+end
+
 --what the formatting fields (offsets, digits, fallback and round) are editing: the element, or the
 --settings of the tag picked in the edit dropdown (an empty table while that tag has none)
 local function edittarget(el)
@@ -2999,6 +3462,7 @@ local function fillfields()
 		ED.editing = nil
 		ED.offsetmode = currentmode()
 		filloffsets({})
+		COND.fillconditions(nil)
 		fillcolour(nil)
 		return
 	end
@@ -3026,6 +3490,7 @@ local function fillfields()
 	ED.groupname = el.group and tostring(el.group) or ""
 	fillgroup(ED.groupname)
 	fillformatting(edittarget(el))
+	COND.fillconditions(el)
 	fillcolour(el) --(after the offsets, so a concat row's colour is there)
 end
 
@@ -3104,6 +3569,11 @@ local function readfields()
 		el.localasset = true
 	else
 		el.localasset = nil
+	end
+
+	--the if rows (the element's own, so they're left alone while a tag is being edited)
+	if not ED.editing then
+		el["if"] = COND.readconditions()
 	end
 
 	--the group: the group fields go into the group the element was in when they were filled (ED.groupname). If the
@@ -3530,12 +4000,19 @@ function customhud_editorload()
 	end
 
 	--labels go in the left column, the fields after the longest one
-	local labelkeys = {"name", "edit", "value","offset", "type", "group", "shape", "anchor", "heading", "padding", "pos", "color", "rgba", "digits", "fallback", "round"}
+	local labelkeys = {"name", "edit", "value","offset", "type", "group", "shape", "anchor", "heading", "padding", "pos", "if", "color", "rgba", "digits", "fallback", "round"}
 	local longest = 0
 	for _, k in ipairs(labelkeys) do
 		longest = math.max(longest, utf8.len(TEXT[k] or k))
 	end
 	local cx = 10 + longest*8 + 6
+	--an if row's and/or dropdown sits where the labels go, so the fields start after it too
+	local joinw = 1
+	for _, s in ipairs(COND.conditionjoinlabels()) do
+		joinw = math.max(joinw, utf8.len(s))
+	end
+	ED.ifjoinw = joinw
+	cx = math.max(cx, 10 + 13 + joinw*8 + 4)
 	ED.cx = cx
 	local right = ED.right --the fields end here, then the column's scrollbar, then the preview column at 228
 
@@ -3580,6 +4057,27 @@ function customhud_editorload()
 	local fieldwidth = math.max(4, math.min(16, math.floor((right-cx-5)/8)))
 	guielements["customhudx"] = guielement:new("input", cx, 0, 5, nil, "", 8)
 	guielements["customhudy"] = guielement:new("input", cx+58, 0, 5, nil, "", 8)
+	--the if rows: [value][operator][compare][x]. The operator dropdown is as wide as its longest entry (exists and not
+	--exists, in the open language): the column scrolls sideways for the rest, like a concat row
+	local opw = 2
+	for _, s in ipairs(COND.conditionoplabels()) do
+		opw = math.max(opw, utf8.len(s))
+	end
+	ED.ifvaluew, ED.ifopw, ED.ifcmpw = 6, opw, 5
+	ED.ifopx = cx + ED.ifvaluew*8+5 + 4
+	ED.ifcmpx = ED.ifopx + ED.ifopw*8+13 + 4
+	ED.ifxx = ED.ifcmpx + ED.ifcmpw*8+5 + 3
+	for i = 1, ED.ifrows or 0 do --(rows from an earlier editor load)
+		for _, name in ipairs(COND.ifrownames(i)) do
+			guielements[name] = nil
+		end
+	end
+	ED.ifrows = 0
+	guielements["customhudifand"] = guielement:new("button", cx, 0, "+ " .. (TEXT["and"] or "and"), customhud_addcondition, 1, {"and"})
+	guielements["customhudifand"].textcolor = {0, 200, 0}
+	local andbutton = guielements["customhudifand"]
+	guielements["customhudifor"] = guielement:new("button", cx + andbutton.width + 8, 0, "+ " .. (TEXT["or"] or "or"), customhud_addcondition, 1, {"or"})
+	guielements["customhudifor"].textcolor = {0, 200, 0}
 	--the colour: which part of the element it's for, variable colour (at the left edge, like convert to string), then
 	--red, green, blue and alpha, or the variable in their place
 	guielements["customhudcolourof"] = guielement:new("dropdown", cx, 0, math.max(4, math.floor((right-cx-5-13)/8)), dropdownfunc("customhudcolourof"), 1, TEXT["element"] or "element")
@@ -3607,6 +4105,7 @@ function customhud_editorload()
 	guielements["customhudround"].dropup = true --(near the bottom of the column: its list opens upwards)
 	guielements["customhudstep"] = guielement:new("input", cx+68, 0, 4, nil, "", 6)
 	setoffsetrows(1)
+	COND.setconditionrows(1)
 
 	--the column's scrollbar. The mouse wheel over the column scrolls it (see customhud_editormousepressed), so the
 	--scrollbar doesn't take the wheel itself
@@ -3723,6 +4222,7 @@ local function updateoffsetfields(has)
 		set(name, has and not variable)
 	end
 	set("customhudcolvar", has and variable)
+	COND.updateconditionfields(has)
 end
 
 --texttabtab runs this when the custom hud tab opens (everything else was switched off before it)
@@ -4514,6 +5014,14 @@ local function typingtarget()
 			return c
 		end
 	end
+	for i = 1, ED.ifrows or 0 do
+		local _, v, _, c = COND.ifnames(i)
+		for _, name in ipairs({v, c}) do
+			if guielements[name] and guielements[name].active and guielements[name].inputting then
+				return name
+			end
+		end
+	end
 	local g = guielements["customhudgroup"]
 	if g and g.active and g.inputting then
 		return "customhudgroup"
@@ -4754,6 +5262,8 @@ acupdate = function(dt)
 			vt = "group"
 		elseif target == "customhudcolvar" then
 			vt = "colour" --(lists of 3 or 4 numbers)
+		elseif target:sub(1, 11) == "customhudif" then
+			vt = "string" --(an if row's sides: numbers, text, and true or false, put in as tags)
 		end
 		local localasset = false
 		if target == "customhudvalue" then
@@ -5355,6 +5865,33 @@ function customhud_editordraw()
 		end
 		guielements["customhudcolourvar"]:draw()
 
+		--the if rows (the element's own: greyed out while a tag is being edited). A faint line goes across above every
+		--row that starts with or, so the groups and joins (see customhud_conditionsmet) are easy to see
+		love.graphics.push()
+		if ED.editing then
+			graphicsalphamult = graphicsalphamult*0.5
+		end
+		for i = 2, ED.ifrows or 0 do
+			local j = COND.ifnames(i)
+			if guielements[j].var == indexof(CUSTOMHUD_CONDITIONJOINS, "or", 2) and ED.ifrowy[i] then
+				local ly = ED.ifrowy[i] - 1 - scroll + slideoffset(ED.ifrowy[i])
+				love.graphics.setColor(255, 255, 255, 60)
+				love.graphics.rectangle("fill", (10-(ED.hscroll or 0))*scale, ly*scale, ((ED.ifxx or 0) + 13 - 10)*scale, math.max(1, scale*0.5))
+			end
+		end
+		love.graphics.setColor(255, 255, 255)
+		for i = 1, ED.ifrows or 0 do
+			local _, v, _, c, x = COND.ifnames(i)
+			guielements[v]:draw()
+			if customhud_conditioncompareused(i) then
+				guielements[c]:draw()
+			end
+			guielements[x]:draw()
+		end
+		guielements["customhudifand"]:draw()
+		guielements["customhudifor"]:draw()
+		love.graphics.pop()
+
 		--each offset row: its amount only shows for the ways that use one
 		love.graphics.push() --(graphicsalphamult goes back at the pop, see accessibility.lua)
 		if not offsetavailable then
@@ -5396,6 +5933,19 @@ function customhud_editordraw()
 		love.graphics.pop()
 		love.graphics.setColor(255, 255, 255)
 		guielements["customhudcolourof"]:draw() --(under type and align, so it's drawn before them)
+		--the if rows' dropdowns, the lowest first (they're under pos and above the colour)
+		love.graphics.push()
+		if ED.editing then
+			graphicsalphamult = graphicsalphamult*0.5
+		end
+		for i = ED.ifrows or 0, 1, -1 do
+			local j, _, o = COND.ifnames(i)
+			guielements[o]:draw()
+			if i > 1 then
+				guielements[j]:draw()
+			end
+		end
+		love.graphics.pop()
 		love.graphics.push()
 		if ED.editing then
 			graphicsalphamult = graphicsalphamult*0.5
@@ -5510,3 +6060,5 @@ customhud_moveelement = guarded(customhud_moveelement)
 customhud_selectelement = guarded(customhud_selectelement)
 customhud_addoffset = guarded(customhud_addoffset)
 customhud_removeoffset = guarded(customhud_removeoffset)
+customhud_addcondition = guarded(customhud_addcondition)
+customhud_removecondition = guarded(customhud_removecondition)

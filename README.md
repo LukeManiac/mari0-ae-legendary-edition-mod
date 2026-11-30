@@ -56,6 +56,8 @@ The project covers a broad range of Mari0 AE systems, including:
 
 # What's New?
 
+* 🖼️ A mappack's custom HUD that replaces the default one (`replacedefault`, on by default) now hides all of the default HUD, including the collectables, keys, health and neurotoxin timer
+* ❓ Custom HUD elements can be shown only when their `if` rows pass, with equal, not equal, greater, less, greater/equal, less/equal, exists and not exists, joined with `and` and `or`
 * 🎬 Replaced the intro graphic with the author's name (`authorname` in `variables.lua`), which scales in using a random motion curve
 * 🌈 Intro text is now drawn per character with an oscillating colour based on `authorcolour`, offset by character index
 * ⏭️ New `skipintro` nitpick, which skips the intro completely
@@ -398,7 +400,8 @@ All notable releases and updates to **Legendary Edition** are documented here.
 A mappack can now have its own HUD. It's set up in `hudlayout.json`, in the mappack's folder next to its maps and `settings.txt`, and its pictures go in the mappack's `hud` folder.
 
 * Without `hudlayout.json` (or with one that has no elements), the default HUD shows, the same as before.
-* By default the custom HUD takes the place of the default HUD's name, score, coins, world and time, and of the multiplayer HUD (every player's lives, health, keys and knockouts along the top). Collectables, keys, health and the neurotoxin timer still show under it.
+* By default the custom HUD takes the place of **all** of the default HUD: the name, score, coins, world and time, the multiplayer HUD (every player's lives, health, keys and knockouts along the top), and the collectables, keys, health and neurotoxin timer down the left side. Nothing from the default HUD is drawn under it.
+  * Before this, the collectables, keys, health and the neurotoxin timer still showed under the custom HUD unless the layout also had `"hideextras": true`.
   * Before this, the multiplayer HUD was still drawn under the custom HUD in multiplayer, on top of whatever the custom HUD put there.
 * The custom HUD follows everything the default HUD does: **hud visible**, **hud outline** (and **HUD outline** in accessibility), splitscreen and the levelscreen. It's also behind the main menu while the mappack is selected.
 * The daily challenge and the minigames always use their own HUD.
@@ -419,8 +422,8 @@ It can be written in three ways:
 }
 ```
 
-* `replacedefault`: `true` (the default) leaves out the default HUD's name, score, coins, world and time, and the multiplayer HUD. `false` draws the custom HUD on top of the default one, multiplayer HUD included.
-* `hideextras`: `true` also leaves out the collectables, keys, health and the neurotoxin timer.
+* `replacedefault`: `true` (the default) leaves out all of the default HUD: the name, score, coins, world and time, the multiplayer HUD, and the collectables, keys, health and the neurotoxin timer. `false` draws the custom HUD on top of the default one, multiplayer HUD and extras included.
+* `hideextras`: only does something with `"replacedefault": false`. `true` then leaves out the collectables, keys, health and the neurotoxin timer, while the rest of the default HUD is still drawn under the custom one. With `replacedefault` on, the extras are always left out, so it doesn't matter there.
 * `elements`: what's drawn, in order, so later elements are drawn on top of earlier ones.
 * `groups`: the settings of the groups elements can be in (see **Groups** below), by name.
 * A plain list of elements (`[{...}, {...}]`), or a single element on its own (`{"value": ...}`), works too. Both act as `"replacedefault": true`.
@@ -526,6 +529,7 @@ A few more fields, which the Course Maker keeps but doesn't show:
 * `size`: how big text is, or how much an image is scaled. 1 by default.
 * `outline`: `true` or `false`, to outline this text or not, whatever **hud outline** says.
 * `showif`: a variable key (or an animation number tag). The element is only drawn while it exists and isn't `false`, `0` or empty. For example, `"showif": "objects.player.1.key"` only shows a key counter while you have a key.
+* `if`: rows the element has to pass to be drawn, joined with `and` and `or` (see **Conditions** below). An element with both `showif` and `if` needs both to pass.
 * `separator`: what goes between a table's items. A new line by default, so each item is on its own line.
 * An element shows at most its first 22 lines (`CUSTOMHUD_MAXLINES`), as many as fit on the screen. A table stops being turned into text once it has 22 lines, so a huge one (a class with hundreds of fields, say) doesn't lag the game: only what can be seen is worked out and drawn. Only the characters of a line that can be on the screen are drawn too, so a line far wider than the screen, or one below it, costs nothing for the part that isn't seen.
 * A text with more than one line (a table, one item a line) is drawn a line at a time, 10 pixels apart (times `size`). With `align`, each line is lined up on its own: `"center"` centres every line on `position`, and `"right"` ends every line there.
@@ -551,6 +555,43 @@ A few more fields, which the Course Maker keeps but doesn't show:
   * Tags don't have a `prefix` or `suffix` any more: write the text around the tag instead. An older layout's tag `prefix` and `suffix` are moved into the text when it loads, around every use of that tag (in a `"text"` value and in every concat's text), and taken out of the tag's settings. `"coins <var=mariocoincount>"` with a tag `prefix` of `*` becomes `"coins *<var=mariocoincount>"`, so it still shows `coins *07`. The one difference is that the moved text now shows even when the tag has nothing to show. A tag with no settings left is taken out of `tags`.
   * A tag's offsets are always number offsets.
   * A tag's `color` (see **Colours** below) goes over the colour of the text it's in: the element's, or its concat's. A tag with only a `color` still gets the element's digits and rounding (or its concat's value's), the same as a tag without settings.
+
+**Conditions**
+
+An element's `if` decides when it's drawn. It's a list of rows, with `"and"` or `"or"` between them:
+
+```json
+{
+    "value": "*<var=mariocoincount>",
+    "valuetype": "text",
+    "position": [16, 16],
+    "if": [
+        ["<var=mariocoincount>", "greater", 10],
+        "and",
+        ["<var=mariolives[1]>", "exists"],
+        "or",
+        ["<animnumber=bonus>", "equal", 1]
+    ]
+}
+```
+
+* Each row is `[value, operator, compare]`.
+* **Values only:** both sides are written the same way as an element's `value`. A whole `<var=key>` or `<animnumber=name>` tag (or a key written as a list, like `["mariolives", 1]`) is a variable, and anything else is a text or number of its own. So `["<var=playername>", "equal", "mario"]` compares the player's name with the text `mario`, and `["<var=mariolives[1]>", "less", "<var=mariolives[2]>"]` compares two variables.
+* The operators:
+  * `equal` and `notequal`.
+  * `greater`, `less`, `greaterequal` and `lessequal`.
+  * `exists` and `notexists`. These have no compare, so their row is just `[value, operator]`.
+* The operators can also be written as `=` (or `==`), `!=` (or `~=`), `>`, `<`, `>=` and `<=`. Capitals, spaces and `_` don't matter, so `"not equal"` and `"Greater_Equal"` work too. Files saved by the Course Maker always use the names above.
+* How rows are tested:
+  * Two numbers, or texts that are plain numbers, are compared as numbers: `"10"` equals `10`, and `9` is less than `10`.
+  * Otherwise, `equal` and `notequal` compare the two texts exactly, capitals included (`true` and `false` count as the texts `"true"` and `"false"`). `greater`, `less`, `greaterequal` and `lessequal` are false for anything that isn't two numbers.
+  * `exists` is true while the value is there and isn't `false`, the same as what counts as existing for `default`. An animation number that isn't set yet doesn't exist. `notexists` is the opposite.
+  * A side that doesn't exist, or holds a table, is never equal to, greater than or less than anything, so only `notequal` is true for it.
+* **and and or:** `and` goes before `or`, the same as in Lua. The rows are split into groups at every `or`, and the element shows when every row of any one group passes. So `a and b or c` is `(a and b) or c`, and `a or b and c` is `a or (b and c)`. `&&` and `||` work in place of `and` and `or`.
+* Two rows with nothing between them are joined with `and`. A single row can be the whole of `if`: `"if": ["<var=hudkeys>", "greater", 0]`.
+* A row with an empty value, or with an operator that isn't one of the above, is left out. An element without any rows is always shown.
+* `{"value": ..., "operator": ..., "compare": ...}` works as a row too. The Course Maker saves it as a list.
+* An element hidden by its `if` is left out of its group's shape, the same as one hidden by `showif`.
 
 **Colours**
 
@@ -723,7 +764,18 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
     * Up and Down jump straight to the next suggestion, scrolling the list just enough to show it.
     * While the list scrolls under the mouse, the suggestion under it becomes the highlighted one.
   * The highlight glides to where its suggestion is and fades in and out, the same as in a dropdown, so it trails a little behind while the list scrolls.
-* Under **pos** is the element's colour:
+* Under **pos** are the element's **if** rows (see **Conditions** above):
+  * Each row is `[value][operator][compare][x]`. The value and compare fields have **autocomplete**, the same as the value field: they suggest variables (numbers, text, and `true` or `false`, and the tables that lead to them) and animation numbers, and picking one puts it in as a tag.
+  * The operator dropdown shows `=`, `!=`, `>`, `<`, `>=` and `<=`, then **exists** and **not exists**. With **exists** or **not exists** picked, the compare field goes away.
+  * The first row is labelled **if**. Every row after it starts with an **and**/**or** dropdown where the labels go, so you can switch how it's joined at any time.
+  * **+ and** and **+ or**, under the rows, add a new row at the end, joined with **and** or **or**.
+  * A faint line goes across above every row that starts with **or**, so you can see where each group starts. Every group's rows all have to pass, and any one group passing shows the element.
+  * **x** takes its row out, and the rows under it glide up into the gap, the same as an offset row (straight away with **Reduce motion**). **x** on the only row left empties it. If the first row is taken out, the new first row's **and**/**or** is hidden and doesn't count.
+  * A row with an empty value is left out when it's saved, and an element with no rows left has no `if`. A compare that's a plain number is saved as a number. A variable is saved as its tag, so a key written as a list in the file (`["mariolives", 1]`) is saved as `<var=mariolives[1]>` the next time the element is changed.
+  * The operator dropdown is as wide as its longest entry in the open language, so the column scrolls sideways a little to show the compare field and **x**, the same as for a concat row.
+  * The rows are greyed out, and can't be used, while a tag is being edited.
+  * Their labels are the new `"if"`, `"and"`, `"or"`, `"exists"` and `"not exists"` keys in the language files, translated into every language the game has.
+* Under the **if** rows is the element's colour:
   * **color** picks which part the colour fields are for: **element** (the default), **picture** for an image, **concat 1**, **concat 2** and so on for every concat row with something in it (with the **string** or **image** type, or **convert to string**), and every tag of the element, the same ones the **edit** dropdown lists. Picking another element goes back to **element**, and so does taking away the part the fields were for (deleting its concat row, say). Its labels are the existing `"element"` key and the new `"picture"` and `"concat"` keys in the language files, translated into every language the game has.
   * **variable color**, under it at the left edge, picks how the colour is written. Its label is the new `"variable color"` key, translated into every language the game has.
   * Unticked, the row under it is **rgba**: four fields for red, green, blue and alpha, from 0 to 255. A field left empty is 255 (once any of them has a number), and with all four empty the part has no colour.
@@ -740,7 +792,7 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
   * **group** and the group's settings are greyed out while a tag is being edited, like the element's other fields.
   * Their labels are the new `"group"`, `"shape"`, `"anchor"`, `"heading"` and `"padding"` keys in the language files, translated into every language the game has.
 * Changes show straight away, in the preview and in the course behind the editor. Nothing is written until **save hud** is pressed. A red `*` next to it means there are unsaved changes.
-* **hide default hud** is `replacedefault`. With it ticked, the multiplayer HUD is left out too.
+* **hide default hud** is `replacedefault`. With it ticked, every part of the default HUD is left out: the multiplayer HUD, and the collectables, keys, health and neurotoxin timer too.
 * **open folder** opens the mappack's `hud` folder, and makes it if it isn't there.
 * **refresh data** reads `hudlayout.json` and `quads.json` again and loads every picture again, so changes made outside the game show up. Unsaved changes are dropped. Like the other **refresh data** buttons, it fades the screen to black and shows a "refreshing custom hud data..." overlay while it works (only the `disabletransitions` nitpick skips the fade), then a "Refreshed custom hud data" notice. The overlay is translated into every language the game has.
 * The preview shows the whole screen exactly as the Course Maker shows the course behind its panel, where the camera is. The game draws it the same way it draws the course itself, so everything that's on the editor's map is in it: the custom background and foreground, background tiles, tiles, coin blocks, coins, animated tiles and foreground tiles, every entity's icon and every custom enemy's preview (with its red fill), tracks, players, enemies and every other object, and the HUD.
@@ -768,7 +820,7 @@ For anyone working with the GUI code: `guielement:handlesize()` gives a scrollba
 For anyone working with the HUD code:
 
 * Everything is in the new `customhud.lua`. `customhud_load(force)` reads the open mappack's files, and `loadcustomtext()` runs it. While the Course Maker is open, it keeps unsaved changes unless `force` is `true`.
-* `customhud_draw()` draws the elements. `drawHUD()` runs it after the default HUD and its extras. `customhud_replacesdefault()` and `customhud_hidesextras()` say which parts of the default HUD `drawHUD()` leaves out.
+* `customhud_draw()` draws the elements. `drawHUD()` runs it after the default HUD and its extras. `customhud_replacesdefault()` and `customhud_hidesextras()` say which parts of the default HUD `drawHUD()` leaves out. `customhud_hidesextras()` is `true` whenever `customhud_replacesdefault()` is, and with `hideextras` on its own otherwise.
 * `customhud_active()` says whether there's a custom HUD to draw right now (never in the daily challenge or minigames).
 * `customhud_update(dt)` moves the image animations along. `game_update` and the menu run it next to the coin animation.
 * `customhud_lookup(key)` reads a variable key, `customhud_text(element)` gives the text an element shows, and `customhud_numbertostring(n, mindigits, maxdigits)` formats a number. `customhud_applydigits(intpart, mindigits, maxdigits)` puts the digits on the part before a decimal point (as text), and `customhud_textdigits(s, mindigits, maxdigits)` does the same to a text that's a plain number, leaving any other text as it is.
@@ -789,7 +841,7 @@ For anyone working with the HUD code:
 * The element picker's entries come from `elementlabels()`, which uses `elementname(el)` (the element's `name`, or `nil` when it's missing or only spaces) and falls back to the `"element"` key. The name field is the GUI element `customhudname`, one of `INPUTS`, `FIELDS` and `ELEMENTONLY`, filled by `fillfields` and read by `readfields`.
 * `customhud_save()` writes `hudlayout.json` with its fields in a fixed order, starting with `name`. Fields starting with `_` (like the `_bounds` the preview uses) are never written.
 * `customhud_editorload()`, `customhud_editoractivate()`, `customhud_editorupdate(dt)`, `customhud_editordraw()`, `customhud_editormousepressed(x, y, button)` and `customhud_filedropped(file)` run the Course Maker tab.
-* `drawmultiHUD()` in `game.lua` does nothing while `customhud_replacesdefault()` is `true`. That covers the shared screen and splitscreen, which both draw it through `drawmultiHUD()`.
+* `drawmultiHUD()` in `game.lua` does nothing while `customhud_replacesdefault()` is `true`. That covers the shared screen and splitscreen, which both draw it through `drawmultiHUD()`. `splitscreen_drawlives(i, view)` in `splitscreen.lua` (a viewport's own lives, health and keys) does nothing then too, apart from running `splitscreenviewhud`.
 * `customhud_colour(spec)` turns a colour setting into `{r, g, b, a}`, or `nil` without one, and `customhud_colourisvariable(spec)` says whether it's a variable's (a text, or a list whose first part is a name). `colour(el, fallback)` and `picturecolour(el)` give an element's text and picture colours.
 * While an element is drawn, `runcolours` holds the colours of its parts, and the text `customhud_text` gives carries marks for them: `COLOURON` (`\1`), the colour's place in `runcolours`, `COLOURMID` (`\2`), the text, then `COLOUROFF` (`\3`). `colourwrap(c, s)` puts them around a concat's or tag's text. They nest, and `COLOUROFF` goes back to the colour before it. Outside `customhud_drawelement`, `runcolours` is `nil` and no marks are put in, so everything else gets plain text.
 * `textlines(s, size)` takes the marks out and gives every line as `{runs = {{text, colour}, ...}, len = characters}`, with the colour carried from one line to the next. `drawtextline(line, lx, ly, size, base, outlined)` draws each run in its colour (`base` for one without), only the characters that can be on the screen, with every run's outline drawn before any of their text.
@@ -812,6 +864,9 @@ For anyone working with the HUD code:
 * An image's anchor is worked out in `drawimageelement`: it measures the picture and its concat texts first, with the picture's top left at 0, 0, places that whole block by the anchor, then draws the picture and the texts where that puts them. The picture is drawn from its top left, without an origin offset. Without an `anchor`, an image's `align` sets the anchor's sideways part (`ALIGNAT`, which now sits just above `drawimageelement` so both draw functions can use it), and the `quadanchor` (or the top) sets the rest.
 * A text element's `anchor` is worked out in `drawtextelement`, from the text `customhud_text` gives (so its offsets, concats, digits and rounding are already on it). `textanchor(el)` gives the anchor as `{ax, ay}` (or `nil` without one), and `ALIGNAT` turns `align` into how far along a line its x is (0, 0.5 or 1). The `_bounds` it gives, for the groups and the preview, are where the anchored text really is.
 * `customhud_valueisvariable(value)` says whether a value is a variable (a whole `<var=...>` or `<animnumber=...>` tag, or a list key), and `customhud_value(element)` gives an element's value: what its variable holds, or the value as it's written. `customhud_text` and `customhud_detecttype` both go by them. `customhud_lookup` still reads any key, for `showif`, tags and the suggestions. In the Course Maker, `parsevalue` keeps a typed value as text unless it's a whole tag, and `readfields` leaves `el.value` alone while the field still shows `valuetext(el)`, so a list key isn't rewritten just by selecting its element.
+* Conditions: `customhud_conditionsmet(spec)` says whether an element's `if` passes (`true` without rows), and the element's `shown` check runs it after `showif`. `customhud_conditionrows(spec)` turns an `if` into a list of `{value, op, compare, join}` rows (`join` is `nil` on the first row), `customhud_testcondition(row)` tests one row, `customhud_conditionop(s)` turns an operator as it's written into its name (or `nil`), and `customhud_conditionunary(op)` says whether it has no compare. `CUSTOMHUD_CONDITIONOPS` lists the operators in the order the Course Maker shows them, `CUSTOMHUD_CONDITIONSYMBOLS` gives the symbols it shows for them, and `CUSTOMHUD_CONDITIONJOINS` is `{"and", "or"}`.
+* The helpers for the if rows are in one local table, `COND`, instead of separate local functions: `customhud.lua` was already close to the 200 local variables LuaJIT allows in one chunk. Put new file-level helpers in a table like it too.
+* The Course Maker's if rows are the GUI elements `customhudifjoin<i>`, `customhudifvalue<i>`, `customhudifop<i>`, `customhudifcompare<i>` and `customhudifx<i>` (`COND.ifnames(i)`), with `customhudifand` and `customhudifor` under them. `COND.setconditionrows(n, join)` makes or removes rows, `COND.fillconditions(el)` and `COND.readconditions()` fill and read them, `customhud_addcondition(join)` is what **+ and** and **+ or** run, `customhud_removecondition(i)` is a row's **x**, and `customhud_conditioncompareused(i)` says whether row `i` has a compare. `customhud_editor.ifrows` is how many rows there are.
 * `customhud_scankey(text)` reads `var[n1][n2]` text: it gives the root, the finished parts, the text of a bracket that isn't closed yet (or `nil`), and whether it's written right. `customhud_keytext(path)` turns `{"var", n1, n2}` back into `var[n1][n2]`.
 * `customhud_autocompletekeypressed(key)` gives the value field's suggestions the first go at Up, Down, Tab, Enter and Escape. `love.keypressed` runs it before the GUI elements get the key. `CUSTOMHUD_AUTOCOMPLETE_ROWS` (8) is how many suggestions show at once.
 * `customhud_editor.ac.marquee` holds the suggestions that are scrolling or easing back, by their place in the list, each with how far it's scrolled (`offset`), what it's doing (`phase`: `"right"`, `"waitright"`, `"left"` or `"waitleft"`) and how long it has waited. It's emptied whenever the list of suggestions changes. The text is cut to its row and faded by a small shader that works the same way as `guiglass.beginround`, from screen coordinates, so it follows the list's pop and jelly. Without shader support, long suggestions are cut short with a `.` like before.
