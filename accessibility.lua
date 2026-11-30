@@ -418,7 +418,11 @@ end
 --whether a player's hitbox is inside a solid tile (or a block that acts like one). Semisolids don't count, so a player
 --standing in or passing through one is fine
 local function insidesolidtile(p)
-	return checkintile(p.x, p.y, p.width, p.height, {}, p, "ignoreplatforms") ~= nil
+	--checkintile gives back what the hitbox is in, or false (never nil) when it isn't in anything
+	if checkintile(p.x, p.y, p.width, p.height, {}, p, "ignoreplatforms") then
+		return true
+	end
+	return false
 end
 
 --the last solid ground a player stood on (respawn where you died and respawn at previous death): where their feet were,
