@@ -34,10 +34,13 @@
 --                        draws the picture, then *12
 --  tostring              true: the value is turned into its text (numbers with their digits and rounding), and the
 --                        offsets only concat. The string type always works this way
---  valuetype             "number", "string", "text", "table" or "image". Left out (auto): worked out from what's entered,
+--  valuetype             "number", "string", "table" or "image". Left out (auto): worked out from what's entered,
 --                        see customhud_detecttype. Something that doesn't exist, or fits no type, stays unrecognised
---                        (older files' "int", "integer" and "float" are turned into "number" when they load, and
---                        "array" and "dictionary" into "table")
+--                        (older files' "int", "integer" and "float" are turned into "number" when they load,
+--                        "array" and "dictionary" into "table", and "text" into "string")
+--                        A string that isn't a variable is a text of its own: its <var=key> and <animnumber=name>
+--                        tags are filled in (their numbers with the element's digits and rounding), and its offsets
+--                        concat around it, the same as any other string
 --                        (older files' prefix, suffix, additionalchars and additionalcharsatend are dropped when they
 --                        load: concats do the same job)
 --  localasset            true: images come from <mappack>/hud. Otherwise from the game's graphics
@@ -118,7 +121,7 @@ CUSTOMHUD_FILE = "hudlayout.json"
 CUSTOMHUD_FOLDER = "hud"
 CUSTOMHUD_QUADTIME = 0.1 --how long a frame lasts when quads.json has frames but no quadtime
 
-CUSTOMHUD_TYPES = {"auto", "number", "string", "text", "table", "image"}
+CUSTOMHUD_TYPES = {"auto", "number", "string", "table", "image"}
 CUSTOMHUD_ALIGNS = {"left", "center", "right"}
 CUSTOMHUD_ROUNDS = {"none", "round", "floor", "ceil"}
 CUSTOMHUD_SHAPES = {"none", "rectangle", "rounded", "glass"} --a group's shape
@@ -1161,6 +1164,10 @@ function customhud_migratetype(el)
 		el.valuetype = "table"
 		return
 	end
+	if vt == "text" then
+		el.valuetype = "string" --(the text type was a string with its tags filled in, which every string does now)
+		return
+	end
 	if not OLDNUMERICTYPES[vt] then
 		return
 	end
@@ -1170,16 +1177,26 @@ function customhud_migratetype(el)
 	el.valuetype = "number"
 end
 
+--whether a value is a text of its own with a <var=...> or <animnumber=...> tag in it: a string element shows it with
+--its tags filled in. A whole tag on its own is a variable instead, so it doesn't count
+function customhud_istemplate(value)
+	if type(value) ~= "string" or customhud_valueisvariable(value) then
+		return false
+	end
+	local lower = value:lower()
+	return (lower:find("<var=[^<>]*>") or lower:find("<animnumber=[^<>]*>")) ~= nil
+end
+
 --the type an auto element (no valuetype) is, worked out from what's entered, or nil while it's unrecognised:
 -- * a variable (a whole <var=...> or <animnumber=...> tag, or a list key) that exists: "number" for a number,
 --   "string" for a text, "table" for a table with a number, a text, or true or false in it (a table of only tables
 --   shows nothing, so it fits no type). One that doesn't exist, or is true or false, is unrecognised
--- * any other value is a text of its own: "text" when there's a tag in it, "image" for a name a picture has (in the
---   mappack's hud folder with localasset, or in the game's graphics), and "string" for the rest
+-- * any other value is a text of its own: "image" for a name a picture has (in the mappack's hud folder with
+--   localasset, or in the game's graphics), and "string" for the rest (with any tags in it filled in)
 function customhud_detecttype(el)
 	if not customhud_valueisvariable(el.value) then
-		--a text of its own: a picture's name is an image, a text with a tag in it is filled in like the text type,
-		--and anything else is a string, shown as it's written
+		--a text of its own: a picture's name is an image, and anything else is a string, shown as it's written
+		--(with any tags in it filled in)
 		local name = el.value
 		if type(name) == "number" then
 			return "number"
@@ -1187,8 +1204,8 @@ function customhud_detecttype(el)
 			return nil
 		end
 		local lower = name:lower()
-		if lower:find("<var=[^<>]*>") or lower:find("<animnumber=[^<>]*>") then
-			return "text"
+		if customhud_istemplate(name) then
+			return "string" --(its tags are filled in)
 		end
 		if name:match("%S") and not name:find("[<>%[%]]") and getimage(name, el.localasset == true) then
 			return "image"
@@ -1375,7 +1392,7 @@ function customhud_tagsin(el)
 			end
 		end
 	end
-	if customhud_elementtype(el) == "text" and el.value ~= nil then --(picked, or detected: a text with a tag in it)
+	if customhud_elementtype(el) == "string" and customhud_istemplate(el.value) then --(a text of its own with tags in it)
 		scan(el.value)
 	end
 	for _, o in ipairs(customhud_offsetlist(el.valueoffset)) do
@@ -1398,7 +1415,7 @@ function customhud_tagsin(el)
 	return list
 end
 
---a text of its own (the text type, or a concat's text) as it's shown: everything in it as it's written, with every
+--a text of its own (a string's value that isn't a variable, or a concat's text) as it's shown: everything in it as it's written, with every
 --"<var=key>" replaced by that variable's value and every "<animnumber=name>" by that animation number (0 while it
 --isn't set). With digits, their numbers get the element's digits and rounding. Any other <...=...> is left as it is
 function customhud_template(el, s, digits)
@@ -1431,7 +1448,7 @@ function customhud_template(el, s, digits)
 	end))
 end
 
---the text type's text, with its tags put in (their numbers with the element's digits and rounding)
+--a string's own text, with its tags put in (their numbers with the element's digits and rounding)
 function customhud_animtext(el, s)
 	return customhud_template(el, s, true)
 end
@@ -1440,10 +1457,10 @@ end
 function customhud_text(el)
 	local vt = customhud_elementtype(el)
 	local s
-	if vt == "text" then
-		if el.value ~= nil then
-			s = customhud_animtext(el, tostring(el.value))
-		end
+	if vt == "string" and customhud_istemplate(el.value) then
+		--a text of its own with tags in it: the tags filled in, then the concats around it
+		s = customhud_animtext(el, el.value)
+		s = customhud_applyconcat(el, s, el.valueoffset)
 	elseif vt == nil then
 		--(auto, unrecognised: nothing, so the fallback shows)
 	else
@@ -1463,13 +1480,11 @@ function customhud_text(el)
 	if s == nil and el.default ~= nil then
 		if type(el.default) == "number" then
 			s = formatvalue(el, el.default)
-		elseif vt == "text" then
-			s = tostring(el.default)
 		else
 			s = customhud_textdigits(tostring(el.default), el.mindigits, el.maxdigits) --(a fallback of "5" is a number too)
 		end
 		--the concats go around the fallback too, as long as it isn't empty (number offsets never change it)
-		if s and s ~= "" and vt ~= "text" and customhud_concats(el) then
+		if s and s ~= "" and customhud_concats(el) then
 			s = customhud_applyconcat(el, s, el.valueoffset)
 		end
 	end
@@ -2993,7 +3008,7 @@ local function setoffsetrows(n, method)
 end
 
 --which kind of offsets the rows are for right now: "concat" with the string or image type (an image's concats are
---text drawn beside it), or with convert to string ticked (not for text, which has no offsets), otherwise "number"
+--text drawn beside it), or with convert to string ticked, otherwise "number"
 --the type the editor goes by: the type dropdown's, or with auto, the type the element's value is detected as ("auto"
 --while it's unrecognised)
 local function editortype()
@@ -3012,7 +3027,7 @@ local function currentmode()
 	local vt = editortype()
 	if vt == "string" or vt == "image" then
 		return "concat" --(an image's concats are text drawn beside it)
-	elseif vt ~= "text" and vt ~= "image" and guielements["customhudtostring"].var == true then
+	elseif guielements["customhudtostring"].var == true then
 		return "concat"
 	end
 	return "number"
@@ -3625,7 +3640,7 @@ end
 --taken off). Anything else is a text of its own, kept exactly as it's typed: "chocolate", "marioscore" and
 --"mariolives[1]" are all just text. (Variables go in as tags: picking a suggestion puts one in)
 parsevalue = function(s, vt)
-	if vt == "image" or vt == "text" then
+	if vt == "image" then
 		return s
 	end
 	local trimmed = s:match("^%s*(.-)%s*$")
@@ -3736,7 +3751,7 @@ local function readfields()
 		end
 	else
 		local et = editortype()
-		readformatting(el, et == "string" or et == "text" or et == "image" or et == "table")
+		readformatting(el, et == "string" or et == "image" or et == "table")
 	end
 end
 
@@ -4277,16 +4292,15 @@ function customhud_editorload()
 	ED.justfilled = true
 end
 
---whether the offset field can be used: not with the text type. The string and image types' offsets concat
+--whether the offset field can be used: always, now every type has offsets. The string and image types' offsets concat
 function customhud_offsetavailable()
-	local vt = editortype()
-	return vt ~= "text"
+	return true
 end
 
---whether convert to string can be used: not with the string type (its offsets always concat), text or image
+--whether convert to string can be used: not with the string type (its offsets always concat) or image
 function customhud_tostringavailable()
 	local vt = editortype()
-	return vt ~= "string" and vt ~= "text" and vt ~= "image"
+	return vt ~= "string" and vt ~= "image"
 end
 
 --whether offset row i's amount field is used (row 1 when i is left out): not with none, reverse, abs or sqrt
@@ -4907,13 +4921,13 @@ end
 local ANIMTAG = "<animnumber="
 
 --an animation number tag being typed at the end of the text: the text before it, and the name typed so far (nil when
---there isn't one). In a literal text (the text type) the tag can come after anything, elsewhere it's the whole field
+--there isn't one). In a literal text (a string's value, "template") the tag can come after anything, elsewhere it's the whole field
 local function animtoken(text, vt)
 	local before, tok = text:match("^(.-)(<[^<>]*)$")
 	if not tok then
 		return nil
 	end
-	if vt ~= "text" and before:match("%S") then
+	if vt ~= "template" and before:match("%S") then
 		return nil
 	end
 	local tl = tok:lower()
@@ -4968,14 +4982,14 @@ local INTAG = "^[^<>]*>" --the rest of a tag the cursor is in, up to and with it
 local INWORD = "^[%w_]*" --the rest of a word the cursor is in
 local INKEY = "^[^<>%s]*" --the rest of a key the cursor is in
 
---the suggestions for a text of its own (the text type, and a concat row's entry), from what's typed before the
+--the suggestions for a text of its own (a string's value, and a concat row's entry), from what's typed before the
 --cursor: what's typed is shown as it is, but it still gets suggestions, and picking one puts in a tag.
 -- * In an animation number tag that isn't closed yet, "<animnumber=co": animation number tags
 -- * In a variable tag, "<var=mariocharacter[" (with or without the rest of it after the cursor): the keys, the same as
 --   the value field
 -- * Otherwise the word before the cursor, "'s lives": variables. Picking one replaces the word with <var=name>
 local function templatesuggestions(text)
-	local before, partial = animtoken(text, "text")
+	local before, partial = animtoken(text, "template")
 	if before then
 		return animsuggestions(before, partial)
 	end
@@ -5021,7 +5035,7 @@ local function suggestions(text, vt, localasset)
 	if vt == "group" then
 		return groupsuggestions(text)
 	end
-	if (vt == "text" or vt == "concat") and not localasset then
+	if (vt == "template" or vt == "concat") and not localasset then
 		return templatesuggestions(text)
 	end
 	if not localasset and vt ~= "image" and vt ~= "table" and vt ~= "colour" then
@@ -5029,9 +5043,6 @@ local function suggestions(text, vt, localasset)
 		if before then
 			return animsuggestions(before, partial)
 		end
-	end
-	if vt == "text" then
-		return items
 	end
 	if vt == "image" or localasset then
 		return keysuggestions(text, vt, imagenames(localasset))
@@ -5399,6 +5410,9 @@ acupdate = function(dt)
 		if target == "customhudvalue" then
 			vt = CUSTOMHUD_TYPES[guielements["customhudtype"].var]
 			localasset = (guielements["customhudlocal"].var == true)
+			if vt == "string" then
+				vt = "template" --(a string's value is a text of its own: tags can go anywhere in it)
+			end
 		end
 		--suggestions come from what's typed before the cursor, so a tag can be gone into from the middle of the text
 		local cursor = math.max(1, math.min(e.cursorpos or (#e.value+1), #e.value+1))
