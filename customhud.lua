@@ -3562,14 +3562,29 @@ function customhud_movecondition(i, dir)
 	ED.barrange = nil
 end
 
---cycles the open or close paren count on if row i (0 -> 1 -> 2 -> 3 -> 0). Ungroup is just turning it back to 0
-function customhud_togglegroup(i, which)
+--steps the open or close paren count on if row i. Left click adds 1 with no upper limit.
+--Right click steps down by 1 and does nothing when the count is already 0 (dir is -1).
+--dir 0 clears the count (Ctrl+right click).
+function customhud_togglegroup(i, which, dir)
 	local _, _, _, _, _, _, _, op, cl = COND.ifnames(i)
 	local e = (which == "close") and guielements[cl] or guielements[op]
 	if not e then
 		return
 	end
-	e.count = ((e.count or 0) + 1) % 4
+	local count = e.count or 0
+	if dir == 0 then
+		if count <= 0 then
+			return
+		end
+		e.count = 0
+	elseif dir == -1 then
+		if count <= 0 then
+			return
+		end
+		e.count = count - 1
+	else
+		e.count = count + 1
+	end
 	if which == "close" then
 		e.text = e.count > 0 and (")" .. e.count) or ")"
 	else
@@ -4711,6 +4726,27 @@ function customhud_editormousepressed(x, y, button)
 			bar:wheelscrollbar(button)
 			ignoregui = true
 			return true
+		end
+		return false
+	end
+	--right click on an if-row ( or ) button lowers its grouping count by 1 (no change at 0);
+	--Ctrl+right click clears it to 0
+	if button == "r" then
+		if not editor_gui_interaction_enabled() or guielement.getopendropdown() then
+			return false
+		end
+		local dir = (love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl")) and 0 or -1
+		for i = 1, ED.ifrows or 0 do
+			local _, _, _, _, _, _, _, op, cl = COND.ifnames(i)
+			for _, name in ipairs({op, cl}) do
+				local e = guielements[name]
+				if e and e.active and e:inhighlight(x, y) then
+					local which = (name == cl) and "close" or "open"
+					customhud_togglegroup(i, which, dir)
+					ignoregui = true
+					return true
+				end
+			end
 		end
 		return false
 	end
