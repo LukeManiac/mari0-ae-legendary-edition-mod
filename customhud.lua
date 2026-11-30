@@ -51,7 +51,13 @@
 --                        together (a quadanchor without an anchor does too). Without
 --                        an anchor, a text's top sits on its y and align places it sideways. With one, align lines up
 --                        each line inside the text (and goes by the anchor's side when it isn't set)
---  color                 [r, g, b] (0-255). Text defaults to the mappack's HUD colour, images to white
+--  color                 the element's colour: [r, g, b] or [r, g, b, a] (0-255, a left out part is 255), or a
+--                        variable holding a list of 3 or 4 numbers ("<var=mariocolors[1][1]>", or a key written as a
+--                        list). Text defaults to the mappack's HUD colour, images to white (drawn as they are)
+--  imagecolor            images only: the picture's own colour, the same way (the element's color without one)
+--                        A concat's text can have a colour of its own, {"text": "...", "color": [...]}, and so can a
+--                        tag, in its tags settings ({"<var=mariolives[1]>": {"color": [...]}}). A tag's colour goes
+--                        over the text it's in, and a concat's over the element's
 --  size                  text size or image scale (1 by default)
 --  outline               true or false: overrides the HUD outline for this text
 --  showif                a variable key: the element is only drawn while it's truthy, and not 0 or ""
@@ -61,7 +67,8 @@
 --  tags                  settings of their own for the <var=...> and <animnumber=...> tags in a text (the text type, or
 --                        a concat's text), by tag: {"<var=mariocoincount>": {"mindigits": 2}}. Each one can have
 --                        valueoffset (number offsets), mindigits, maxdigits, default and round, which work the same as
---                        the element's, on that tag's value. An older tag's prefix and suffix are written into the text
+--                        the element's, on that tag's value, and color (a tag with only a color keeps the element's
+--                        digits and rounding). An older tag's prefix and suffix are written into the text
 --                        around the tag when it loads
 --
 --A group (in "groups", by name) draws a shape behind its elements, around every one of them that shows:
@@ -106,7 +113,7 @@ CUSTOMHUD_HEADINGANCHORS = {"left", "center", "right"} --where a group's heading
 
 --the order fields are written in, so the file stays easy to read
 local FIELDORDER = {"name", "value","tostring", "valueoffset", "valuetype", "localasset", "position", "group",
-	"mindigits", "maxdigits", "default", "round", "align", "anchor", "color", "size", "outline", "showif", "separator", "keyseparator", "tags"}
+	"mindigits", "maxdigits", "default", "round", "align", "anchor", "color", "imagecolor", "size", "outline", "showif", "separator", "keyseparator", "tags"}
 
 local ANCHORS = {
 	topleft = {0, 0}, topcenter = {0.5, 0}, topright = {1, 0},
@@ -618,6 +625,80 @@ function customhud_value(el)
 	return value
 end
 
+------------------------------------------------------------
+-- colours
+------------------------------------------------------------
+
+--whether a colour setting is a variable's instead of its own numbers: a text (a whole "<var=key>" tag, or a dotted
+--key), or a key written as a list (["mariocolors", 1, 1]: its first part is a name, where a colour's is a number)
+function customhud_colourisvariable(spec)
+	return type(spec) == "string" or (type(spec) == "table" and type(spec[1]) == "string")
+end
+
+local function colourbyte(n)
+	return math.max(0, math.min(255, n))
+end
+
+--a colour setting as {r, g, b, a} (0-255), or nil when it isn't set:
+-- * its own numbers, [r, g, b] or [r, g, b, a]: a part that's left out (or isn't a number) is 255. With no numbers
+--   at all, it isn't set
+-- * a variable (see customhud_colourisvariable): its value has to be a list of 3 or 4 numbers, [r, g, b] or
+--   [r, g, b, a] (a left out a is 255). Anything else (a variable that isn't there, a text, 2 numbers) counts as not set
+function customhud_colour(spec)
+	if spec == nil or spec == false or spec == "" then
+		return nil
+	end
+	if customhud_colourisvariable(spec) then
+		local v = customhud_lookup(spec)
+		if type(v) ~= "table" then
+			return nil
+		end
+		local n = #v
+		if n ~= 3 and n ~= 4 then
+			return nil
+		end
+		for i = 1, n do
+			if type(v[i]) ~= "number" or v[i] ~= v[i] then
+				return nil
+			end
+		end
+		return {colourbyte(v[1]), colourbyte(v[2]), colourbyte(v[3]), colourbyte(v[4] or 255)}
+	end
+	if type(spec) ~= "table" then
+		return nil
+	end
+	local c, any = {}, false
+	for i = 1, 4 do
+		local n = tonumber(spec[i])
+		if n and n == n then
+			c[i] = colourbyte(n)
+			any = true
+		else
+			c[i] = 255
+		end
+	end
+	if any then
+		return c
+	end
+	return nil
+end
+
+--Parts of an element's text can have colours of their own (a concat's text, a tag), so while an element is drawn its
+--text carries marks: COLOURON, the colour's place in runcolours, COLOURMID, the coloured text, then COLOUROFF. They
+--nest (a tag in a coloured concat), and COLOUROFF goes back to the colour before. Outside drawing, runcolours is nil and
+--no marks are put in, so customhud_text gives plain text to everything else
+local COLOURON, COLOURMID, COLOUROFF = "\1", "\2", "\3"
+local runcolours = nil
+
+--s marked to be drawn in colour c (s as it is when c is nil, s is empty or nothing is being drawn)
+local function colourwrap(c, s)
+	if not runcolours or not c or s == "" then
+		return s
+	end
+	runcolours[#runcolours+1] = c
+	return COLOURON .. #runcolours .. COLOURMID .. s .. COLOUROFF
+end
+
 --the round setting as a mode and a step: true -> "round", 1. "floor" -> "floor", 1. 5 -> "round", 5. [5, "floor"] -> "floor", 5
 function customhud_roundspec(r)
 	if r == nil or r == false then
@@ -1036,7 +1117,7 @@ function customhud_migratechars(el)
 	local changed = false
 	for _, o in ipairs(list) do
 		if o[1] == "concat" and customhud_concatisliteral(o[2]) then
-			o[2] = {text = fold(o[2].text)}
+			o[2] = {text = fold(o[2].text), color = o[2].color}
 			changed = true
 		end
 	end
@@ -1166,6 +1247,10 @@ function customhud_applyconcat(el, s, o)
 	for _, offset in ipairs(customhud_offsetlist(o)) do
 		if offset[1] == "concat" then
 			local t = concattext(el, offset[2])
+			--a concat's text in its own colour, when it has one (the element's otherwise)
+			if customhud_concatisliteral(offset[2]) then
+				t = colourwrap(customhud_colour(offset[2].color), t)
+			end
 			if offset[3] == "start" then
 				s = t .. s
 			elseif offset[3] == "both" then
@@ -1197,7 +1282,13 @@ local function tagtext(el, v, digits)
 end
 
 --the fields a tag's settings can have, the same as the element's
-CUSTOMHUD_TAGFIELDS = {"valueoffset", "mindigits", "maxdigits", "default", "round"}
+CUSTOMHUD_TAGFIELDS = {"valueoffset", "mindigits", "maxdigits", "default", "round", "color"}
+
+--whether a tag's settings change how its value is shown (anything but its colour): a tag with only a colour still
+--gets the element's digits and rounding, the same as a tag without settings
+local function tagformats(set)
+	return set.valueoffset ~= nil or set.mindigits ~= nil or set.maxdigits ~= nil or set.default ~= nil or set.round ~= nil
+end
 
 --a tag the way it's kept in an element's tags: "<var=" or "<animnumber=" in lowercase, then what's in it without the
 --spaces around it, then ">". "<Var= mariolives[1] >" -> "<var=mariolives[1]>"
@@ -1300,13 +1391,20 @@ function customhud_template(el, s, digits)
 			v = customhud_lookup(customhud_tagkey(inner))
 		end
 		local set = customhud_tagsettings(el, customhud_tagcanon(tag, inner))
-		if not set then
+		local s
+		if not set or not tagformats(set) then
 			if t == "animnumber" and v == nil then
 				v = 0
 			end
-			return tagtext(el, v, digits)
+			s = tagtext(el, v, digits)
+		else
+			s = settingstext(el, set, v, t == "animnumber")
 		end
-		return settingstext(el, set, v, t == "animnumber")
+		--the tag's own colour, over whatever colour the text around it has
+		if set then
+			s = colourwrap(customhud_colour(set.color), s)
+		end
+		return s
 	end))
 end
 
@@ -1390,11 +1488,14 @@ local function elementposition(el)
 	return x, y
 end
 
+--the element's colour (see customhud_colour), or fallback without one
 local function colour(el, fallback)
-	if type(el.color) == "table" and tonumber(el.color[1]) then
-		return {tonumber(el.color[1]) or 255, tonumber(el.color[2]) or 255, tonumber(el.color[3]) or 255, tonumber(el.color[4]) or 255}
-	end
-	return fallback
+	return customhud_colour(el.color) or fallback
+end
+
+--an image's picture colour: its imagecolor, then the element's color, then white (drawn as it is)
+local function picturecolour(el)
+	return customhud_colour(el.imagecolor) or colour(el, {255, 255, 255, 255})
 end
 
 
@@ -1406,40 +1507,109 @@ local function textoutlined(el)
 	return hudoutlined()
 end
 
---one line of text with its left edge at lx. Only the characters that can be on the screen are drawn: a line far longer
---than the screen is wide (or one that's off it altogether) costs nothing for the part that isn't seen
-local function drawtextline(line, lx, ly, size, c, outlined)
+--one line of text with its left edge at lx. A line is {runs = {{text, colour}, ...}, len = its characters}: each run is
+--drawn in its own colour (base for a run without one). Only the characters that can be on the screen are drawn: a line
+--far longer than the screen is wide (or one that's off it altogether) costs nothing for the part that isn't seen.
+--Outlined, every run's outline is drawn first, so a run's outline never goes over the run before it
+local function drawtextline(line, lx, ly, size, base, outlined)
 	local charw = 8*size
-	local len = utf8.len(line) or #line
+	local len = line.len
 	local first = math.max(1, math.floor((-charw - lx)/charw) + 1)
 	local last = math.min(len, math.ceil((width*16 - lx)/charw) + 1)
 	local onscreen = ly + 10*size > 0 and ly < height*16
-	if line ~= "" and onscreen and first <= last then
-		local part = line
-		if first > 1 or last < len then
-			part = utf8.sub(line, first, last)
-		end
-		local px = lx + (first-1)*charw
-		if outlined then
-			properprintFbackground(part, px*scale, ly*scale, true, c, size)
-		else
-			properprintF(part, px*scale, ly*scale, size)
-		end
+	if len == 0 or not onscreen or first > last then
+		return
 	end
-end
-
---a text split into its lines (at most CUSTOMHUD_MAXLINES), and how wide the widest one is
-local function textlines(s, size)
-	local lines = {}
-	for line in (s .. "\n"):gmatch("(.-)\n") do
-		lines[#lines+1] = line
-		if #lines >= CUSTOMHUD_MAXLINES then
+	--the part of each run that shows
+	local parts = {}
+	local at = 0 --(characters before the run)
+	for _, run in ipairs(line.runs) do
+		local text = run[1]
+		local rl = utf8.len(text) or #text
+		local a, b = math.max(first, at+1), math.min(last, at+rl)
+		if a <= b then
+			local part = text
+			if a > at+1 or b < at+rl then
+				part = utf8.sub(text, a-at, b-at)
+			end
+			parts[#parts+1] = {part, lx + (a-1)*charw, run[2] or base}
+		end
+		at = at + rl
+		if at >= last then
 			break
 		end
 	end
+	if outlined then
+		for _, p in ipairs(parts) do
+			love.graphics.setColor(p[3])
+			properprintFbackground(p[1], p[2]*scale, ly*scale, false, nil, size)
+		end
+	end
+	for _, p in ipairs(parts) do
+		love.graphics.setColor(p[3])
+		properprintF(p[1], p[2]*scale, ly*scale, size)
+	end
+	love.graphics.setColor(base)
+end
+
+--a text split into its lines (at most CUSTOMHUD_MAXLINES), each one {runs, len} for drawtextline, and how wide the
+--widest one is. The text's colour marks (see colourwrap) are taken out and turned into the runs' colours, carried on
+--from one line to the next
+local function textlines(s, size)
+	local lines = {}
+	local stack = {false} --(false: the element's own colour)
+	local runs, len = {}, 0
+	local function add(text)
+		if text == "" then
+			return
+		end
+		local c = stack[#stack] or nil
+		local last = runs[#runs]
+		if last and last[2] == c then
+			last[1] = last[1] .. text
+		else
+			runs[#runs+1] = {text, c}
+		end
+		len = len + (utf8.len(text) or #text)
+	end
+	local pos = 1
+	local done = false
+	while pos <= #s and not done do
+		local a = s:find("[\1\3\n]", pos)
+		if not a then
+			add(s:sub(pos))
+			break
+		end
+		add(s:sub(pos, a-1))
+		local ch = s:sub(a, a)
+		if ch == "\n" then
+			lines[#lines+1] = {runs = runs, len = len}
+			runs, len = {}, 0
+			if #lines >= CUSTOMHUD_MAXLINES then
+				done = true
+			end
+			pos = a+1
+		elseif ch == COLOUROFF then
+			if #stack > 1 then
+				stack[#stack] = nil
+			end
+			pos = a+1
+		else
+			local n, after = s:match("^(%d+)\2()", a+1)
+			if n then
+				stack[#stack+1] = (runcolours and runcolours[tonumber(n)]) or stack[#stack]
+				pos = after
+			else
+				pos = a+1
+			end
+		end
+	end
+	if not done then
+		lines[#lines+1] = {runs = runs, len = len}
+	end
 	local w = 0
 	for _, line in ipairs(lines) do
-		w = math.max(w, (utf8.len(line) or #line)*8*size)
+		w = math.max(w, line.len*8*size)
 	end
 	return lines, w
 end
@@ -1474,7 +1644,7 @@ local function drawimagetext(el, s, lx, top, h, size)
 	local th = (#lines-1)*10*size + 8*size
 	if not measuring then
 		local outlined = textoutlined(el)
-		local c = colour(el, hudtextcolor)
+		local c = colour(el, hudtextcolor) --(each concat's own colour is in its runs)
 		local ty = top + (h - th)/2
 		love.graphics.setColor(c)
 		for i, line in ipairs(lines) do
@@ -1546,7 +1716,7 @@ local function drawimageelement(el, x, y)
 	local left, top = x - bwidth*anchor[1], y - bheight*anchor[2]
 	local ileft, itop = left - rleft, top - rtop
 	if not measuring then
-		love.graphics.setColor(colour(el, {255, 255, 255}))
+		love.graphics.setColor(picturecolour(el))
 		if frame then
 			love.graphics.draw(img, frame, ileft*scale, itop*scale, 0, size*scale, size*scale)
 		else
@@ -1611,17 +1781,20 @@ local function drawtextelement(el, x, y)
 	end
 	love.graphics.setColor(c)
 	for i, line in ipairs(lines) do
-		local lw = (utf8.len(line) or #line)*8*size
+		local lw = line.len*8*size
 		drawtextline(line, linex - lw*alignat, top + (i-1)*10*size, size, c, outlined)
 	end
 	return left, top, w, h
 end
 
 function customhud_drawelement(el)
+	runcolours = nil
 	if not shown(el) then
 		el._bounds = nil
 		return
 	end
+	--the colours of the element's parts (its concats and tags) are kept while it's drawn (see colourwrap)
+	runcolours = {}
 	local x, y = elementposition(el)
 	local bx, by, bw, bh
 	if customhud_elementtype(el) == "image" then
@@ -1629,6 +1802,7 @@ function customhud_drawelement(el)
 	else
 		bx, by, bw, bh = drawtextelement(el, x, y)
 	end
+	runcolours = nil
 	if bx then
 		el._bounds = {bx, by, bw, bh}
 	else
@@ -1831,6 +2005,7 @@ function customhud_draw()
 	for _, el in ipairs(customhud.elements) do
 		guardeddrawelement(el) --(an element that errors shows a notice, and the others are still drawn)
 	end
+	runcolours = nil --(in case one errored while it was drawn)
 	love.graphics.setColor(hudtextcolor)
 end
 
@@ -1980,12 +2155,20 @@ customhud_editor = {
 	--labels start) to hbarright (just before the scrollbar on the right)
 	viewleft = 7, hbarx = 10, hbarright = 208,
 	offsetrows = 0, --how many offset rows there are (always at least 1 once the tab has loaded)
+	--the colour fields: which part of the element they colour ("element", "picture", "concat:<row>" or a tag), and
+	--each concat row's colour, kept by row so it moves with its row
+	colourof = "element",
+	concatcolours = {},
 }
 
 local ED = customhud_editor
 
 --the editor's text inputs and what they hold (the offset rows' amounts aren't here, see setoffsetrows)
-local INPUTS = {"customhudname", "customhudvalue","customhudgroup", "customhudheading", "customhudpadw", "customhudpadh", "customhudx", "customhudy", "customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudstep"}
+local INPUTS = {"customhudname", "customhudvalue","customhudgroup", "customhudheading", "customhudpadw", "customhudpadh", "customhudx", "customhudy", "customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudstep",
+	"customhudcolr", "customhudcolg", "customhudcolb", "customhudcola", "customhudcolvar"}
+--the colour's own numbers: red, green, blue and alpha (0-255, 255 when left empty)
+local COLOURINPUTS = {"customhudcolr", "customhudcolg", "customhudcolb", "customhudcola"}
+local fillcolour --(puts the colour of what the colour fields are for into them, further down)
 
 local function setinput(name, s)
 	local e = guielements[name]
@@ -2272,6 +2455,15 @@ local function layout()
 	y = y + 14
 	pos.customhudx, pos.customhudy = y, y
 	labels[#labels+1] = {"pos", y+2, nil, true}
+	--the colour: which part of the element it's for, whether it's a variable's, then its numbers (or the variable)
+	y = y + 14
+	pos.customhudcolourof = y+1
+	labels[#labels+1] = {"color", y+2}
+	y = y + 14
+	pos.customhudcolourvar = y+2
+	y = y + 14
+	pos.customhudcolr, pos.customhudcolg, pos.customhudcolb, pos.customhudcola, pos.customhudcolvar = y, y, y, y, y
+	labels[#labels+1] = {"rgba", y+2} --("value" while the colour is a variable's)
 	--the element's group, then that group's settings (shared by every element in it)
 	y = y + 14
 	pos.customhudgroup = y
@@ -2318,6 +2510,11 @@ local function contentright()
 	if cb and cb.text then
 		r = math.max(r, 10 + 10 + utf8.len(cb.text)*8)
 	end
+	local vb = guielements["customhudcolourvar"]
+	if vb and vb.text then
+		r = math.max(r, 10 + 10 + utf8.len(vb.text)*8)
+	end
+	r = math.max(r, (ED.colourright or 0) + 3) --(the four colour numbers)
 	return r
 end
 
@@ -2506,6 +2703,7 @@ end
 --puts a list of offsets of the rows' kind (ED.offsetmode) into the rows (one empty row for an empty list)
 local function filloffsets(list)
 	ED.slides = {} --(the rows are put back from scratch, so nothing is mid-slide)
+	ED.concatcolours = {}
 	setoffsetrows(#list)
 	for i = 1, ED.offsetrows do
 		clearrow(i)
@@ -2515,6 +2713,9 @@ local function filloffsets(list)
 		if o and o[1] == "concat" then
 			setinput(c, concatentrytext(o[2]))
 			guielements[at].var = indexof(CUSTOMHUD_CONCATATS, o[3], 2)
+			if customhud_concatisliteral(o[2]) then
+				ED.concatcolours[i] = o[2].color
+			end
 		elseif o then
 			guielements[m].var = indexof(CUSTOMHUD_OFFSETS, o[1], 1)
 			setinput(a, numtext(o[2]))
@@ -2540,6 +2741,9 @@ local function readoffsets(el)
 		local c, at = concatnames(i)
 		if concat then
 			local key = concatkey(guielements[c].value)
+			if key ~= nil then
+				key.color = ED.concatcolours[i] --(the row's own colour, see the colour fields)
+			end
 			if key ~= nil and key ~= "" then
 				list[#list+1] = {"concat", key, CUSTOMHUD_CONCATATS[guielements[at].var] or "end"}
 			end
@@ -2581,7 +2785,22 @@ function customhud_removeoffset(i)
 	end
 	if n == 1 then
 		clearrow(1)
+		ED.concatcolours[1] = nil
 		return
+	end
+	--the rows' colours move up with them, and so do the colour fields when they're for a row under this one
+	for j = i, n-1 do
+		ED.concatcolours[j] = ED.concatcolours[j+1]
+	end
+	ED.concatcolours[n] = nil
+	local colouring = tonumber(tostring(ED.colourof):match("^concat:(%d+)$"))
+	if colouring == i then
+		ED.colourof = "element"
+		ED.colourkey = nil
+		fillcolour(selectedelement())
+	elseif colouring and colouring > i then
+		ED.colourof = "concat:" .. (colouring-1)
+		ED.colourkey = nil
 	end
 	--the row's own elements go
 	for _, name in ipairs(rownames(i)) do
@@ -2780,6 +2999,7 @@ local function fillfields()
 		ED.editing = nil
 		ED.offsetmode = currentmode()
 		filloffsets({})
+		fillcolour(nil)
 		return
 	end
 	setinput("customhudname", elementname(el) or "")
@@ -2806,6 +3026,7 @@ local function fillfields()
 	ED.groupname = el.group and tostring(el.group) or ""
 	fillgroup(ED.groupname)
 	fillformatting(edittarget(el))
+	fillcolour(el) --(after the offsets, so a concat row's colour is there)
 end
 
 --the value field as a value. A whole tag, "<var=key>" or "<animnumber=name>", is a variable, kept whole (spaces around it
@@ -2981,9 +3202,215 @@ local function updateediting(el)
 	end
 end
 
+------------------------------------------------------------
+-- course maker: the colour fields
+------------------------------------------------------------
+
+--the parts of an element the colour fields can colour, as {id, label}: the element itself (all of it), its picture
+--(images), each concat row with something in it ("concat:<row>"), and each of its tags
+local function colourtargets(el)
+	local list = {{"element", TEXT["element"] or "element"}}
+	if not el then
+		return list
+	end
+	if editortype() == "image" then
+		list[#list+1] = {"picture", TEXT["picture"] or "picture"}
+	end
+	if ED.offsetmode == "concat" then
+		for i = 1, ED.offsetrows do
+			local c = concatnames(i)
+			if guielements[c] and guielements[c].value ~= "" then
+				list[#list+1] = {"concat:" .. i, (TEXT["concat"] or "concat") .. " " .. i}
+			end
+		end
+	end
+	for _, canon in ipairs(customhud_tagsin(el)) do
+		list[#list+1] = {canon, canon}
+	end
+	return list
+end
+
+local function concatindex(target)
+	return tonumber(tostring(target):match("^concat:(%d+)$"))
+end
+
+--the colour setting of one part of the element (see colourtargets)
+local function getcolourspec(el, target)
+	if target == "element" then
+		return el.color
+	elseif target == "picture" then
+		return el.imagecolor
+	end
+	local i = concatindex(target)
+	if i then
+		return ED.concatcolours[i] --(readoffsets puts it into the row's concat)
+	end
+	local set = customhud_tagsettings(el, target)
+	return set and set.color
+end
+
+--sets the colour of one part of the element. A tag gets settings for it, and a tag left with no settings is taken out
+local function setcolourspec(el, target, spec)
+	if target == "element" then
+		el.color = spec
+		return
+	elseif target == "picture" then
+		el.imagecolor = spec
+		return
+	end
+	local i = concatindex(target)
+	if i then
+		ED.concatcolours[i] = spec
+		return
+	end
+	local set = customhud_tagsettings(el, target)
+	if spec ~= nil then
+		if not set then
+			if type(el.tags) ~= "table" then
+				el.tags = {}
+			end
+			set = {}
+			el.tags[target] = set
+		end
+		set.color = spec
+	elseif set then
+		set.color = nil
+		if next(set) == nil then
+			el.tags[target] = nil
+			if next(el.tags) == nil then
+				el.tags = nil
+			end
+		end
+	end
+end
+
+--everything the colour fields hold right now, as one text, so a change can be told apart from what they were filled with
+local function colourstate()
+	local parts = {tostring(guielements["customhudcolourvar"].var == true)}
+	for _, name in ipairs(COLOURINPUTS) do
+		parts[#parts+1] = guielements[name].value
+	end
+	parts[#parts+1] = guielements["customhudcolvar"].value
+	return table.concat(parts, "\n")
+end
+
+--a variable colour as its entry shows it: a tag as it is, and a key written as a list as its <var=...> tag
+local function colourvartext(spec)
+	if type(spec) == "table" then
+		return "<var=" .. customhud_keytext(spec) .. ">"
+	end
+	return tostring(spec)
+end
+
+fillcolour = function(el)
+	local spec = el and getcolourspec(el, ED.colourof)
+	local var = customhud_colourisvariable(spec)
+	guielements["customhudcolourvar"].var = var
+	if var then
+		setinput("customhudcolvar", colourvartext(spec))
+		for _, name in ipairs(COLOURINPUTS) do
+			setinput(name, "")
+		end
+	else
+		setinput("customhudcolvar", "")
+		for i, name in ipairs(COLOURINPUTS) do
+			local n = type(spec) == "table" and tonumber(spec[i])
+			setinput(name, n and numtext(n) or "")
+		end
+	end
+	ED.colourshown = colourstate()
+end
+
+--reads the colour fields into the part they're for, once they've changed since they were filled (so a colour that's
+--only looked at stays the way the file has it: [r, g, b] isn't rewritten as [r, g, b, 255])
+local function readcolour(el)
+	local state = colourstate()
+	if state == ED.colourshown then
+		return
+	end
+	ED.colourshown = state
+	local spec = nil
+	if guielements["customhudcolourvar"].var then
+		--a variable: kept as a <var=...> tag. A key typed without one gets one
+		local text = guielements["customhudcolvar"].value:match("^%s*(.-)%s*$")
+		if text ~= "" then
+			if text:find("[<>]") then
+				spec = text
+			else
+				spec = "<var=" .. text .. ">"
+			end
+		end
+	else
+		--its own numbers: a field left empty is 255, and with all four empty there's no colour
+		local c, any = {}, false
+		for i, name in ipairs(COLOURINPUTS) do
+			local n = tonumber(guielements[name].value)
+			if n and n == n then
+				c[i] = math.max(0, math.min(255, n))
+				any = true
+			else
+				c[i] = 255
+			end
+		end
+		if any then
+			spec = c
+		end
+	end
+	setcolourspec(el, ED.colourof, spec)
+end
+
+--keeps the colour dropdown's entries up to date with the element's parts, fills the colour fields when another part is
+--picked (or the one they were for is gone), and otherwise reads them into it
+local function updatecolour(el)
+	local d = guielements["customhudcolourof"]
+	local list = colourtargets(el)
+	local found = false
+	for _, t in ipairs(list) do
+		if t[1] == ED.colourof then
+			found = true
+		end
+	end
+	if not found then
+		ED.colourof = "element"
+		ED.colourkey = nil
+		fillcolour(el)
+	end
+	local keyparts = {}
+	for i, t in ipairs(list) do
+		keyparts[i] = t[1] .. "\t" .. t[2]
+	end
+	local key = table.concat(keyparts, "\n")
+	if key ~= ED.colourkey then
+		ED.colourkey = key
+		ED.colourlist = list
+		local entries, var = {}, 1
+		for i, t in ipairs(list) do
+			entries[i] = t[2]
+			if t[1] == ED.colourof then
+				var = i
+			end
+		end
+		d:setentries(entries, var)
+		d.var = var
+	end
+	local picked = ED.colourlist[d.var] and ED.colourlist[d.var][1] or "element"
+	if picked ~= ED.colourof then
+		ED.colourof = picked
+		fillcolour(el)
+		return
+	end
+	readcolour(el)
+end
+
+function customhud_togglecolourvar(var)
+	guielements["customhudcolourvar"].var = (var == true)
+end
+
 local function selectindex(i)
 	ED.editing = nil
 	ED.editingkey = nil
+	ED.colourof = "element" --(another element's colour fields start on the element)
+	ED.colourkey = nil
 	if #customhud.elements == 0 then
 		ED.selected = 0
 	else
@@ -3103,7 +3530,7 @@ function customhud_editorload()
 	end
 
 	--labels go in the left column, the fields after the longest one
-	local labelkeys = {"name", "edit", "value","offset", "type", "group", "shape", "anchor", "heading", "padding", "pos", "digits", "fallback", "round"}
+	local labelkeys = {"name", "edit", "value","offset", "type", "group", "shape", "anchor", "heading", "padding", "pos", "color", "rgba", "digits", "fallback", "round"}
 	local longest = 0
 	for _, k in ipairs(labelkeys) do
 		longest = math.max(longest, utf8.len(TEXT[k] or k))
@@ -3153,6 +3580,16 @@ function customhud_editorload()
 	local fieldwidth = math.max(4, math.min(16, math.floor((right-cx-5)/8)))
 	guielements["customhudx"] = guielement:new("input", cx, 0, 5, nil, "", 8)
 	guielements["customhudy"] = guielement:new("input", cx+58, 0, 5, nil, "", 8)
+	--the colour: which part of the element it's for, variable colour (at the left edge, like convert to string), then
+	--red, green, blue and alpha, or the variable in their place
+	guielements["customhudcolourof"] = guielement:new("dropdown", cx, 0, math.max(4, math.floor((right-cx-5-13)/8)), dropdownfunc("customhudcolourof"), 1, TEXT["element"] or "element")
+	guielements["customhudcolourvar"] = guielement:new("checkbox", 10, 0, customhud_togglecolourvar, false, TEXT["variable color"] or "variable color")
+	for i, name in ipairs(COLOURINPUTS) do
+		guielements[name] = guielement:new("input", cx + (i-1)*33, 0, 3, nil, "", 3)
+	end
+	guielements["customhudcolvar"] = guielement:new("input", cx, 0, math.max(4, math.floor((right-cx-5)/8)), nil, "", 100)
+	ED.colourright = cx + 3*33 + 29 --(where the alpha field ends)
+	ED.colourof, ED.colourkey, ED.concatcolours = "element", nil, {}
 	guielements["customhudmindigits"] = guielement:new("input", cx, 0, 3, nil, "", 3)
 	guielements["customhudmaxdigits"] = guielement:new("input", cx+42, 0, 3, nil, "", 3)
 	--the group (with autocomplete for every group name there is), and the group's shape, anchor, heading and padding
@@ -3237,7 +3674,7 @@ end
 
 --the elements that scroll with the column and are switched on whenever an element is selected
 local FIELDS = {"customhudname", "customhudediting", "customhudvalue","customhudtype", "customhudalign", "customhudx", "customhudy",
-	"customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudround", "customhudstep"}
+	"customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudround", "customhudstep", "customhudcolourof", "customhudcolourvar"}
 
 --switches the offset rows on and off with the type and each row's method (they can change at any time)
 local function updateoffsetfields(has)
@@ -3278,6 +3715,14 @@ local function updateoffsetfields(has)
 	for _, name in ipairs(GROUPFIELDS) do
 		set(name, grouped)
 	end
+	--the colour: its four numbers, or the variable while variable colour is ticked
+	local variable = guielements["customhudcolourvar"].var == true
+	set("customhudcolourof", has)
+	set("customhudcolourvar", has)
+	for _, name in ipairs(COLOURINPUTS) do
+		set(name, has and not variable)
+	end
+	set("customhudcolvar", has and variable)
 end
 
 --texttabtab runs this when the custom hud tab opens (everything else was switched off before it)
@@ -3481,6 +3926,8 @@ function customhud_editorupdate(dt)
 		return
 	end
 	local before = customhud_encodeelement(el) .. encodevalue(customhud.groups, "")
+	--the colour fields first: a concat row's colour goes into its concat when readfields reads the rows
+	updatecolour(el)
 	readfields()
 	--another group name: the group fields show that group's settings now
 	local groupname = el.group and tostring(el.group) or ""
@@ -3582,6 +4029,21 @@ local function accepts(v, vt)
 		return tv == "number" or (tv == "string" and tonumber(v) ~= nil)
 	elseif vt == "string" then
 		return tv == "number" or tv == "string" or tv == "boolean"
+	elseif vt == "colour" then
+		--a variable colour: a list of 3 or 4 numbers (see customhud_colour)
+		if tv ~= "table" then
+			return false
+		end
+		local n = #v
+		if n ~= 3 and n ~= 4 then
+			return false
+		end
+		for i = 1, n do
+			if type(v[i]) ~= "number" then
+				return false
+			end
+		end
+		return true
 	elseif vt == "table" or vt == "auto" or vt == "concat" then
 		if tv == "table" then
 			--a table shows its numbers, text and true or false (see formattable), so it needs one of those
@@ -3932,7 +4394,7 @@ local function suggestions(text, vt, localasset)
 	if (vt == "text" or vt == "concat") and not localasset then
 		return templatesuggestions(text)
 	end
-	if not localasset and vt ~= "image" and vt ~= "table" then
+	if not localasset and vt ~= "image" and vt ~= "table" and vt ~= "colour" then
 		local before, partial = animtoken(text, vt)
 		if before then
 			return animsuggestions(before, partial)
@@ -4055,6 +4517,10 @@ local function typingtarget()
 	local g = guielements["customhudgroup"]
 	if g and g.active and g.inputting then
 		return "customhudgroup"
+	end
+	local cv = guielements["customhudcolvar"]
+	if cv and cv.active and cv.inputting then
+		return "customhudcolvar"
 	end
 	return nil
 end
@@ -4286,6 +4752,8 @@ acupdate = function(dt)
 		local vt = "concat"
 		if target == "customhudgroup" then
 			vt = "group"
+		elseif target == "customhudcolvar" then
+			vt = "colour" --(lists of 3 or 4 numbers)
 		end
 		local localasset = false
 		if target == "customhudvalue" then
@@ -4834,7 +5302,11 @@ function customhud_editordraw()
 			else
 				love.graphics.setColor(255, 255, 255)
 			end
-			label(l[1], 10-(ED.hscroll or 0), l[2]-scroll+slideoffset(l[2]))
+			local key = l[1]
+			if key == "rgba" and guielements["customhudcolourvar"].var then
+				key = "value" --(the colour's row holds the variable instead of its numbers)
+			end
+			label(key, 10-(ED.hscroll or 0), l[2]-scroll+slideoffset(l[2]))
 		end
 		love.graphics.setColor(255, 255, 255)
 		for _, g in ipairs(ED.glyphs) do
@@ -4874,6 +5346,14 @@ function customhud_editordraw()
 		guielements["customhudmaxdigits"]:draw()
 		guielements["customhuddefault"]:draw()
 		guielements["customhudstep"]:draw()
+		if guielements["customhudcolourvar"].var then
+			guielements["customhudcolvar"]:draw()
+		else
+			for _, name in ipairs(COLOURINPUTS) do
+				guielements[name]:draw()
+			end
+		end
+		guielements["customhudcolourvar"]:draw()
 
 		--each offset row: its amount only shows for the ways that use one
 		love.graphics.push() --(graphicsalphamult goes back at the pop, see accessibility.lua)
@@ -4915,6 +5395,7 @@ function customhud_editordraw()
 		guielements["customhudtostring"]:draw()
 		love.graphics.pop()
 		love.graphics.setColor(255, 255, 255)
+		guielements["customhudcolourof"]:draw() --(under type and align, so it's drawn before them)
 		love.graphics.push()
 		if ED.editing then
 			graphicsalphamult = graphicsalphamult*0.5

@@ -398,7 +398,8 @@ All notable releases and updates to **Legendary Edition** are documented here.
 A mappack can now have its own HUD. It's set up in `hudlayout.json`, in the mappack's folder next to its maps and `settings.txt`, and its pictures go in the mappack's `hud` folder.
 
 * Without `hudlayout.json` (or with one that has no elements), the default HUD shows, the same as before.
-* By default the custom HUD takes the place of the default HUD's name, score, coins, world and time. Collectables, keys, health and the neurotoxin timer still show under it.
+* By default the custom HUD takes the place of the default HUD's name, score, coins, world and time, and of the multiplayer HUD (every player's lives, health, keys and knockouts along the top). Collectables, keys, health and the neurotoxin timer still show under it.
+  * Before this, the multiplayer HUD was still drawn under the custom HUD in multiplayer, on top of whatever the custom HUD put there.
 * The custom HUD follows everything the default HUD does: **hud visible**, **hud outline** (and **HUD outline** in accessibility), splitscreen and the levelscreen. It's also behind the main menu while the mappack is selected.
 * The daily challenge and the minigames always use their own HUD.
 * A `hudlayout.json` or `hud/quads.json` with an error in it shows a red notice instead of crashing. A broken `hudlayout.json` uses the default HUD, and a broken `quads.json` draws every picture whole.
@@ -418,7 +419,7 @@ It can be written in three ways:
 }
 ```
 
-* `replacedefault`: `true` (the default) leaves out the default HUD's name, score, coins, world and time. `false` draws the custom HUD on top of the default one.
+* `replacedefault`: `true` (the default) leaves out the default HUD's name, score, coins, world and time, and the multiplayer HUD. `false` draws the custom HUD on top of the default one, multiplayer HUD included.
 * `hideextras`: `true` also leaves out the collectables, keys, health and the neurotoxin timer.
 * `elements`: what's drawn, in order, so later elements are drawn on top of earlier ones.
 * `groups`: the settings of the groups elements can be in (see **Groups** below), by name.
@@ -462,6 +463,7 @@ It can be written in three ways:
   * The method names don't care about capitals, and an unknown method, or one without its amount, leaves the value as it is.
   * More than one offset goes in a list of offsets, done one after another: `[["multiply", 2], ["add", 1], "abs"]` doubles the value, adds 1, then takes off its minus sign. Each one is written any of the ways above. A list counts as a list of offsets once there's a list in it, so `["multiply", 2]` and `[2, "multiply"]` are still one offset.
   * **Concat:** with the `"string"` type, or `tostring`, the offsets put the text of other values around the value's text instead. A concat is `["concat", {"text": "..."}, where]`: the text is shown exactly as it's written, with its `<var=key>` and `<animnumber=name>` tags put in, and `where` is `"start"` (before the value), `"end"` (after it, and the default) or `"both"` (before and after it). For example, `["concat", {"text": "'s lives: <var=mariolives[1]>"}, "end"]` on `<var=mariocharacter[1]>` shows `mario's lives: 4`.
+    * A concat's text can have a colour of its own: `{"text": "...", "color": [255, 0, 0]}`, written the same way as the element's `color` (see **Colours** below). Without one, it's in the element's colour.
     * Concats are done one after another, the same as number offsets, so a later `"start"` goes in front of an earlier one.
     * In a concat's text, a tag's number gets the element's digits and rounding, the same as the value, a table the way the `"table"` type shows it, and text as it is. A variable that doesn't exist, or is `false`, puts in nothing, and an animation number that isn't set yet puts in `0`.
     * Earlier v1.6.0 layouts could have a variable key in place of the text: `["concat", "playername", "end"]` or `["concat", ["mariolives", 1], "end"]`. Those still work, and the Course Maker shows them as `<var=...>` tags, so the next save writes them as text.
@@ -470,7 +472,7 @@ It can be written in three ways:
     * Number offsets and concats can both be in the same list. Only the concats are used while the value is a string (the `"string"` type or `tostring`) or an image, and only the number offsets otherwise.
     * **Images:** an image's offsets are always concats, and their text is drawn beside the picture instead of being joined to a text: `"start"` on its left, `"end"` on its right and `"both"` on both sides. So `<image>*<coin count>` is an image element with `["concat", {"text": "*<var=mariocoincount>"}, "end"]`, and draws the picture with `*12` right after it.
       * The text is centred up and down on the picture, and touches it with no gap (put a space in the text for one).
-      * It's drawn the way a text element is: in the element's `color`, or the HUD colour without one, with its `outline` (or **hud outline**), and at its `size`, the same as the picture's scale. `align` doesn't line it up on its own: it moves the picture and both texts together (see `align` below).
+      * It's drawn the way a text element is: in the concat's own `color`, or the element's `color`, or the HUD colour without either, with its `outline` (or **hud outline**), and at its `size`, the same as the picture's scale. `align` doesn't line it up on its own: it moves the picture and both texts together (see `align` below).
       * Tags in it work the same as in any concat, with the element's `tags` settings, and the **edit** dropdown lists them.
       * It only shows while the picture does (the value's picture, or the `default` one).
       * The element's place, for its group's shape and the Course Maker's red frame, covers the picture and both texts.
@@ -519,7 +521,8 @@ A few more fields, which the Course Maker keeps but doesn't show:
   * Without an `anchor`, a text works the same as before: its top sits on `position`'s y, and `align` places it sideways.
   * Its group's shape, and the Course Maker's red frame, go by where the anchored text really is.
   * Before this, `anchor` did nothing on text.
-* `color`: `[r, g, b]`, from 0 to 255. Text uses the mappack's HUD colour by default, and images are drawn as they are.
+* `color`: the element's colour (see **Colours** below). Text uses the mappack's HUD colour without one, and images are drawn as they are.
+* `imagecolor`: images only, the picture's own colour, written the same way. Without one, the picture takes the element's `color`, and without that it's drawn as it is. The picture's concat texts never take it.
 * `size`: how big text is, or how much an image is scaled. 1 by default.
 * `outline`: `true` or `false`, to outline this text or not, whatever **hud outline** says.
 * `showif`: a variable key (or an animation number tag). The element is only drawn while it exists and isn't `false`, `0` or empty. For example, `"showif": "objects.player.1.key"` only shows a key counter while you have a key.
@@ -528,7 +531,7 @@ A few more fields, which the Course Maker keeps but doesn't show:
 * A text with more than one line (a table, one item a line) is drawn a line at a time, 10 pixels apart (times `size`). With `align`, each line is lined up on its own: `"center"` centres every line on `position`, and `"right"` ends every line there.
 * `keyseparator`: what goes between a table's keys and their values. `:` by default.
 * `group`: the name of the group the element is in (see **Groups** below).
-* `tags`: settings of their own for the tags in the element's texts (a text type's value, and its concats' texts), so each `<var=...>` and `<animnumber=...>` in them can be shown its own way. It's a table by tag, and each tag can have `valueoffset` (number offsets), `mindigits`, `maxdigits`, `default` and `round`, which work the same as the element's, on that tag's value:
+* `tags`: settings of their own for the tags in the element's texts (a text type's value, and its concats' texts), so each `<var=...>` and `<animnumber=...>` in them can be shown its own way. It's a table by tag, and each tag can have `valueoffset` (number offsets), `mindigits`, `maxdigits`, `default` and `round`, which work the same as the element's, on that tag's value, and `color`, the tag's own colour:
 
   ```json
   {
@@ -547,6 +550,17 @@ A few more fields, which the Course Maker keeps but doesn't show:
   * A `default` shows when the tag's value doesn't exist: a variable that isn't there, or an animation number that isn't set. Without one, a variable shows nothing and an animation number shows `0`, the same as a tag without settings.
   * Tags don't have a `prefix` or `suffix` any more: write the text around the tag instead. An older layout's tag `prefix` and `suffix` are moved into the text when it loads, around every use of that tag (in a `"text"` value and in every concat's text), and taken out of the tag's settings. `"coins <var=mariocoincount>"` with a tag `prefix` of `*` becomes `"coins *<var=mariocoincount>"`, so it still shows `coins *07`. The one difference is that the moved text now shows even when the tag has nothing to show. A tag with no settings left is taken out of `tags`.
   * A tag's offsets are always number offsets.
+  * A tag's `color` (see **Colours** below) goes over the colour of the text it's in: the element's, or its concat's. A tag with only a `color` still gets the element's digits and rounding (or its concat's value's), the same as a tag without settings.
+
+**Colours**
+
+Each part of an element can have a colour of its own: the element itself (`color`), an image's picture (`imagecolor`), each concat's text (its `color`, next to its `text`) and each tag (its `color`, in `tags`). They're all written one of two ways:
+
+* Its own numbers: `[r, g, b, a]`, each from 0 to 255. Every part that's left out (or isn't a number) is 255, so `[255, 0, 0]` is solid red and `[null, 128]` is a light pink. Numbers under 0 or over 255 are kept inside that range. A colour with no numbers at all counts as no colour.
+* A variable: a whole `<var=key>` tag, like `"<var=mariocolors[1][1]>"` (player 1's first colour), or a key written as a list, `["mariocolors", 1, 1]`. Its value has to be a list of 3 or 4 numbers, `[r, g, b]` or `[r, g, b, a]` (a left out `a` is 255), and it's read every frame, so the colour changes as the variable does. A variable that isn't there, or holds anything else (a number, a text, a list of 2), counts as no colour.
+
+Without a colour of its own, each part takes the colour of what it's in: a tag takes its concat's (or the element's), a concat takes the element's, and the element takes the HUD colour (text) or none (a picture, drawn as it is). The **Low time warning** on `<var=mariotime>` only replaces the element's colour, so a tag or concat with a colour of its own keeps it. Before this, only the element had a colour, and only as `[r, g, b]` (an `a` was already read, but nothing said so).
+
 
 A text showing `<var=mariotime>` (or `<var=hudtime>`) turns red and pulses with **Low time warning** (accessibility), the same as the default HUD's timer.
 
@@ -709,7 +723,15 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
     * Up and Down jump straight to the next suggestion, scrolling the list just enough to show it.
     * While the list scrolls under the mouse, the suggestion under it becomes the highlighted one.
   * The highlight glides to where its suggestion is and fades in and out, the same as in a dropdown, so it trails a little behind while the list scrolls.
-* Under **pos** are the element's group and that group's settings:
+* Under **pos** is the element's colour:
+  * **color** picks which part the colour fields are for: **element** (the default), **picture** for an image, **concat 1**, **concat 2** and so on for every concat row with something in it (with the **string** or **image** type, or **convert to string**), and every tag of the element, the same ones the **edit** dropdown lists. Picking another element goes back to **element**, and so does taking away the part the fields were for (deleting its concat row, say). Its labels are the existing `"element"` key and the new `"picture"` and `"concat"` keys in the language files, translated into every language the game has.
+  * **variable color**, under it at the left edge, picks how the colour is written. Its label is the new `"variable color"` key, translated into every language the game has.
+  * Unticked, the row under it is **rgba**: four fields for red, green, blue and alpha, from 0 to 255. A field left empty is 255 (once any of them has a number), and with all four empty the part has no colour.
+  * Ticked, the row is **value**: one field for the variable, with **autocomplete** that only suggests lists of 3 or 4 numbers (and the tables that lead to them, like `mariocolors`). Picking one puts it in as a `<var=...>` tag, and a key typed without a tag gets one when it's saved.
+  * Switching between the two keeps what's in the other kind's fields until the next part or element is picked.
+  * A colour that's only looked at isn't rewritten: an `[r, g, b]` from the file stays `[r, g, b]` until one of the fields is changed. Then it's saved as `[r, g, b, a]`.
+  * A concat row's colour stays with its row: taking out a row above it moves the colour up with it.
+* Under the colour are the element's group and that group's settings:
   * **group** is the element's `group`. It has **autocomplete** too: every group name there is (every group with settings, and every group an element is in), with how many elements are in each in grey. With nothing typed, it lists them all. Picking one puts it in.
   * **shape**, **anchor** (**left**, **center** or **right**, under **shape**), **heading** and **padding** (w and h, after the `x`) are the group's, not the element's, so every element in the group shares them: changing them changes the group's shape around all of them. Typing another group name fills them with that group's settings.
   * **anchor** is the side a long heading widens the shape from (see **Groups** above). It never moves the elements.
@@ -718,7 +740,7 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
   * **group** and the group's settings are greyed out while a tag is being edited, like the element's other fields.
   * Their labels are the new `"group"`, `"shape"`, `"anchor"`, `"heading"` and `"padding"` keys in the language files, translated into every language the game has.
 * Changes show straight away, in the preview and in the course behind the editor. Nothing is written until **save hud** is pressed. A red `*` next to it means there are unsaved changes.
-* **hide default hud** is `replacedefault`.
+* **hide default hud** is `replacedefault`. With it ticked, the multiplayer HUD is left out too.
 * **open folder** opens the mappack's `hud` folder, and makes it if it isn't there.
 * **refresh data** reads `hudlayout.json` and `quads.json` again and loads every picture again, so changes made outside the game show up. Unsaved changes are dropped. Like the other **refresh data** buttons, it fades the screen to black and shows a "refreshing custom hud data..." overlay while it works (only the `disabletransitions` nitpick skips the fade), then a "Refreshed custom hud data" notice. The overlay is translated into every language the game has.
 * The preview shows the whole screen exactly as the Course Maker shows the course behind its panel, where the camera is. The game draws it the same way it draws the course itself, so everything that's on the editor's map is in it: the custom background and foreground, background tiles, tiles, coin blocks, coins, animated tiles and foreground tiles, every entity's icon and every custom enemy's preview (with its red fill), tracks, players, enemies and every other object, and the HUD.
@@ -758,7 +780,7 @@ For anyone working with the HUD code:
 * The Course Maker's concat rows are the GUI elements `customhudconcat<i>` (the entry) and `customhudconcatat<i>` (start, end or both), next to each row's number elements. A row shows one kind or the other, and its **x** moves to the end of the kind that shows. `customhud_editor.offsetmode` is `"number"` or `"concat"`. `customhud_tostringavailable()` says whether **convert to string** can be used. The autocomplete's entry is `customhud_editor.ac.target`.
 * `customhud_applyoffset(n, valueoffset)` does every offset in a valueoffset to a number, one after another. `customhud_offsetlist(valueoffset)` gives them as a list of `{method, amount}`, and `customhud_makeoffset(list)` turns such a list back into a valueoffset, the shortest way. `customhud_offsetspec(offset)` gives one offset's method and amount, and `customhud_offsetunary(method)` says whether a method works without an amount. `CUSTOMHUD_OFFSETS` lists the methods in the order the Course Maker shows them.
 * The Course Maker's offset rows are the GUI elements `customhudoffsetmethod<i>`, `customhudoffset<i>` and `customhudoffsetx<i>`, made and removed as rows come and go. `customhud_addoffset()` adds a row, `customhud_removeoffset(i)` takes row `i` out, and `customhud_offsetamountused(i)` says whether row `i`'s amount is used.
-* `customhud_concatisliteral(key)` says whether a concat's key is a text of its own (`{text = "..."}`). In the Course Maker, `concatkey(text)` turns an entry into one, always as text, and `concatentrytext(key)` turns it back (an older variable key comes back as a `<var=...>` tag).
+* `customhud_concatisliteral(key)` says whether a concat's key is a text of its own (`{text = "..."}`, with a `color` or not). In the Course Maker, `concatkey(text)` turns an entry into one, always as text, and `concatentrytext(key)` turns it back (an older variable key comes back as a `<var=...>` tag).
 * `customhud_tagcanon(tag, inner)` gives a tag the way it's kept in `tags`, `customhud_tagsettings(element, canon)` gives a tag's settings (or `nil`), and `customhud_tagsin(element)` lists every tag of an element, the way the **edit** dropdown does. `CUSTOMHUD_TAGFIELDS` lists the fields a tag's settings can have. In the Course Maker, `customhud_editor.editing` is the tag being edited (`nil` for the element), and the formatting fields go through `fillformatting(t)` and `readformatting(t, textdefault)`, with `t` the element or the tag's settings.
 * `customhud_template(element, s, digits)` puts the `<var=key>` and `<animnumber=name>` tags in a text, with the element's digits and rounding on their numbers when `digits` is `true` (the text type) and as they are otherwise (a concat's text). `customhud_animtext(element, s)` is `customhud_template(element, s, true)`. `customhud_varkey(s)` gives the key in a whole `<var=key>` tag (or `nil`), and `customhud_tagkey(text)` turns a tag's key text into a key. `customhud_lookup` reads a whole `<var=key>` too.
 * In the suggestions, `templatesuggestions(text)` works out what to suggest for a text of its own. Every variable suggestion (there and in the value field) has `template` set, so `applysuggestion` puts it in as a closed `<var=...>` tag after its `before`, and its `strip` is what's taken off the text after the cursor (the rest of a tag, word or key). `customhud_editor.ac.cursor` is where the cursor was when the suggestions were worked out.
@@ -767,6 +789,13 @@ For anyone working with the HUD code:
 * The element picker's entries come from `elementlabels()`, which uses `elementname(el)` (the element's `name`, or `nil` when it's missing or only spaces) and falls back to the `"element"` key. The name field is the GUI element `customhudname`, one of `INPUTS`, `FIELDS` and `ELEMENTONLY`, filled by `fillfields` and read by `readfields`.
 * `customhud_save()` writes `hudlayout.json` with its fields in a fixed order, starting with `name`. Fields starting with `_` (like the `_bounds` the preview uses) are never written.
 * `customhud_editorload()`, `customhud_editoractivate()`, `customhud_editorupdate(dt)`, `customhud_editordraw()`, `customhud_editormousepressed(x, y, button)` and `customhud_filedropped(file)` run the Course Maker tab.
+* `drawmultiHUD()` in `game.lua` does nothing while `customhud_replacesdefault()` is `true`. That covers the shared screen and splitscreen, which both draw it through `drawmultiHUD()`.
+* `customhud_colour(spec)` turns a colour setting into `{r, g, b, a}`, or `nil` without one, and `customhud_colourisvariable(spec)` says whether it's a variable's (a text, or a list whose first part is a name). `colour(el, fallback)` and `picturecolour(el)` give an element's text and picture colours.
+* While an element is drawn, `runcolours` holds the colours of its parts, and the text `customhud_text` gives carries marks for them: `COLOURON` (`\1`), the colour's place in `runcolours`, `COLOURMID` (`\2`), the text, then `COLOUROFF` (`\3`). `colourwrap(c, s)` puts them around a concat's or tag's text. They nest, and `COLOUROFF` goes back to the colour before it. Outside `customhud_drawelement`, `runcolours` is `nil` and no marks are put in, so everything else gets plain text.
+* `textlines(s, size)` takes the marks out and gives every line as `{runs = {{text, colour}, ...}, len = characters}`, with the colour carried from one line to the next. `drawtextline(line, lx, ly, size, base, outlined)` draws each run in its colour (`base` for one without), only the characters that can be on the screen, with every run's outline drawn before any of their text.
+* `tagformats(set)` says whether a tag's settings change how its value is shown. `customhud_template` gives a tag with only a `color` the element's digits, the same as one without settings.
+* In the Course Maker, `colourtargets(el)` lists the parts the colour fields can be for, as `{id, label}`: `"element"`, `"picture"`, `"concat:<row>"` and each tag's canon. `customhud_editor.colourof` is the one they're for, `getcolourspec` and `setcolourspec` read and write its colour, and `fillcolour(el)`, `readcolour(el)` and `updatecolour(el)` keep the fields and the part in step. `updatecolour` runs before `readfields`, so a concat row's colour is in `customhud_editor.concatcolours[row]` by the time `readoffsets` builds the row's concat. `filloffsets` fills it and `customhud_removeoffset` moves it up with the rows.
+* The colour fields are the GUI elements `customhudcolourof` (the part), `customhudcolourvar` (variable color), `customhudcolr`, `customhudcolg`, `customhudcolb` and `customhudcola` (`COLOURINPUTS`) and `customhudcolvar` (the variable, with the suggestions' `"colour"` type in `accepts`).
 * `drawpreviewworld(bg)` draws the course behind the preview. It runs `game_draw()` itself on a canvas of its own (`previewcanvas`, the size of the screen, cleared to the sky colour `bg`) and gives the canvas back, which `customhud_editordraw()` then draws shrunk into the preview.
   * While it runs, `editor_draw` is swapped for an empty function, so the Course Maker's panel (and this tab with it) isn't drawn into its own preview, and `graphicsalphamult` is 1, so the panel's fades are only put on the finished canvas.
   * On a canvas of its own, the scissors the course sets for itself (offset entity icons, for example) stay on the course instead of cutting the panel.

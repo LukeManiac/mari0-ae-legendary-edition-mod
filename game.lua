@@ -4798,7 +4798,10 @@ function drawHUD()
 end
 
 function drawmultiHUD()
-	--multiplayer hud
+	--multiplayer hud. A mappack's custom HUD that takes the default HUD's place (customhud.lua) takes this one's too
+	if customhud_replacesdefault() then
+		return
+	end
 	local properprintfunc = properprintF
 	if hudoutlined() then
 		properprintfunc = properprintFbackground
