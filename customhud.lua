@@ -4386,10 +4386,58 @@ local function groupsuggestions(text)
 	return starts
 end
 
+--the element's value as a suggestion for the colour's variable field, or nil when the value isn't a variable (a whole
+--<var=...> tag, or a key written as a list). It's offered whatever the variable holds, with "value" in grey next to it,
+--while nothing is typed or what's typed is the start of it (or, from 2 letters on, anywhere in it). Picking it puts the
+--value's tag in, in place of what's in the field
+local function valuesuggestion(text)
+	local el = selectedelement()
+	if not el or el.value == nil then
+		return nil
+	end
+	local tag = valuetext(el)
+	if type(el.value) ~= "table" and customhud_varkey(el.value) == nil then
+		return nil --(a text of its own, or an animation number)
+	end
+	local key = customhud_varkey(tag)
+	if key == nil then
+		return nil --(an empty list)
+	end
+	local keytext = type(key) == "table" and customhud_keytext(key) or tostring(key)
+	tag = "<var=" .. keytext .. ">" --(the tag as it's kept: "var" in lowercase, no spaces around the key)
+	local typed = text:match("^%s*(.-)%s*$"):lower()
+	local inner = typed:match("^<var=(.*)$") or typed
+	local tl, kl = tag:lower(), keytext:lower()
+	if typed == tl then
+		return nil --(already typed in full)
+	end
+	local match = typed == "" or tl:sub(1, #typed) == typed or kl:sub(1, #inner) == inner
+		or (#inner >= 2 and kl:find(inner, 1, true) ~= nil)
+	if not match then
+		return nil
+	end
+	return {text = tag, pv = TEXT["value"] or "value"}
+end
+
 local function suggestions(text, vt, localasset)
 	local items = {}
 	if vt == "group" then
 		return groupsuggestions(text)
+	end
+	if vt == "colour" then
+		--the element's value comes first, then the variables that hold colours
+		local lead, rest = text:match("^(%s*)(.*)$")
+		local inner = rest:match("^<[vV][aA][rR]=([^<>]*)$")
+		if inner then
+			items = astags(keysuggestions(inner, vt), lead, INTAG)
+		else
+			items = astags(keysuggestions(rest, vt), lead, INKEY)
+		end
+		local v = valuesuggestion(text)
+		if v then
+			table.insert(items, 1, v)
+		end
+		return items
 	end
 	if (vt == "text" or vt == "concat") and not localasset then
 		return templatesuggestions(text)
