@@ -2561,8 +2561,9 @@ customhud_editor = {
 	--the column shows from viewleft (inside the panel's border), and the sideways scrollbar runs from hbarx (where the
 	--labels start) to hbarright (just before the scrollbar on the right)
 	viewleft = 7, hbarx = 10, hbarright = 208,
-	--column widths for creator mode (preview off: full width) and preview mode (narrow left column)
-	creatorright = 370, creatorbarx = 374, creatorviewright = 373, creatorhbarright = 370,
+	--column widths for creator mode (preview off: full width) and preview mode (narrow left column).
+	--creator widths stay inside the panel so the horizontal scrollbar ends before the vertical one and the frame
+	creatorright = 360, creatorbarx = 364, creatorviewright = 363, creatorhbarright = 360,
 	previewright = 208, previewbarx = 212, previewviewright = 211, previewhbarright = 208,
 	offsetrows = 0, --how many offset rows there are (always at least 1 once the tab has loaded)
 	--the colour fields: which part of the element they colour ("element", "picture", "concat:<row>" or a tag), and
@@ -4334,7 +4335,9 @@ function customhud_refresh()
 	notice.new("Refreshed custom hud data", nil, 2)
 end
 
---applies the column width and which bottom controls show for the current previewmode
+--applies the column width and which bottom controls show for the current previewmode.
+--preview mode hides the whole element editor (fields, scrollbars, element picker) and only keeps the
+--preview, open folder, refresh data, hide default hud, and the mode toggle
 function customhud_applypreviewlayout()
 	if ED.previewmode then
 		ED.right = ED.previewright
@@ -4352,9 +4355,12 @@ function customhud_applypreviewlayout()
 		guielements["customhudscroll"].basex = ED.barx
 	end
 	if guielements["customhudhscroll"] then
-		guielements["customhudhscroll"].width = math.max(1, ED.hbarright - ED.hbarx)
+		--keep the track inside the column so it never runs under the vertical bar or past the panel
+		local track = math.max(1, math.min(ED.hbarright, ED.barx - 4) - ED.hbarx)
+		guielements["customhudhscroll"].width = track
+		guielements["customhudhscroll"].x = ED.hbarx
+		guielements["customhudhscroll"].basex = ED.hbarx
 	end
-	--bottom controls: creator mode has save + local asset + hide default; preview mode has open folder + refresh data
 	local save = guielements["customhudsave"]
 	local localcb = guielements["customhudlocal"]
 	local replace = guielements["customhudreplace"]
@@ -4365,41 +4371,46 @@ function customhud_applypreviewlayout()
 		return
 	end
 	if ED.previewmode then
+		--preview mode: no editor fields, no save/local; open folder + refresh data + hide default on the bottom left
 		save.active = false
 		localcb.active = false
-		replace.active = false
 		openf.active = true
 		refresh.active = true
-		--open folder and refresh data sit where save/local used to, on the left of the bottom bar
+		replace.active = true
 		openf.x, openf.basex, openf.y, openf.basey = 10, 10, 201, 201
-		refresh.x, refresh.basex, refresh.y, refresh.basey = 10 + openf.width + 8, 10 + openf.width + 8, 201, 201
+		local refreshx = 10 + openf.width + 8
+		refresh.x, refresh.basex, refresh.y, refresh.basey = refreshx, refreshx, 201, 201
+		--hide default hud sits just aside the refresh data button
+		local replacex = refreshx + refresh.width + 12
+		replace.x, replace.basex, replace.y, replace.basey = replacex, replacex, 204, 204
 	else
+		--creator mode: save + local asset; hide default stays in preview mode only
 		save.active = true
-		--local asset and hide default only while an element is selected (activate sets local; we keep that)
 		local has = (ED.selected > 0 and selectedelement() ~= nil)
 		localcb.active = has
-		replace.active = true
+		replace.active = false
 		openf.active = false
 		refresh.active = false
 		save.x, save.basex, save.y, save.basey = 10, 10, 201, 201
-		--local asset after the red unsaved *, then hide default next to it
 		local localx = save.x + save.width + 7 + 16
 		localcb.x, localcb.basex, localcb.y, localcb.basey = localx, localx, 204, 204
-		local replacex = localx + 8 + 8 * utf8.len(TEXT["local asset"] or "local asset") + 16
-		replace.x, replace.basex, replace.y, replace.basey = replacex, replacex, 204, 204
 	end
 	--toggle always at the bottom right of the custom HUD panel
 	local togglelabel = ED.previewmode and (TEXT["edit hud"] or "edit hud") or (TEXT["preview hud"] or "preview hud")
 	toggle.text = togglelabel
-	toggle:updatePos()
+	if toggle.updatePos then
+		toggle:updatePos()
+	end
 	local togglew = toggle.width or (utf8.len(togglelabel) * 8 + 6)
 	toggle.x = math.max(10, 390 - togglew)
 	toggle.basex = toggle.x
 	toggle.y, toggle.basey = 201, 201
 	toggle.active = true
-	--reflow the left column for the new width
-	layout()
-	placeall()
+	--reflow the left column for the new width (only useful in creator mode)
+	if not ED.previewmode then
+		layout()
+		placeall()
+	end
 end
 
 function customhud_togglepreview()
@@ -4677,6 +4688,30 @@ end
 --texttabtab runs this when the custom hud tab opens (everything else was switched off before it)
 function customhud_editoractivate()
 	local has = (ED.selected > 0 and selectedelement() ~= nil)
+	guielements["customhudreplace"].var = customhud.replacedefault
+	guielements["savecustomtext"].active = false
+	--save / local asset vs open folder / refresh data / hide default, and the column width
+	customhud_applypreviewlayout()
+	if ED.previewmode then
+		--preview mode: hide the whole element editor; only the preview and bottom controls stay
+		local editorbits = {
+			"customhudelement", "customhudadd", "customhudremove", "customhudup", "customhuddown",
+			"customhudscroll", "customhudhscroll", "customhudoffsetadd", "customhudifand", "customhudifor",
+		}
+		for _, name in ipairs(editorbits) do
+			if guielements[name] then
+				switchoff(guielements[name])
+			end
+		end
+		for _, name in ipairs(FIELDS) do
+			if guielements[name] then
+				switchoff(guielements[name])
+			end
+		end
+		updateoffsetfields(false)
+		COND.updateconditionfields(false)
+		return
+	end
 	guielements["customhudelement"].active = has
 	guielements["customhudadd"].active = true
 	guielements["customhudremove"].active = has
@@ -4690,14 +4725,7 @@ function customhud_editoractivate()
 	guielements["customhudscroll"].active = has and tabscrollrange() > 0
 	updatetabhbar()
 	guielements["customhudhscroll"].active = has and tabhscrollrange() > 0
-	guielements["customhudreplace"].var = customhud.replacedefault
-	guielements["savecustomtext"].active = false
-	--save / local asset / hide default vs open folder / refresh data, and the column width
-	customhud_applypreviewlayout()
-	--local asset only while an element is selected, and only in creator mode
-	if not ED.previewmode then
-		guielements["customhudlocal"].active = has
-	end
+	guielements["customhudlocal"].active = has
 end
 
 --whether a point (screen pixels) is on the part of the left column that scrolls
@@ -6264,6 +6292,8 @@ function customhud_editordraw()
 	local cx = ED.cx or 70
 	local has = selectedelement() ~= nil
 
+	--preview mode only draws the preview and the bottom controls; the element editor stays hidden
+	if not ED.previewmode then
 	guielements["customhudadd"]:draw()
 	guielements["customhudremove"]:draw()
 	guielements["customhudup"]:draw()
@@ -6456,7 +6486,7 @@ function customhud_editordraw()
 		if ED.editing then
 			graphicsalphamult = graphicsalphamult*0.5
 		end
-		if not ED.previewmode and guielements["customhudlocal"].active then
+		if guielements["customhudlocal"].active then
 			guielements["customhudlocal"]:draw()
 		end
 		love.graphics.pop()
@@ -6464,16 +6494,17 @@ function customhud_editordraw()
 		love.graphics.setColor(127, 127, 127)
 		properprintF(TEXT["no elements yet:\npress + to add one"], 10*scale, 75*scale)
 	end
+	end --not previewmode: element editor
 
-	--bottom bar: creator mode shows save + hide default; preview mode shows open folder + refresh data
+	--bottom bar: creator mode has save + local asset; preview mode has open folder + refresh data + hide default
 	if ED.previewmode then
 		guielements["customhudopenfolder"]:draw()
 		guielements["customhudrefresh"]:draw()
-	else
-		guielements["customhudsave"]:draw()
 		if guielements["customhudreplace"].active then
 			guielements["customhudreplace"]:draw()
 		end
+	else
+		guielements["customhudsave"]:draw()
 		if ED.dirty then
 			love.graphics.setColor(255, 127, 127)
 			properprintF("*", (guielements["customhudsave"].x+guielements["customhudsave"].width+12)*scale, 205*scale)
