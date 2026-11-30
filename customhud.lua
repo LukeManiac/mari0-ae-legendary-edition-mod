@@ -1696,14 +1696,17 @@ function customhud_conditionsmet(spec)
 	if #rows == 0 then
 		return true
 	end
-	--rebuild a token stream with the open/close counts the rows carry, then evaluate with a small recursive parser
+	--rebuild a token stream with the open/close counts the rows carry, then evaluate with a small recursive parser.
+	--Order for each row must be: join (if any), then its opens, then the row, then its closes.
+	--Emitting opens before the join put the join inside the parentheses, which broke groups that start on a joined row
+	--(e.g. (a and b) or (c and d) became (a and b) ( or c and d)).
 	local tokens = {}
 	for i, row in ipairs(rows) do
-		for _ = 1, row.open or 0 do
-			tokens[#tokens+1] = "("
-		end
 		if i > 1 then
 			tokens[#tokens+1] = row.join or "and"
+		end
+		for _ = 1, row.open or 0 do
+			tokens[#tokens+1] = "("
 		end
 		tokens[#tokens+1] = row
 		for _ = 1, row.close or 0 do
@@ -1740,17 +1743,18 @@ function customhud_conditionsmet(spec)
 		local v = parse_primary()
 		while peek() == "and" do
 			take()
-			v = parse_primary() and v
+			--evaluate left-to-right and keep a pure boolean so later ors/ands see true/false only
+			v = v and parse_primary()
 		end
-		return v
+		return v and true or false
 	end
 	function parse_or()
 		local v = parse_and()
 		while peek() == "or" do
 			take()
-			v = parse_and() or v
+			v = v or parse_and()
 		end
-		return v
+		return v and true or false
 	end
 	return parse_or()
 end
