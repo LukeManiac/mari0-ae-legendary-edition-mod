@@ -4686,8 +4686,9 @@ local function label(key, x, y)
 	properprintF(TEXT[key] or key, x*scale, y*scale)
 end
 
---draws the open course where the camera is, the way the screen shows it (custom background, background tiles, tiles
---and coins), in screen coordinates, so the preview's scale fits it into the preview like the HUD
+--the fallback when the whole course can't be drawn (see drawpreviewworld): the open course where the camera is, with
+--only its custom background, background tiles, tiles and coins, in screen coordinates, so the preview's scale fits it
+--into the preview like the HUD
 local function drawpreviewmap()
 	if not (map and mapwidth and mapheight and tilequads) then
 		return
@@ -4740,6 +4741,72 @@ local function drawpreviewmap()
 	love.graphics.setColor(255, 255, 255)
 end
 local safepreviewmap = guarded(drawpreviewmap, true)
+
+--the whole course, the same way the Course Maker shows it behind its panel: the game draws it itself (game_draw), into
+--a canvas the size of the screen, so everything is in it (players, enemies, entity icons, custom enemy previews, tracks,
+--objects, foreground tiles, the custom foreground and the HUD where the game puts it). Drawing on a canvas of its own
+--keeps the scissors the course sets for itself on the course, instead of cutting the panel
+local previewcanvas, previewcanvasw, previewcanvash
+local previewdrawing = false --(game_draw is running for the preview)
+
+local function previewnothing()
+end
+
+local function getpreviewcanvas(w, h)
+	if not previewcanvas or previewcanvasw ~= w or previewcanvash ~= h then
+		previewcanvas = love.graphics.newCanvas(w, h)
+		--shrunk into the preview smoothly, instead of dropping pixels
+		previewcanvas:setFilter("linear", "nearest")
+		previewcanvasw, previewcanvash = w, h
+	end
+	return previewcanvas
+end
+
+--draws the course into the preview's canvas and gives the canvas back, or nil when there's no course to draw. Everything
+--it changes is put back, even when the course errors (the error is then passed on, for guarded's notice)
+local function drawpreviewworld(bg)
+	if previewdrawing or not (game_draw and map and mapwidth and mapheight and tilequads and objects) then
+		return nil
+	end
+	local w = math.max(1, math.ceil(width*16*scale))
+	local h = math.max(1, math.ceil(height*16*scale))
+	local canvas = getpreviewcanvas(w, h)
+	local previous = love.graphics.getCanvas()
+	local depth = love.graphics.getStackDepth()
+	local oldeditordraw = editor_draw
+
+	previewdrawing = true
+	love.graphics.push("all")
+	love.graphics.setCanvas({canvas, stencil = true})
+	love.graphics.origin()
+	love.graphics.setScissor()
+	love.graphics.setShader()
+	love.graphics.setStencilTest()
+	graphicsalphamult = 1 --(the panel's own fades go on the finished canvas, not twice; it goes back at the pop)
+	love.graphics.clear(bg[1], bg[2], bg[3], 255)
+	love.graphics.setColor(255, 255, 255)
+	--the Course Maker's panel (and this tab with it) isn't drawn into its own preview
+	editor_draw = previewnothing
+	local ok, err = pcall(game_draw)
+	editor_draw = oldeditordraw
+	while love.graphics.getStackDepth() > depth+1 do
+		love.graphics.pop()
+	end
+	love.graphics.pop()
+	previewdrawing = false
+	if love.graphics.getCanvas() ~= previous then
+		if previous then
+			love.graphics.setCanvas({previous, stencil = true})
+		else
+			love.graphics.setCanvas()
+		end
+	end
+	if not ok then
+		error(err, 0)
+	end
+	return canvas
+end
+local safepreviewworld = guarded(drawpreviewworld, true)
 
 function customhud_editordraw()
 	local cx = ED.cx or 70
@@ -4897,14 +4964,23 @@ function customhud_editordraw()
 	end
 	love.graphics.setColor(bg)
 	love.graphics.rectangle("fill", 0, 0, width*16*scale, height*16*scale)
-	--the course where the camera is, behind the HUD. If it errors, the HUD is still drawn over the sky colour
-	safepreviewmap()
+	--the whole course where the camera is, with the HUD in it, the same as the Course Maker shows it
+	local canvas = safepreviewworld(bg)
 	love.graphics.setScissor(ED.px*scale, ED.py*scale, ED.pw*scale, ED.ph*scale)
-	love.graphics.setColor(255, 255, 255)
-	if hudvisible then
-		love.graphics.push()
-		drawHUD()
-		love.graphics.pop()
+	if canvas then
+		love.graphics.setColor(255, 255, 255)
+		love.graphics.draw(canvas, 0, 0)
+	else
+		--it can't be drawn: the tiles alone, with the HUD over them. If those error too, the HUD is still drawn over
+		--the sky colour
+		safepreviewmap()
+		love.graphics.setScissor(ED.px*scale, ED.py*scale, ED.pw*scale, ED.ph*scale)
+		love.graphics.setColor(255, 255, 255)
+		if hudvisible then
+			love.graphics.push()
+			drawHUD()
+			love.graphics.pop()
+		end
 	end
 	--the selected element blinks a frame around itself
 	local el = selectedelement()
