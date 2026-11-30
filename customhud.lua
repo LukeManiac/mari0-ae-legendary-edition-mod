@@ -74,7 +74,9 @@
 --                        a text (or number) of its own. The operators are equal, notequal, greater, less,
 --                        greaterequal, lessequal, exists and notexists (the last two have no compare). "=", "==", "!=",
 --                        "~=", ">", "<", ">=" and "<=" work too. and goes before or, the same as in Lua:
---                        a and b or c is (a and b) or c. A row on its own can be the whole of if. See customhud_conditionsmet
+--                        a and b or c is (a and b) or c. "(" and ")" group rows and override that, so
+--                        ["(", a, "or", b, ")", "and", c] is (a or b) and c. A row on its own can be the whole of if.
+--                        See customhud_conditionsmet
 --  separator             tables only: what goes between the items (a new line by default, so each item is on its own line)
 --  keyseparator          tables only: what goes between a key and its value (":" by default)
 --  group                 the name of the group the element is in (see "A group" below)
@@ -1582,24 +1584,36 @@ function customhud_conditionrows(spec)
 		list = {spec} --(a row on its own)
 	end
 	local join = nil
+	local pending_open = 0
 	for _, part in ipairs(list) do
-		local j = COND.conditionjoin(part)
-		if j then
-			join = j
-		elseif COND.isconditionrow(part) then
-			local row
-			if part.operator ~= nil or part.op ~= nil then
-				row = {value = part.value, op = customhud_conditionop(part.operator or part.op), compare = part.compare}
-			else
-				row = {value = part[1], op = customhud_conditionop(part[2]), compare = part[3]}
+		if part == "(" then
+			pending_open = pending_open + 1
+		elseif part == ")" then
+			if #rows > 0 then
+				rows[#rows].close = (rows[#rows].close or 0) + 1
 			end
-			if row.op and not COND.emptycondition(row.value) then
-				if #rows > 0 then
-					row.join = join or "and"
+		else
+			local j = COND.conditionjoin(part)
+			if j then
+				join = j
+			elseif COND.isconditionrow(part) then
+				local row
+				if part.operator ~= nil or part.op ~= nil then
+					row = {value = part.value, op = customhud_conditionop(part.operator or part.op), compare = part.compare}
+				else
+					row = {value = part[1], op = customhud_conditionop(part[2]), compare = part[3]}
 				end
-				rows[#rows+1] = row
+				if row.op and not COND.emptycondition(row.value) then
+					if #rows > 0 then
+						row.join = join or "and"
+					end
+					row.open = pending_open
+					row.close = 0
+					pending_open = 0
+					rows[#rows+1] = row
+				end
+				join = nil
 			end
-			join = nil
 		end
 	end
 	return rows
@@ -1675,26 +1689,70 @@ function customhud_testcondition(row)
 	return false
 end
 
---whether an if list passes (true without any rows). and goes before or: the rows are split into groups at every or,
---and it passes when every row of any one group is true. So a and b or c and d is (a and b) or (c and d)
+--whether an if list passes (true without any rows). and goes before or inside a group: a and b or c and d is
+--(a and b) or (c and d). Parentheses "(" and ")" group rows and override that, so (a or b) and c works
 function customhud_conditionsmet(spec)
 	local rows = customhud_conditionrows(spec)
 	if #rows == 0 then
 		return true
 	end
-	local group = true --(whether every row of the group so far is true)
+	--rebuild a token stream with the open/close counts the rows carry, then evaluate with a small recursive parser
+	local tokens = {}
 	for i, row in ipairs(rows) do
-		if i > 1 and row.join == "or" then
-			if group then
-				return true
-			end
-			group = true
+		for _ = 1, row.open or 0 do
+			tokens[#tokens+1] = "("
 		end
-		if group and not customhud_testcondition(row) then
-			group = false
+		if i > 1 then
+			tokens[#tokens+1] = row.join or "and"
+		end
+		tokens[#tokens+1] = row
+		for _ = 1, row.close or 0 do
+			tokens[#tokens+1] = ")"
 		end
 	end
-	return group
+	local pos = 1
+	local function peek()
+		return tokens[pos]
+	end
+	local function take()
+		local t = tokens[pos]
+		pos = pos + 1
+		return t
+	end
+	local parse_or, parse_and, parse_primary
+	function parse_primary()
+		local t = peek()
+		if t == "(" then
+			take()
+			local v = parse_or()
+			if peek() == ")" then
+				take()
+			end
+			return v
+		end
+		local row = take()
+		if type(row) == "table" and row.op then
+			return customhud_testcondition(row)
+		end
+		return true
+	end
+	function parse_and()
+		local v = parse_primary()
+		while peek() == "and" do
+			take()
+			v = parse_primary() and v
+		end
+		return v
+	end
+	function parse_or()
+		local v = parse_and()
+		while peek() == "or" do
+			take()
+			v = parse_and() or v
+		end
+		return v
+	end
+	return parse_or()
 end
 
 --whether an element is drawn: its showif, then its if rows
@@ -2703,9 +2761,9 @@ local function dropdownfunc(name)
 	end
 end
 
---the names of offset row i's method dropdown, amount input and x button
+--the names of offset row i's method dropdown, amount input, x, up and down
 local function offsetnames(i)
-	return "customhudoffsetmethod" .. i, "customhudoffset" .. i, "customhudoffsetx" .. i
+	return "customhudoffsetmethod" .. i, "customhudoffset" .. i, "customhudoffsetx" .. i, "customhudoffsetup" .. i, "customhudoffsetdown" .. i
 end
 
 --the names of offset row i's concat entry and its start/end/both dropdown. A row shows these instead of its method and
@@ -2716,16 +2774,18 @@ local function concatnames(i)
 	return "customhudconcat" .. i, "customhudconcatat" .. i
 end
 
---every element of offset row i, both kinds, the x last
+--every element of offset row i, both kinds, then x, up and down
 local function rownames(i)
-	local m, a, x = offsetnames(i)
+	local m, a, x, u, d = offsetnames(i)
 	local c, at = concatnames(i)
-	return {m, a, c, at, x}
+	return {m, a, c, at, x, u, d}
 end
 
---the names of if row i's and/or dropdown (rows after the first), value entry, operator dropdown, compare entry and x
+--the names of if row i's and/or dropdown (rows after the first), value entry, operator dropdown, compare entry,
+--x, up, down, open-paren and close-paren
 function COND.ifnames(i)
-	return "customhudifjoin" .. i, "customhudifvalue" .. i, "customhudifop" .. i, "customhudifcompare" .. i, "customhudifx" .. i
+	return "customhudifjoin" .. i, "customhudifvalue" .. i, "customhudifop" .. i, "customhudifcompare" .. i,
+		"customhudifx" .. i, "customhudifup" .. i, "customhudifdown" .. i, "customhudifopen" .. i, "customhudifclose" .. i
 end
 
 --every element of if row i
@@ -2791,9 +2851,9 @@ local function layout()
 	pos.customhudtostring = y+2 --the convert to string checkbox, under the value
 	for i = 1, ED.offsetrows do
 		y = y + 14
-		local m, a, x = offsetnames(i)
+		local m, a, x, u, d = offsetnames(i)
 		local c, at = concatnames(i)
-		pos[m], pos[a], pos[x] = y+1, y, y
+		pos[m], pos[a], pos[x], pos[u], pos[d] = y+1, y, y, y, y
 		pos[c], pos[at] = y, y+1
 		if i == 1 then
 			labels[#labels+1] = {"offset", y+2, true}
@@ -2812,8 +2872,9 @@ local function layout()
 	ED.ifrowy = {}
 	for i = 1, ED.ifrows or 0 do
 		y = y + 14
-		local j, v, o, c, x = COND.ifnames(i)
+		local j, v, o, c, x, u, d, op, cl = COND.ifnames(i)
 		pos[j], pos[v], pos[o], pos[c], pos[x] = y+1, y, y+1, y, y
+		pos[u], pos[d], pos[op], pos[cl] = y, y, y, y
 		ED.ifrowy[i] = y
 		if i == 1 then
 			labels[#labels+1] = {"if", y+2, nil, true}
@@ -2885,7 +2946,7 @@ local function contentright()
 	end
 	r = math.max(r, (ED.colourright or 0) + 3) --(the four colour numbers)
 	if (ED.ifrows or 0) > 0 then
-		r = math.max(r, (ED.ifxx or 0) + 13) --(an if row's x)
+		r = math.max(r, (ED.ifdownx or ((ED.ifxx or 0)+28)) + 13) --(an if row's down arrow)
 	end
 	return r
 end
@@ -2985,7 +3046,7 @@ local function setoffsetrows(n, method)
 	n = math.max(1, n)
 	local old = ED.offsetrows or 0
 	for i = old+1, n do
-		local m, a, x = offsetnames(i)
+		local m, a, x, u, d = offsetnames(i)
 		local c, at = concatnames(i)
 		guielements[m] = guielement:new("dropdown", ED.cx, 0, 8, dropdownfunc(m), method or 1, unpack(CUSTOMHUD_OFFSETS))
 		guielements[a] = COND.input(ED.cx+82, 0, ED.offsetamountw or 3, nil, "", 12)
@@ -2993,6 +3054,8 @@ local function setoffsetrows(n, method)
 		guielements[at] = guielement:new("dropdown", ED.concatatx or ED.cx+50, 0, 5, dropdownfunc(at), indexof(CUSTOMHUD_CONCATATS, "end", 2), unpack(CUSTOMHUD_CONCATATS))
 		guielements[x] = guielement:new("button", ED.numberxx or 0, 0, "x", customhud_removeoffset, 1, {i})
 		guielements[x].textcolor = {200, 0, 0}
+		guielements[u] = guielement:new("button", (ED.numberxx or 0)+14, 0, "↑", customhud_moveoffset, 1, {i, -1})
+		guielements[d] = guielement:new("button", (ED.numberxx or 0)+28, 0, "↓", customhud_moveoffset, 1, {i, 1})
 		for _, name in ipairs(rownames(i)) do
 			guielements[name].active = false
 		end
@@ -3186,11 +3249,13 @@ function customhud_removeoffset(i)
 		for k = 1, #namesj do
 			guielements[namesj[k]] = guielements[namesk[k]]
 		end
-		local mj, _, xj = offsetnames(j)
+		local mj, _, xj, uj, dj = offsetnames(j)
 		local _, atj = concatnames(j)
 		guielements[mj].func = dropdownfunc(mj) --(a dropdown's function sets it by its name)
 		guielements[atj].func = dropdownfunc(atj)
 		guielements[xj].arguments = {j}
+		guielements[uj].arguments = {j, -1}
+		guielements[dj].arguments = {j, 1}
 	end
 	for _, name in ipairs(rownames(n)) do
 		guielements[name] = nil
@@ -3204,6 +3269,39 @@ function customhud_removeoffset(i)
 	end
 	if not accessibility_reducemotion() then
 		table.insert(ED.slides, {cut = cut, dy = 14, start = love.timer.getTime()})
+	end
+	layout()
+	ED.barrange = nil
+end
+
+--swaps offset row i with the one above (dir -1) or below (dir 1)
+function customhud_moveoffset(i, dir)
+	local n = ED.offsetrows or 0
+	local j = i + (dir or 0)
+	if i < 1 or i > n or j < 1 or j > n or j == i then
+		return
+	end
+	--swap the gui elements between the two rows, then fix their callbacks and numbers
+	local namesi, namesj = rownames(i), rownames(j)
+	for k = 1, #namesi do
+		guielements[namesi[k]], guielements[namesj[k]] = guielements[namesj[k]], guielements[namesi[k]]
+	end
+	ED.concatcolours[i], ED.concatcolours[j] = ED.concatcolours[j], ED.concatcolours[i]
+	for _, idx in ipairs({i, j}) do
+		local m, _, x, u, d = offsetnames(idx)
+		local _, at = concatnames(idx)
+		guielements[m].func = dropdownfunc(m)
+		guielements[at].func = dropdownfunc(at)
+		guielements[x].arguments = {idx}
+		guielements[u].arguments = {idx, -1}
+		guielements[d].arguments = {idx, 1}
+	end
+	--keep colour-of pointing at the same concat row after the swap
+	local colouring = tonumber(tostring(ED.colourof):match("^concat:(%d+)$"))
+	if colouring == i then
+		ED.colourof = "concat:" .. j
+	elseif colouring == j then
+		ED.colourof = "concat:" .. i
 	end
 	layout()
 	ED.barrange = nil
@@ -3271,13 +3369,19 @@ function COND.setconditionrows(n, join)
 	n = math.max(1, n)
 	local old = ED.ifrows or 0
 	for i = old+1, n do
-		local j, v, o, c, x = COND.ifnames(i)
+		local j, v, o, c, x, u, d, op, cl = COND.ifnames(i)
 		guielements[j] = guielement:new("dropdown", 10, 0, ED.ifjoinw or 3, dropdownfunc(j), indexof(CUSTOMHUD_CONDITIONJOINS, join or "and", 1), unpack(COND.conditionjoinlabels()))
-		guielements[v] = COND.input(ED.cx, 0, ED.ifvaluew or 6, nil, "", 100)
+		guielements[op] = guielement:new("button", ED.ifopenx or ED.cx, 0, "(", customhud_togglegroup, 1, {i, "open"})
+		guielements[op].count = 0
+		guielements[v] = COND.input(ED.ifvaluex or ED.cx, 0, ED.ifvaluew or 6, nil, "", 100)
 		guielements[o] = guielement:new("dropdown", ED.ifopx or ED.cx, 0, ED.ifopw or 2, dropdownfunc(o), 1, unpack(COND.conditionoplabels()))
 		guielements[c] = COND.input(ED.ifcmpx or ED.cx, 0, ED.ifcmpw or 5, nil, "", 100)
+		guielements[cl] = guielement:new("button", ED.ifclosex or ED.cx, 0, ")", customhud_togglegroup, 1, {i, "close"})
+		guielements[cl].count = 0
 		guielements[x] = guielement:new("button", ED.ifxx or 0, 0, "x", customhud_removecondition, 1, {i})
 		guielements[x].textcolor = {200, 0, 0}
+		guielements[u] = guielement:new("button", ED.ifupx or ((ED.ifxx or 0)+14), 0, "↑", customhud_movecondition, 1, {i, -1})
+		guielements[d] = guielement:new("button", ED.ifdownx or ((ED.ifxx or 0)+28), 0, "↓", customhud_movecondition, 1, {i, 1})
 		for _, name in ipairs(COND.ifrownames(i)) do
 			guielements[name].active = false
 		end
@@ -3294,11 +3398,19 @@ end
 
 --empties if row i: nothing typed, equal, and
 function COND.clearconditionrow(i)
-	local j, v, o, c = COND.ifnames(i)
+	local j, v, o, c, x, u, d, op, cl = COND.ifnames(i)
 	guielements[j].var = 1
 	setinput(v, "")
 	guielements[o].var = 1
 	setinput(c, "")
+	if guielements[op] then
+		guielements[op].count = 0
+		guielements[op].text = "("
+	end
+	if guielements[cl] then
+		guielements[cl].count = 0
+		guielements[cl].text = ")"
+	end
 end
 
 --puts an element's if rows into the rows (one empty row without any)
@@ -3312,13 +3424,19 @@ function COND.fillconditions(el)
 		COND.clearconditionrow(i)
 		local row = rows[i]
 		if row then
-			local j, v, o, c = COND.ifnames(i)
+			local j, v, o, c, x, u, d, op, cl = COND.ifnames(i)
 			setinput(v, COND.conditiontext(row.value))
 			guielements[o].var = indexof(CUSTOMHUD_CONDITIONOPS, row.op, 1)
 			if not customhud_conditionunary(row.op) then
 				setinput(c, COND.conditiontext(row.compare))
 			end
 			guielements[j].var = indexof(CUSTOMHUD_CONDITIONJOINS, row.join or "and", 1)
+			local oc = row.open or 0
+			local cc = row.close or 0
+			guielements[op].count = oc
+			guielements[op].text = oc > 0 and ("(" .. oc) or "("
+			guielements[cl].count = cc
+			guielements[cl].text = cc > 0 and (")" .. cc) or ")"
 		end
 	end
 end
@@ -3328,7 +3446,7 @@ end
 function COND.readconditions()
 	local list = {}
 	for i = 1, ED.ifrows or 0 do
-		local j, v, o, c = COND.ifnames(i)
+		local j, v, o, c, x, u, d, opb, clb = COND.ifnames(i)
 		local typed = guielements[v].value
 		if typed:match("%S") then
 			local op = CUSTOMHUD_CONDITIONOPS[guielements[o].var] or "equal"
@@ -3339,7 +3457,15 @@ function COND.readconditions()
 			if #list > 0 then
 				list[#list+1] = CUSTOMHUD_CONDITIONJOINS[guielements[j].var] or "and"
 			end
+			local oc = (guielements[opb] and guielements[opb].count) or 0
+			local cc = (guielements[clb] and guielements[clb].count) or 0
+			for _ = 1, oc do
+				list[#list+1] = "("
+			end
 			list[#list+1] = row
+			for _ = 1, cc do
+				list[#list+1] = ")"
+			end
 		end
 	end
 	if #list == 0 then
@@ -3386,10 +3512,14 @@ function customhud_removecondition(i)
 		for k = 1, #namesj do
 			guielements[namesj[k]] = guielements[namesk[k]]
 		end
-		local jj, _, oj, _, xj = COND.ifnames(j)
+		local jj, _, oj, _, xj, uj, dj, opj, clj = COND.ifnames(j)
 		guielements[jj].func = dropdownfunc(jj)
 		guielements[oj].func = dropdownfunc(oj)
 		guielements[xj].arguments = {j}
+		guielements[uj].arguments = {j, -1}
+		guielements[dj].arguments = {j, 1}
+		guielements[opj].arguments = {j, "open"}
+		guielements[clj].arguments = {j, "close"}
 	end
 	for _, name in ipairs(COND.ifrownames(n)) do
 		guielements[name] = nil
@@ -3405,6 +3535,46 @@ function customhud_removecondition(i)
 	end
 	layout()
 	ED.barrange = nil
+end
+
+--swaps if row i with the one above (dir -1) or below (dir 1), keeping its join, parens and values
+function customhud_movecondition(i, dir)
+	local n = ED.ifrows or 0
+	local j = i + (dir or 0)
+	if i < 1 or i > n or j < 1 or j > n or j == i then
+		return
+	end
+	local namesi, namesj = COND.ifrownames(i), COND.ifrownames(j)
+	for k = 1, #namesi do
+		guielements[namesi[k]], guielements[namesj[k]] = guielements[namesj[k]], guielements[namesi[k]]
+	end
+	for _, idx in ipairs({i, j}) do
+		local jj, _, oj, _, xj, uj, dj, opj, clj = COND.ifnames(idx)
+		guielements[jj].func = dropdownfunc(jj)
+		guielements[oj].func = dropdownfunc(oj)
+		guielements[xj].arguments = {idx}
+		guielements[uj].arguments = {idx, -1}
+		guielements[dj].arguments = {idx, 1}
+		guielements[opj].arguments = {idx, "open"}
+		guielements[clj].arguments = {idx, "close"}
+	end
+	layout()
+	ED.barrange = nil
+end
+
+--cycles the open or close paren count on if row i (0 -> 1 -> 2 -> 3 -> 0). Ungroup is just turning it back to 0
+function customhud_togglegroup(i, which)
+	local _, _, _, _, _, _, _, op, cl = COND.ifnames(i)
+	local e = (which == "close") and guielements[cl] or guielements[op]
+	if not e then
+		return
+	end
+	e.count = ((e.count or 0) + 1) % 4
+	if which == "close" then
+		e.text = e.count > 0 and (")" .. e.count) or ")"
+	else
+		e.text = e.count > 0 and ("(" .. e.count) or "("
+	end
 end
 
 --shows and hides the if rows' parts: the first row has no and/or, and exists and notexists have no compare. Greyed out
@@ -3423,12 +3593,16 @@ function COND.updateconditionfields(has)
 		end
 	end
 	for i = 1, ED.ifrows or 0 do
-		local j, v, o, c, x = COND.ifnames(i)
+		local j, v, o, c, x, u, d, op, cl = COND.ifnames(i)
 		set(j, on and i > 1)
 		set(v, on)
 		set(o, on)
 		set(c, on and customhud_conditioncompareused(i))
 		set(x, on)
+		set(u, on and i > 1)
+		set(d, on and i < (ED.ifrows or 0))
+		set(op, on)
+		set(cl, on)
 	end
 	set("customhudifand", on)
 	set("customhudifor", on)
@@ -4176,12 +4350,16 @@ function customhud_editorload()
 	guielements["customhudvalue"] = COND.input(cx, 0, math.max(4, math.floor((right-cx-5)/8)), nil, "", 100)
 	--the offsets (numbers only, see customhud_offsetavailable): one row each, how, then the amount for the ways that
 	--use one, then x to take the row out. + under them adds one
-	ED.offsetamountw = math.max(2, math.floor((right - (cx+82) - 5 - 3 - 13)/8))
+	ED.offsetamountw = math.max(2, math.floor((right - (cx+82) - 5 - 3 - 13 - 28)/8))
 	ED.numberxx = cx+82 + ED.offsetamountw*8+5 + 3 --where a number row's x goes
-	--a concat row: the entry, then its start/end/both dropdown (5 characters wide), then the x
+	ED.numberupx = ED.numberxx + 14
+	ED.numberdownx = ED.numberxx + 28
+	--a concat row: the entry, then its start/end/both dropdown (5 characters wide), then the x, up and down
 	ED.concatw = math.max(4, math.floor((right-cx-5)/8)) --as wide as the value field: the column scrolls sideways for the rest
 	ED.concatatx = cx + ED.concatw*8+5 + 4
 	ED.concatxx = ED.concatatx + 53 + 3
+	ED.concatupx = ED.concatxx + 14
+	ED.concatdownx = ED.concatxx + 28
 	--convert to string, under the value: the value is turned into its text, and the offsets concat
 	--(it sits at the left edge, under the labels, so its own label has room before the fields are cut off at barx. A
 	--language file without the "stringify" key still shows it in english)
@@ -4205,10 +4383,18 @@ function customhud_editorload()
 	for _, s in ipairs(COND.conditionoplabels()) do
 		opw = math.max(opw, utf8.len(s))
 	end
-	ED.ifvaluew, ED.ifopw, ED.ifcmpw = 6, opw, 5
-	ED.ifopx = cx + ED.ifvaluew*8+5 + 4
+	--value and compare are as wide as the main value input; the column scrolls sideways for the rest
+	local valuew = math.max(4, math.floor((right-cx-5)/8))
+	ED.ifvaluew, ED.ifopw, ED.ifcmpw = valuew, opw, valuew
+	--[open][value][op][compare][close][x][up][down]
+	ED.ifopenx = cx
+	ED.ifvaluex = cx + 13 + 4 --after the "(" button
+	ED.ifopx = ED.ifvaluex + ED.ifvaluew*8+5 + 4
 	ED.ifcmpx = ED.ifopx + ED.ifopw*8+13 + 4
-	ED.ifxx = ED.ifcmpx + ED.ifcmpw*8+5 + 3
+	ED.ifclosex = ED.ifcmpx + ED.ifcmpw*8+5 + 4
+	ED.ifxx = ED.ifclosex + 13 + 3
+	ED.ifupx = ED.ifxx + 14
+	ED.ifdownx = ED.ifxx + 28
 	for i = 1, ED.ifrows or 0 do --(rows from an earlier editor load)
 		for _, name in ipairs(COND.ifrownames(i)) do
 			guielements[name] = nil
@@ -4330,17 +4516,23 @@ local function updateoffsetfields(has)
 		end
 	end
 	for i = 1, ED.offsetrows do
-		local m, a, x = offsetnames(i)
+		local m, a, x, u, d = offsetnames(i)
 		local c, at = concatnames(i)
 		set(m, available and not concat)
 		set(a, available and not concat and customhud_offsetamountused(i))
 		set(c, available and concat)
 		set(at, available and concat)
 		guielements[x].active = available
+		set(u, available and i > 1)
+		set(d, available and i < ED.offsetrows)
 		if concat then
 			guielements[x].basex = ED.concatxx
+			guielements[u].basex = ED.concatupx
+			guielements[d].basex = ED.concatdownx
 		else
 			guielements[x].basex = ED.numberxx
+			guielements[u].basex = ED.numberupx
+			guielements[d].basex = ED.numberdownx
 		end
 	end
 	guielements["customhudoffsetadd"].active = available
@@ -6032,12 +6224,16 @@ function customhud_editordraw()
 		end
 		love.graphics.setColor(255, 255, 255)
 		for i = 1, ED.ifrows or 0 do
-			local _, v, _, c, x = COND.ifnames(i)
+			local _, v, _, c, x, u, d, op, cl = COND.ifnames(i)
+			guielements[op]:draw()
 			guielements[v]:draw()
 			if customhud_conditioncompareused(i) then
 				guielements[c]:draw()
 			end
+			guielements[cl]:draw()
 			guielements[x]:draw()
+			guielements[u]:draw()
+			guielements[d]:draw()
 		end
 		guielements["customhudifand"]:draw()
 		guielements["customhudifor"]:draw()
@@ -6050,7 +6246,7 @@ function customhud_editordraw()
 		end
 		local concat = (ED.offsetmode == "concat")
 		for i = 1, ED.offsetrows do
-			local _, a, x = offsetnames(i)
+			local _, a, x, u, d = offsetnames(i)
 			local c = concatnames(i)
 			if concat then
 				guielements[c]:draw()
@@ -6058,6 +6254,8 @@ function customhud_editordraw()
 				guielements[a]:draw()
 			end
 			guielements[x]:draw()
+			guielements[u]:draw()
+			guielements[d]:draw()
 		end
 		guielements["customhudoffsetadd"]:draw()
 		love.graphics.pop()
