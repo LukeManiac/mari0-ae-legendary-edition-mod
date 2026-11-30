@@ -449,6 +449,7 @@
 	"anchor": "anchor",
 	"heading": "heading",
 	"padding": "padding",
+	"animated shape": "animated shape",
 	"variable color": "variable color",
 	"picture": "picture",
 	"concat": "concat",

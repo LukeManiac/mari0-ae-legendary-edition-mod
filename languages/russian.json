@@ -409,6 +409,7 @@
 	"anchor": "привязка",
 	"heading": "заголовок",
 	"padding": "отступ",
+	"animated shape": "анимация формы",
 	"variable color": "цвет из переменной",
 	"picture": "картинка",
 	"concat": "склейка",

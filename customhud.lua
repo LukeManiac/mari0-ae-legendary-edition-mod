@@ -101,8 +101,10 @@
 --  padding               [w, h]: game pixels of room between the elements and the shape's sides, and top and bottom
 --  color                 [r, g, b] or [r, g, b, a] (0-255): the shape's fill (black, half see-through, by default),
 --                        or the glass's tint
+--  animated              true (the default) or false: whether the shape eases and fades when its elements change
 --When one of a group's elements starts or stops showing, its shape eases to its new size (ease_out_quad, over
---CUSTOMHUD_GROUPEASETIME). See drawgroups
+--CUSTOMHUD_GROUPEASETIME), unless the group has "animated": false. Then it goes straight to its new size, and shows
+--or goes away at once. See drawgroups
 
 customhud = {
 	elements = {},
@@ -127,7 +129,7 @@ CUSTOMHUD_TYPES = {"auto", "number", "string", "table", "image"}
 CUSTOMHUD_ALIGNS = {"left", "center", "right"}
 CUSTOMHUD_ROUNDS = {"none", "round", "floor", "ceil"}
 CUSTOMHUD_SHAPES = {"none", "rectangle", "rounded", "glass"} --a group's shape
-CUSTOMHUD_GROUPFIELDS = {"heading", "headinganchor", "shape", "radius", "anchor", "padding", "color"} --what a group can have
+CUSTOMHUD_GROUPFIELDS = {"heading", "headinganchor", "shape", "radius", "anchor", "padding", "color", "animated"} --what a group can have
 CUSTOMHUD_GROUPANCHORS = {"left", "center", "right"} --a group's anchor
 CUSTOMHUD_HEADINGANCHORS = {"left", "center", "right"} --where a group's heading sits
 
@@ -2281,6 +2283,12 @@ CUSTOMHUD_GROUPEASETIME = 0.25
 --the rounded shape's corner radius when a group doesn't set one, in game pixels
 CUSTOMHUD_GROUPRADIUS = 4
 
+--whether a group's shape eases and fades when its elements start or stop showing: true unless it has "animated": false.
+--(a global, not a local: this file is close to the 200 locals LuaJIT allows in one chunk)
+function customhud_groupanimated(g)
+	return not (type(g) == "table" and g.animated == false)
+end
+
 --each group's shape as it was last drawn, by name: which of its elements were showing (key), its rect {x, y, w, h}
 --and alpha (0-1), and the ease going on (anim) when those elements changed
 customhud.groupstate = {}
@@ -2289,7 +2297,8 @@ customhud.groupstate = {}
 --where they go. When one of a group's elements starts or stops showing, its shape eases (ease_out_quad, over
 --CUSTOMHUD_GROUPEASETIME) from where it was drawn to where it goes now. A group whose last element stops showing
 --shrinks into its middle and fades away, and one whose first element starts showing grows out of its middle and fades
---in. With Reduce motion, the shape goes straight to its new size, and only the fading is kept
+--in. With Reduce motion, the shape goes straight to its new size, and only the fading is kept. A group with
+--"animated": false does neither: its shape is always where it goes, and shows or goes away at once
 local function drawgroups()
 	local bounds, keys = {}, {}
 	for i, el in ipairs(customhud.elements) do
@@ -2346,6 +2355,9 @@ local function drawgroups()
 				elseif st.anim then
 					st.anim.to0 = to
 				end
+			end
+			if not customhud_groupanimated(g) then
+				st.anim = nil --(not animated: it's where it goes straight away, shown or not)
 			end
 			local rect, alpha = to, toalpha
 			local anim = st.anim
@@ -2926,6 +2938,8 @@ local function layout()
 	labels[#labels+1] = {"padding", y+2, nil, true, true}
 	glyphs[#glyphs+1] = {"x", cx+31, y+2, true}
 	y = y + 14
+	pos.customhudgroupanimated = y+2 --(a checkbox at the left edge, like variable color: its label is its own)
+	y = y + 14
 	pos.customhudmindigits, pos.customhudmaxdigits = y, y
 	labels[#labels+1] = {"digits", y+2}
 	glyphs[#glyphs+1] = {"-", cx+31, y+2}
@@ -2957,6 +2971,10 @@ local function contentright()
 	local vb = guielements["customhudcolourvar"]
 	if vb and vb.text then
 		r = math.max(r, 10 + 10 + utf8.len(vb.text)*8)
+	end
+	local ab = guielements["customhudgroupanimated"]
+	if ab and ab.text then
+		r = math.max(r, 10 + 10 + utf8.len(ab.text)*8)
 	end
 	r = math.max(r, (ED.colourright or 0) + 3) --(the four colour numbers)
 	if (ED.ifrows or 0) > 0 then
@@ -3377,6 +3395,76 @@ function COND.conditionvalue(s, compare)
 	return s
 end
 
+--a bracket button's text: the open bracket with its count after it, "(2", and the close bracket with its count before
+--it, "2)". Without a count (0), just the bracket
+function COND.parentext(which, n)
+	if which == "close" then
+		return (n or 0) > 0 and (n .. ")") or ")"
+	end
+	return (n or 0) > 0 and ("(" .. n) or "("
+end
+
+--sets a bracket button's count, and its text and width with it, so the button grows to fit its count
+function COND.setparen(e, which, n)
+	if not e then
+		return
+	end
+	e.count = math.max(0, n or 0)
+	e.text = COND.parentext(which, e.count)
+	e.width = utf8.len(e.text)*8
+end
+
+--puts every if row's parts in place sideways, going by how wide the bracket buttons are now. The open brackets get a
+--column as wide as the widest one, and each sits at the right of it, against its value field. The close brackets get
+--a column as wide as the widest one too, and each sits at the left of it, against the compare field. So a bracket
+--with a count grows away from its expression, and the rows stay lined up
+function COND.placeifrows()
+	if not ED.cx then
+		return
+	end
+	local function drawn(e) --(how wide gui.lua draws a button)
+		return 3 + e.width + (e.space or 0)*2
+	end
+	local openw, closew = 13, 13 --(a bracket without a count)
+	for i = 1, ED.ifrows or 0 do
+		local _, _, _, _, _, _, _, op, cl = COND.ifnames(i)
+		if guielements[op] then
+			openw = math.max(openw, drawn(guielements[op]))
+		end
+		if guielements[cl] then
+			closew = math.max(closew, drawn(guielements[cl]))
+		end
+	end
+	ED.ifopenx = ED.cx
+	ED.ifvaluex = ED.cx + openw + 4
+	ED.ifopx = ED.ifvaluex + (ED.ifvaluew or 6)*8+5 + 4
+	ED.ifcmpx = ED.ifopx + (ED.ifopw or 2)*8+13 + 4
+	ED.ifclosex = ED.ifcmpx + (ED.ifcmpw or 5)*8+5 + 4
+	ED.ifxx = ED.ifclosex + closew + 3
+	ED.ifupx = ED.ifxx + 14
+	ED.ifdownx = ED.ifxx + 28
+	local function put(name, x)
+		local e = guielements[name]
+		if e then
+			e.basex = x
+			e.x = x - (ED.hscroll or 0)
+		end
+	end
+	for i = 1, ED.ifrows or 0 do
+		local _, v, o, c, x, u, d, op, cl = COND.ifnames(i)
+		if guielements[op] then
+			put(op, ED.ifvaluex - 4 - drawn(guielements[op]))
+		end
+		put(v, ED.ifvaluex)
+		put(o, ED.ifopx)
+		put(c, ED.ifcmpx)
+		put(cl, ED.ifclosex)
+		put(x, ED.ifxx)
+		put(u, ED.ifupx)
+		put(d, ED.ifdownx)
+	end
+end
+
 --makes or removes if rows so there are n of them (at least 1). New rows start on equal, joined with join ("and" by
 --default), with nothing typed
 function COND.setconditionrows(n, join)
@@ -3407,6 +3495,7 @@ function COND.setconditionrows(n, join)
 		end
 	end
 	ED.ifrows = n
+	COND.placeifrows()
 	layout()
 end
 
@@ -3417,14 +3506,8 @@ function COND.clearconditionrow(i)
 	setinput(v, "")
 	guielements[o].var = 1
 	setinput(c, "")
-	if guielements[op] then
-		guielements[op].count = 0
-		guielements[op].text = "("
-	end
-	if guielements[cl] then
-		guielements[cl].count = 0
-		guielements[cl].text = ")"
-	end
+	COND.setparen(guielements[op], "open", 0)
+	COND.setparen(guielements[cl], "close", 0)
 end
 
 --puts an element's if rows into the rows (one empty row without any)
@@ -3445,14 +3528,11 @@ function COND.fillconditions(el)
 				setinput(c, COND.conditiontext(row.compare))
 			end
 			guielements[j].var = indexof(CUSTOMHUD_CONDITIONJOINS, row.join or "and", 1)
-			local oc = row.open or 0
-			local cc = row.close or 0
-			guielements[op].count = oc
-			guielements[op].text = oc > 0 and ("(" .. oc) or "("
-			guielements[cl].count = cc
-			guielements[cl].text = cc > 0 and (")" .. cc) or ")"
+			COND.setparen(guielements[op], "open", row.open or 0)
+			COND.setparen(guielements[cl], "close", row.close or 0)
 		end
 	end
+	COND.placeifrows()
 end
 
 --the rows as an element's if: [value, operator, compare] for each row with a value (exists and notexists without
@@ -3513,6 +3593,7 @@ function customhud_removecondition(i)
 	end
 	if n == 1 then
 		COND.clearconditionrow(1)
+		COND.placeifrows()
 		return
 	end
 	for _, name in ipairs(COND.ifrownames(i)) do
@@ -3547,6 +3628,7 @@ function customhud_removecondition(i)
 	if not accessibility_reducemotion() then
 		table.insert(ED.slides, {cut = cut, dy = 14, start = love.timer.getTime()})
 	end
+	COND.placeifrows() --(the rows that are left may have narrower brackets)
 	layout()
 	ED.barrange = nil
 end
@@ -3572,6 +3654,7 @@ function customhud_movecondition(i, dir)
 		guielements[opj].arguments = {idx, "open"}
 		guielements[clj].arguments = {idx, "close"}
 	end
+	COND.placeifrows() --(each row's brackets keep their widths, but sit against their own row's fields)
 	layout()
 	ED.barrange = nil
 end
@@ -3599,11 +3682,9 @@ function customhud_togglegroup(i, which, dir)
 	else
 		e.count = count + 1
 	end
-	if which == "close" then
-		e.text = e.count > 0 and (")" .. e.count) or ")"
-	else
-		e.text = e.count > 0 and ("(" .. e.count) or "("
-	end
+	--the button grows to fit its count (or shrinks back), and the row's fields move along with it
+	COND.setparen(e, which, e.count)
+	COND.placeifrows()
 end
 
 --shows and hides the if rows' parts: the first row has no and/or, and exists and notexists have no compare. Greyed out
@@ -3706,7 +3787,7 @@ local function readformatting(t, textdefault)
 end
 
 --the group fields that are the group's own (shared by every element in it), not the element's
-local GROUPFIELDS = {"customhudshape", "customhudradius", "customhudgroupanchor", "customhudheadinganchor", "customhudheading", "customhudpadw", "customhudpadh"}
+local GROUPFIELDS = {"customhudshape", "customhudradius", "customhudgroupanchor", "customhudheadinganchor", "customhudheading", "customhudpadw", "customhudpadh", "customhudgroupanimated"}
 
 --puts the settings of the group called name into the group fields (empty for no name, or a group without any)
 local function fillgroup(name)
@@ -3735,6 +3816,7 @@ local function fillgroup(name)
 		setinput("customhudpadw", numtext(padw))
 		setinput("customhudpadh", numtext(padh))
 	end
+	guielements["customhudgroupanimated"].var = customhud_groupanimated(g)
 end
 
 --reads the group fields into the group called name. A group with nothing set is taken out of the groups (its colour,
@@ -3785,6 +3867,12 @@ local function readgroup(name)
 	else
 		g.padding = nil
 	end
+	--animated is the default, so only false is written
+	if guielements["customhudgroupanimated"].var then
+		g.animated = nil
+	else
+		g.animated = false
+	end
 	if next(g) then
 		customhud.groups[name] = g
 	else
@@ -3803,6 +3891,7 @@ local function fillfields()
 		guielements["customhudshape"].var = 1
 		guielements["customhudgroupanchor"].var = 1
 		guielements["customhudheadinganchor"].var = 1
+		guielements["customhudgroupanimated"].var = true
 		ED.groupname = ""
 		ED.editing = nil
 		ED.offsetmode = currentmode()
@@ -4221,6 +4310,11 @@ function customhud_togglecolourvar(var)
 	guielements["customhudcolourvar"].var = (var == true)
 end
 
+--the group's animated checkbox (readgroup writes it into the group)
+function customhud_togglegroupanimated(var)
+	guielements["customhudgroupanimated"].var = (var == true)
+end
+
 local function selectindex(i)
 	ED.editing = nil
 	ED.editingkey = nil
@@ -4562,6 +4656,8 @@ function customhud_editorload()
 	guielements["customhudheading"] = COND.input(cx+67, 0, headingwidth, nil, "", 60)
 	guielements["customhudpadw"] = COND.input(cx, 0, 3, nil, "", 4)
 	guielements["customhudpadh"] = COND.input(cx+42, 0, 3, nil, "", 4)
+	--whether the group's shape eases and fades (ticked, the default) or goes straight to its new size
+	guielements["customhudgroupanimated"] = guielement:new("checkbox", 10, 0, customhud_togglegroupanimated, true, TEXT["animated shape"] or "animated shape")
 	guielements["customhuddefault"] = COND.input(cx, 0, fieldwidth, nil, "", 30)
 	guielements["customhudround"] = guielement:new("dropdown", cx, 0, 5, dropdownfunc("customhudround"), 1, unpack(CUSTOMHUD_ROUNDS))
 	guielements["customhudround"].dropup = true --(near the bottom of the column: its list opens upwards)
@@ -6392,6 +6488,7 @@ function customhud_editordraw()
 		love.graphics.pop()
 		guielements["customhudpadw"]:draw()
 		guielements["customhudpadh"]:draw()
+		guielements["customhudgroupanimated"]:draw()
 		--(the lists open downwards, so the lower dropdowns are drawn first: an open list above goes over them)
 		guielements["customhudheadinganchor"]:draw()
 		guielements["customhudgroupanchor"]:draw()
