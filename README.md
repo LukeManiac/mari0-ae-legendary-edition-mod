@@ -896,6 +896,13 @@ For anyone working with the HUD code:
 * **Respawn where you died** (accessibility) and **respawn at previous death** now keep the spot where you land on the ground. Before, no spot was ever kept, because the game thought every one of them was inside a solid tile. The check expected "nothing there" to come back as `nil`, but it comes back as `false`, so every spot looked like it was inside a wall and was thrown away. You came back at the start or a checkpoint instead.
   * A spot where you really are inside a solid tile still isn't kept, the same as before. Semisolid tiles still don't count.
   * For anyone working with the accessibility code: `checkintile` gives back what a hitbox is in, or `false` (never `nil`) when it isn't in anything. `insidesolidtile(p)` in `accessibility.lua` now goes by whether it found something, instead of comparing it with `nil`.
+* Every text field in the Course Maker's **custom hud** tab now keeps what's typed exactly as it's typed. Before, a comma came out as `A` and a hyphen as `B`, and `:`, `;`, `"`, `|`, `` ` ``, `~`, `<` and `>` couldn't be typed at all.
+  * The comma and hyphen were swapped for the old font's `A` and `B`, which every text input does unless it's told not to. The custom HUD's fields never were, so `-1` in an offset was saved as `B1`.
+  * `:` and `;` were thrown away before Shift was looked at, so neither could be typed.
+  * Shift now gives `"` on `'`, `<` on `,`, `>` on `.`, `|` on `\` and `~` on `` ` ``, in every text input. Shift+4 now gives `$` instead of `^`, and Shift+6 gives `^`.
+  * `|` and `` ` `` can be typed in the custom HUD's fields, but the game's font has no picture for them, so they show as a gap there and in the HUD.
+  * Layouts saved before this keep any `A` or `B` that was typed in place of a comma or hyphen. Fix those by hand.
+  * For anyone working with the GUI code: a text input with `allowsymbols` set takes `:` and `;` (like `allowanycharacters`, but still drawn with the game's font) and `|` and `` ` ``. In `customhud.lua`, `COND.input(...)` makes a text input with `allowsymbols` and `bypassspecialcharacters` on, and every field in the tab is made with it.
 
 ## v1.5.0
 

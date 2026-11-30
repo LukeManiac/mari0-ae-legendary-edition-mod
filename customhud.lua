@@ -1484,6 +1484,15 @@ end
 --helpers for the if rows, in one table: the file is at the most local variables LuaJIT allows in one chunk (200)
 local COND = {}
 
+--a text input for the custom hud tab: what's typed is kept exactly as typed
+--(no old-font "," to "A" or "-" to "B", and : ; | ` are allowed, since keys and tags use them)
+function COND.input(...)
+	local e = guielement:new("input", ...)
+	e.bypassspecialcharacters = true
+	e.allowsymbols = true
+	return e
+end
+
 COND.ALIASES = {
 	["="] = "equal", ["=="] = "equal", eq = "equal", equals = "equal",
 	["!="] = "notequal", ["~="] = "notequal", ["<>"] = "notequal", ne = "notequal", neq = "notequal", notequals = "notequal",
@@ -2964,8 +2973,8 @@ local function setoffsetrows(n, method)
 		local m, a, x = offsetnames(i)
 		local c, at = concatnames(i)
 		guielements[m] = guielement:new("dropdown", ED.cx, 0, 8, dropdownfunc(m), method or 1, unpack(CUSTOMHUD_OFFSETS))
-		guielements[a] = guielement:new("input", ED.cx+82, 0, ED.offsetamountw or 3, nil, "", 12)
-		guielements[c] = guielement:new("input", ED.cx, 0, ED.concatw or 4, nil, "", 200) --(room for a few tags)
+		guielements[a] = COND.input(ED.cx+82, 0, ED.offsetamountw or 3, nil, "", 12)
+		guielements[c] = COND.input(ED.cx, 0, ED.concatw or 4, nil, "", 200) --(room for a few tags)
 		guielements[at] = guielement:new("dropdown", ED.concatatx or ED.cx+50, 0, 5, dropdownfunc(at), indexof(CUSTOMHUD_CONCATATS, "end", 2), unpack(CUSTOMHUD_CONCATATS))
 		guielements[x] = guielement:new("button", ED.numberxx or 0, 0, "x", customhud_removeoffset, 1, {i})
 		guielements[x].textcolor = {200, 0, 0}
@@ -3249,9 +3258,9 @@ function COND.setconditionrows(n, join)
 	for i = old+1, n do
 		local j, v, o, c, x = COND.ifnames(i)
 		guielements[j] = guielement:new("dropdown", 10, 0, ED.ifjoinw or 3, dropdownfunc(j), indexof(CUSTOMHUD_CONDITIONJOINS, join or "and", 1), unpack(COND.conditionjoinlabels()))
-		guielements[v] = guielement:new("input", ED.cx, 0, ED.ifvaluew or 6, nil, "", 100)
+		guielements[v] = COND.input(ED.cx, 0, ED.ifvaluew or 6, nil, "", 100)
 		guielements[o] = guielement:new("dropdown", ED.ifopx or ED.cx, 0, ED.ifopw or 2, dropdownfunc(o), 1, unpack(COND.conditionoplabels()))
-		guielements[c] = guielement:new("input", ED.ifcmpx or ED.cx, 0, ED.ifcmpw or 5, nil, "", 100)
+		guielements[c] = COND.input(ED.ifcmpx or ED.cx, 0, ED.ifcmpw or 5, nil, "", 100)
 		guielements[x] = guielement:new("button", ED.ifxx or 0, 0, "x", customhud_removecondition, 1, {i})
 		guielements[x].textcolor = {200, 0, 0}
 		for _, name in ipairs(COND.ifrownames(i)) do
@@ -4145,11 +4154,11 @@ function customhud_editorload()
 	guielements["customhuddown"] = guielement:new("button", bx+42, 57, "↓", customhud_moveelement, 1, {1})
 
 	--everything under the picker scrolls (layout and placeall put it in place)
-	guielements["customhudname"] = guielement:new("input", cx, 0, math.max(4, math.min(16, math.floor((right-cx-5)/8))), nil, "", 30)
+	guielements["customhudname"] = COND.input(cx, 0, math.max(4, math.min(16, math.floor((right-cx-5)/8))), nil, "", 30)
 	guielements["customhudediting"] = guielement:new("dropdown", cx, 0, math.max(4, math.floor((right-cx-5-13)/8)), dropdownfunc("customhudediting"), 1, TEXT["element"] or "element")
 	ED.editing, ED.editingkey = nil, nil
 	ED.detectedshown = nil --(the type dropdown is new: it shows auto until something is detected)
-	guielements["customhudvalue"] = guielement:new("input", cx, 0, math.max(4, math.floor((right-cx-5)/8)), nil, "", 100)
+	guielements["customhudvalue"] = COND.input(cx, 0, math.max(4, math.floor((right-cx-5)/8)), nil, "", 100)
 	--the offsets (numbers only, see customhud_offsetavailable): one row each, how, then the amount for the ways that
 	--use one, then x to take the row out. + under them adds one
 	ED.offsetamountw = math.max(2, math.floor((right - (cx+82) - 5 - 3 - 13)/8))
@@ -4173,8 +4182,8 @@ function customhud_editorload()
 	guielements["customhudtype"] = guielement:new("dropdown", cx, 0, 6, dropdownfunc("customhudtype"), 1, unpack(CUSTOMHUD_TYPES))
 	guielements["customhudalign"] = guielement:new("dropdown", cx+67, 0, 6, dropdownfunc("customhudalign"), 1, unpack(CUSTOMHUD_ALIGNS))
 	local fieldwidth = math.max(4, math.min(16, math.floor((right-cx-5)/8)))
-	guielements["customhudx"] = guielement:new("input", cx, 0, 5, nil, "", 8)
-	guielements["customhudy"] = guielement:new("input", cx+58, 0, 5, nil, "", 8)
+	guielements["customhudx"] = COND.input(cx, 0, 5, nil, "", 8)
+	guielements["customhudy"] = COND.input(cx+58, 0, 5, nil, "", 8)
 	--the if rows: [value][operator][compare][x]. The operator dropdown is as wide as its longest entry (exists and not
 	--exists, in the open language): the column scrolls sideways for the rest, like a concat row
 	local opw = 2
@@ -4201,28 +4210,28 @@ function customhud_editorload()
 	guielements["customhudcolourof"] = guielement:new("dropdown", cx, 0, math.max(4, math.floor((right-cx-5-13)/8)), dropdownfunc("customhudcolourof"), 1, TEXT["element"] or "element")
 	guielements["customhudcolourvar"] = guielement:new("checkbox", 10, 0, customhud_togglecolourvar, false, TEXT["variable color"] or "variable color")
 	for i, name in ipairs(COLOURINPUTS) do
-		guielements[name] = guielement:new("input", cx + (i-1)*33, 0, 3, nil, "", 3)
+		guielements[name] = COND.input(cx + (i-1)*33, 0, 3, nil, "", 3)
 	end
-	guielements["customhudcolvar"] = guielement:new("input", cx, 0, math.max(4, math.floor((right-cx-5)/8)), nil, "", 100)
+	guielements["customhudcolvar"] = COND.input(cx, 0, math.max(4, math.floor((right-cx-5)/8)), nil, "", 100)
 	ED.colourright = cx + 3*33 + 29 --(where the alpha field ends)
 	ED.colourof, ED.colourkey, ED.concatcolours = "element", nil, {}
-	guielements["customhudmindigits"] = guielement:new("input", cx, 0, 3, nil, "", 3)
-	guielements["customhudmaxdigits"] = guielement:new("input", cx+42, 0, 3, nil, "", 3)
+	guielements["customhudmindigits"] = COND.input(cx, 0, 3, nil, "", 3)
+	guielements["customhudmaxdigits"] = COND.input(cx+42, 0, 3, nil, "", 3)
 	--the group (with autocomplete for every group name there is), and the group's shape, anchor, heading and padding
-	guielements["customhudgroup"] = guielement:new("input", cx, 0, fieldwidth, nil, "", 30)
+	guielements["customhudgroup"] = COND.input(cx, 0, fieldwidth, nil, "", 30)
 	guielements["customhudshape"] = guielement:new("dropdown", cx, 0, 9, dropdownfunc("customhudshape"), 1, unpack(CUSTOMHUD_SHAPES))
 	guielements["customhudgroupanchor"] = guielement:new("dropdown", cx, 0, 6, dropdownfunc("customhudgroupanchor"), 1, unpack(CUSTOMHUD_GROUPANCHORS))
-	guielements["customhudradius"] = guielement:new("input", cx, 0, 3, nil, "", 4)
+	guielements["customhudradius"] = COND.input(cx, 0, 3, nil, "", 4)
 	--the heading row: where the heading sits (left, center or right), then its text in the rest of the row
 	guielements["customhudheadinganchor"] = guielement:new("dropdown", cx, 0, 6, dropdownfunc("customhudheadinganchor"), 1, unpack(CUSTOMHUD_HEADINGANCHORS))
 	local headingwidth = math.max(4, math.min(16, math.floor((right-(cx+67)-5)/8)))
-	guielements["customhudheading"] = guielement:new("input", cx+67, 0, headingwidth, nil, "", 60)
-	guielements["customhudpadw"] = guielement:new("input", cx, 0, 3, nil, "", 4)
-	guielements["customhudpadh"] = guielement:new("input", cx+42, 0, 3, nil, "", 4)
-	guielements["customhuddefault"] = guielement:new("input", cx, 0, fieldwidth, nil, "", 30)
+	guielements["customhudheading"] = COND.input(cx+67, 0, headingwidth, nil, "", 60)
+	guielements["customhudpadw"] = COND.input(cx, 0, 3, nil, "", 4)
+	guielements["customhudpadh"] = COND.input(cx+42, 0, 3, nil, "", 4)
+	guielements["customhuddefault"] = COND.input(cx, 0, fieldwidth, nil, "", 30)
 	guielements["customhudround"] = guielement:new("dropdown", cx, 0, 5, dropdownfunc("customhudround"), 1, unpack(CUSTOMHUD_ROUNDS))
 	guielements["customhudround"].dropup = true --(near the bottom of the column: its list opens upwards)
-	guielements["customhudstep"] = guielement:new("input", cx+68, 0, 4, nil, "", 6)
+	guielements["customhudstep"] = COND.input(cx+68, 0, 4, nil, "", 6)
 	setoffsetrows(1)
 	COND.setconditionrows(1)
 

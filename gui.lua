@@ -1745,7 +1745,7 @@ function guielement:keypress(key,textinput)
 					android_key_repeat = key
 				end]]
 
-				if (key == ":" or key == ";") and not self.allowanycharacters then
+				if (key == ":" or key == ";") and not (self.allowanycharacters or self.allowsymbols) then
 					return
 				elseif key == "," and (not self.bypassspecialcharacters) then
 					key = "A"
@@ -1903,9 +1903,11 @@ function guielement:keypress(key,textinput)
 							elseif key == "3" then
 								targetkey = "#"
 							elseif key == "4" then
-								targetkey = "^"
+								targetkey = "$"
 							elseif key == "5" then
 								targetkey = "%"
+							elseif key == "6" then
+								targetkey = "^"
 							elseif key == "7" then
 								targetkey = "&"
 							elseif key == "8" then
@@ -1928,10 +1930,20 @@ function guielement:keypress(key,textinput)
 								targetkey = "_"
 							elseif key == ";" then
 								targetkey = ":"
+							elseif key == "'" then
+								targetkey = "\""
+							elseif key == "," then
+								targetkey = "<"
+							elseif key == "." then
+								targetkey = ">"
+							elseif key == "\\" then
+								targetkey = "|"
+							elseif key == "`" then
+								targetkey = "~"
 							end
 						end
-						
-						found = (targetkey == " ")
+
+						found = (targetkey == " ") or (self.allowsymbols and (targetkey == "|" or targetkey == "`"))
 						if not found then
 							for char, quad in pairs(fontquads) do
 								if targetkey == char then
