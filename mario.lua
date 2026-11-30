@@ -5627,7 +5627,7 @@ function mario:floorcollide(a, b)
 		--respawn where you died)
 		accessibility_landed(self)
 		if a == "tile" then
-			accessibility_safeground(self)
+			accessibility_markground(self)
 		end
 
 		if self.helmet == "propellerbox" then

@@ -423,8 +423,16 @@ end
 
 --the last solid ground a player stood on (respawn where you died and respawn at previous death): where their feet were,
 --in which course. A spot where the player is inside a solid tile isn't kept (the last good one stays instead), so a
---respawn never puts them inside a wall
+--respawn never puts them inside a wall.
+--mario:floorcollide runs before physics puts the player on top of the tile, so their hitbox still reaches into the
+--floor then. Landing only marks the spot (accessibility_markground), and accessibility_playerupdate checks it on the
+--next update, once the player has been put on the ground
+function accessibility_markground(p)
+	p.a11ysafepending = true
+end
+
 function accessibility_safeground(p)
+	p.a11ysafepending = nil
 	if p.gravitydir ~= "down" or p.dead then
 		return
 	end
@@ -483,6 +491,10 @@ end
 
 --every frame for every player (mario:update)
 function accessibility_playerupdate(p, dt)
+	--the ground marked on the last landing, now that physics has put the player on top of it
+	if p.a11ysafepending then
+		accessibility_safeground(p)
+	end
 	if p.dead or not p.controlsenabled then
 		p.a11ypendingjump = false
 		return
