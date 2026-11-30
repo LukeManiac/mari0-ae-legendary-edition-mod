@@ -2547,24 +2547,27 @@ customhud_editor = {
 	dirty = false,
 	dragging = false,
 	labels = "",
-	--preview mode is off by default so the creator has the full width. Toggle it on to show the live preview
-	--and the open-folder / refresh-data controls instead of save / local asset / hide default
+	--the tab is in one of two modes, switched with the preview hud / edit hud button at the bottom right (see
+	--customhud_togglepreview). Creator mode (previewmode false, the default) is the element editor, with save hud and
+	--local asset on the bottom bar. Preview mode replaces the whole editor with the live preview, with hide default hud
+	--above it and open folder and refresh data on the bottom bar
 	previewmode = false,
-	--the preview, in game pixels (only used while previewmode is on)
-	px = 228, py = 113, pw = 144, ph = 81, ps = 0.36,
-	--the left column scrolls between viewtop and viewbottom (game pixels), with its scrollbar at barx
-	viewtop = 72, viewbottom = 198, right = 208, barx = 212,
+	--the editor's frame, in game pixels: the part of the panel the element editor (creator mode) or the preview
+	--(preview mode) takes, from frameleft to frameright and from frametop to framebottom. The bottom bar is under it
+	frameleft = 10, frameright = 390, frametop = 57, framebottom = 198, barbottomy = 201,
+	--the preview, in game pixels (only used while previewmode is on). customhud_previewgeometry works these out to fit
+	--the frame, under hide default hud and above the hint
+	px = 10, py = 74, pw = 144, ph = 81, ps = 0.36,
+	--the editor's column scrolls between viewtop and viewbottom (game pixels), with its scrollbar at barx, at the right
+	--of the frame
+	viewtop = 72, viewbottom = 198, right = 378, barx = 382,
 	scroll = 0,
-	--and sideways, when something in it is wider than it (a concat row): its scrollbar goes along the bottom, at
-	--hbary, and the column's bottom moves up to hbarviewbottom to make room
-	hscroll = 0, viewright = 211, hbary = 192, hbarviewbottom = 191, fullviewbottom = 198,
+	--and sideways, when something in it is wider than it (a concat row): its scrollbar goes along the bottom of the
+	--frame, at hbary, and the column's bottom moves up to hbarviewbottom to make room
+	hscroll = 0, viewright = 381, hbary = 192, hbarviewbottom = 191, fullviewbottom = 198,
 	--the column shows from viewleft (inside the panel's border), and the sideways scrollbar runs from hbarx (where the
-	--labels start) to hbarright (just before the scrollbar on the right)
-	viewleft = 7, hbarx = 10, hbarright = 208,
-	--column widths for creator mode (preview off: full width) and preview mode (narrow left column).
-	--creator widths stay inside the panel so the horizontal scrollbar ends before the vertical one and the frame
-	creatorright = 360, creatorbarx = 364, creatorviewright = 363, creatorhbarright = 360,
-	previewright = 208, previewbarx = 212, previewviewright = 211, previewhbarright = 208,
+	--labels start) to hbarright (just before the scrollbar on the right), so both scrollbars stay inside the frame
+	viewleft = 7, hbarx = 10, hbarright = 378,
 	offsetrows = 0, --how many offset rows there are (always at least 1 once the tab has loaded)
 	--the colour fields: which part of the element they colour ("element", "picture", "concat:<row>" or a tag), and
 	--each concat row's colour, kept by row so it moves with its row
@@ -4335,32 +4338,53 @@ function customhud_refresh()
 	notice.new("Refreshed custom hud data", nil, 2)
 end
 
---applies the column width and which bottom controls show for the current previewmode.
---preview mode hides the whole element editor (fields, scrollbars, element picker) and only keeps the
---preview, open folder, refresh data, hide default hud, and the mode toggle
+--the helpers for the tab's two modes, in one local table (see COND: the file is close to the 200 locals LuaJIT allows)
+local MODE = {}
+
+--how wide a button is drawn, in game pixels (gui.lua draws it 3+width+space*2 wide)
+function MODE.buttonwidth(b)
+	return 3 + b.width + (b.space or 0)*2
+end
+
+--puts a GUI element at x, y, and keeps its basex and basey there too
+function MODE.placeat(e, x, y)
+	e.x, e.basex, e.y, e.basey = x, x, y, y
+end
+
+--the hint under the preview, on one line
+function MODE.previewhint()
+	return (TEXT["click to move it,\ndrop .png to add"] or "click to move it,\ndrop .png to add"):gsub("%s*\n%s*", " ")
+end
+
+--works out where the preview goes in preview mode: the whole screen, as big as fits in the editor's frame, under hide
+--default hud and above the hint, and centred across the frame
+function customhud_previewgeometry()
+	local top = ED.frametop + 17 --(under the hide default hud checkbox)
+	local bottom = ED.framebottom - 8 - 3 --(above the hint, which is one line)
+	local fw = ED.frameright - ED.frameleft
+	local sw, sh = width*16, height*16
+	ED.ps = math.max(0.01, math.min(fw/sw, (bottom-top)/sh))
+	ED.pw = sw*ED.ps
+	ED.ph = sh*ED.ps
+	ED.px = ED.frameleft + (fw - ED.pw)/2
+	ED.py = top
+end
+
+--puts the bottom bar's controls (and hide default hud) where the current mode has them, and switches on the ones that
+--show. Creator mode: save hud and local asset on the bottom bar. Preview mode: open folder and refresh data on the
+--bottom bar instead, and hide default hud at the top of the frame, above the preview. The mode toggle is always at the
+--bottom right of the frame
 function customhud_applypreviewlayout()
-	if ED.previewmode then
-		ED.right = ED.previewright
-		ED.barx = ED.previewbarx
-		ED.viewright = ED.previewviewright
-		ED.hbarright = ED.previewhbarright
-	else
-		ED.right = ED.creatorright
-		ED.barx = ED.creatorbarx
-		ED.viewright = ED.creatorviewright
-		ED.hbarright = ED.creatorhbarright
-	end
+	--the scrollbars always go with the editor's frame (they only show in creator mode). Their handles are worked out
+	--again next time, so a handle never keeps a size from before
 	if guielements["customhudscroll"] then
-		guielements["customhudscroll"].x = ED.barx
-		guielements["customhudscroll"].basex = ED.barx
+		MODE.placeat(guielements["customhudscroll"], ED.barx, guielements["customhudscroll"].y)
 	end
 	if guielements["customhudhscroll"] then
-		--keep the track inside the column so it never runs under the vertical bar or past the panel
-		local track = math.max(1, math.min(ED.hbarright, ED.barx - 4) - ED.hbarx)
-		guielements["customhudhscroll"].width = track
-		guielements["customhudhscroll"].x = ED.hbarx
-		guielements["customhudhscroll"].basex = ED.hbarx
+		MODE.placeat(guielements["customhudhscroll"], ED.hbarx, ED.hbary)
 	end
+	ED.barrange, ED.hbarrange = nil, nil
+
 	local save = guielements["customhudsave"]
 	local localcb = guielements["customhudlocal"]
 	local replace = guielements["customhudreplace"]
@@ -4370,53 +4394,49 @@ function customhud_applypreviewlayout()
 	if not (save and localcb and replace and openf and refresh and toggle) then
 		return
 	end
+	local bary = ED.barbottomy
+
+	--the toggle first, so the rest can keep clear of it. Its width follows its label
+	toggle.text = ED.previewmode and (TEXT["edit hud"] or "edit hud") or (TEXT["preview hud"] or "preview hud")
+	toggle.width = utf8.len(toggle.text)*8
+	MODE.placeat(toggle, math.max(ED.frameleft, ED.frameright - MODE.buttonwidth(toggle)), bary)
+	toggle.active = true
+
 	if ED.previewmode then
-		--preview mode: no editor fields, no save/local; open folder + refresh data + hide default on the bottom left
 		save.active = false
 		localcb.active = false
 		openf.active = true
 		refresh.active = true
 		replace.active = true
-		openf.x, openf.basex, openf.y, openf.basey = 10, 10, 201, 201
-		local refreshx = 10 + openf.width + 8
-		refresh.x, refresh.basex, refresh.y, refresh.basey = refreshx, refreshx, 201, 201
-		--hide default hud sits just aside the refresh data button
-		local replacex = refreshx + refresh.width + 12
-		replace.x, replace.basex, replace.y, replace.basey = replacex, replacex, 204, 204
+		MODE.placeat(openf, ED.frameleft, bary)
+		local refreshx = ED.frameleft + MODE.buttonwidth(openf) + 8
+		if refreshx + MODE.buttonwidth(refresh) + 14 > toggle.x then --(room for the unsaved changes mark, too)
+			--(a long translation: refresh data goes up to the top right of the frame instead, across from hide default
+			--hud, so nothing on the bottom bar runs into the toggle)
+			MODE.placeat(refresh, ED.frameright - MODE.buttonwidth(refresh), ED.frametop)
+		else
+			MODE.placeat(refresh, refreshx, bary)
+		end
+		MODE.placeat(replace, ED.frameleft, ED.frametop + 3)
+		customhud_previewgeometry()
 	else
-		--creator mode: save + local asset; hide default stays in preview mode only
 		save.active = true
-		local has = (ED.selected > 0 and selectedelement() ~= nil)
-		localcb.active = has
+		localcb.active = selectedelement() ~= nil and not ED.editing
 		replace.active = false
 		openf.active = false
 		refresh.active = false
-		save.x, save.basex, save.y, save.basey = 10, 10, 201, 201
-		local localx = save.x + save.width + 7 + 16
-		localcb.x, localcb.basex, localcb.y, localcb.basey = localx, localx, 204, 204
-	end
-	--toggle always at the bottom right of the custom HUD panel
-	local togglelabel = ED.previewmode and (TEXT["edit hud"] or "edit hud") or (TEXT["preview hud"] or "preview hud")
-	toggle.text = togglelabel
-	if toggle.updatePos then
-		toggle:updatePos()
-	end
-	local togglew = toggle.width or (utf8.len(togglelabel) * 8 + 6)
-	toggle.x = math.max(10, 390 - togglew)
-	toggle.basex = toggle.x
-	toggle.y, toggle.basey = 201, 201
-	toggle.active = true
-	--reflow the left column for the new width (only useful in creator mode)
-	if not ED.previewmode then
-		layout()
-		placeall()
+		MODE.placeat(save, ED.frameleft, bary)
+		MODE.placeat(localcb, save.x + save.width + 7 + 16, bary + 3)
 	end
 end
 
+--the preview hud / edit hud button: switches between creator mode and preview mode
 function customhud_togglepreview()
 	ED.previewmode = not ED.previewmode
+	ED.dragging = false
+	ED.ac.open = false --(the value field's suggestions, see the autocomplete further down)
 	customhud_applypreviewlayout()
-	--re-run activate so field activeness matches the mode and selection
+	--(editoractivate switches the editor's fields off for preview mode, and back on for creator mode)
 	if editormode and editormenuopen and editorstate == "custom" and customtabstate == "text" and textstate == "customhud" then
 		customhud_editoractivate()
 	end
@@ -4443,10 +4463,10 @@ function customhud_editorload()
 	ED.ifjoinw = joinw
 	cx = math.max(cx, 10 + 13 + joinw*8 + 4)
 	ED.cx = cx
-	local right = ED.right --the fields end here, then the column's scrollbar, then the preview column at 228
+	local right = ED.right --the fields end here, then the column's scrollbar, at the right of the editor's frame
 
-	--element picker: dropdown, then +, x, up and down (they don't scroll)
-	local bx = 220-13*4-4
+	--element picker: dropdown, then +, x, up and down (they don't scroll), across the top of the editor's frame
+	local bx = ED.frameright-13*4-3
 	guielements["customhudelement"] = guielement:new("dropdown", 10, 58, math.floor((bx-4-10-13)/8), customhud_selectelement, 1, "-")
 	guielements["customhudadd"] = guielement:new("button", bx, 57, "+", customhud_addelement, 1)
 	guielements["customhudadd"].textcolor = {0, 200, 0}
@@ -4567,13 +4587,13 @@ function customhud_editorload()
 	guielements["customhudsave"].bordercolor = {255, 0, 0}
 	guielements["customhudsave"].bordercolorhigh = {255, 127, 127}
 	local save = guielements["customhudsave"]
-	--local asset and hide default sit next to each other in creator mode (preview off)
+	--local asset is next to save hud in creator mode
 	guielements["customhudlocal"] = guielement:new("checkbox", save.x+save.width+7+16, 204, customhud_togglelocal, false, TEXT["local asset"])
-	guielements["customhudreplace"] = guielement:new("checkbox", 228, 204, customhud_setreplacedefault, customhud.replacedefault, TEXT["hide default hud"])
-	--open folder and refresh data show in preview mode instead of save / local asset
+	--preview mode: hide default hud above the preview, and open folder and refresh data where save hud and local asset go
+	guielements["customhudreplace"] = guielement:new("checkbox", 10, 60, customhud_setreplacedefault, customhud.replacedefault, TEXT["hide default hud"])
 	guielements["customhudopenfolder"] = guielement:new("button", 10, 201, TEXT["open folder"], customhud_openfolder, 1)
 	guielements["customhudrefresh"] = guielement:new("button", 100, 201, TEXT["refresh data"], customhud_refresh, 1)
-	--toggle preview mode: always at the bottom right of the custom HUD panel
+	--preview hud / edit hud: always at the bottom right of the editor's frame
 	guielements["customhudtogglepreview"] = guielement:new("button", 300, 201, TEXT["preview hud"] or "preview hud", customhud_togglepreview, 1)
 
 	for name in pairs(guielements) do
@@ -4582,13 +4602,10 @@ function customhud_editorload()
 		end
 	end
 
-	--start in creator mode (preview off) so the fields have the full width
+	--the tab starts in creator mode, with the editor in the whole frame
 	ED.previewmode = false
 	customhud_applypreviewlayout()
-
-	--the preview: the whole screen, as big as fits (only drawn while previewmode is on)
-	ED.ps = math.min(ED.pw/(width*16), 81/(height*16))
-	ED.ph = height*16*ED.ps
+	customhud_previewgeometry()
 	ED.dragging = false
 	ED.selected = math.min(math.max(ED.selected, 1), #customhud.elements)
 	ED.labels = ""
@@ -4910,6 +4927,23 @@ function customhud_editorupdate(dt)
 	if not tabopen() then
 		ED.dragging = false
 		ED.ac.open = false --(the suggestion list, see the autocomplete further down)
+		return
+	end
+	if ED.previewmode then
+		--preview mode: the editor's fields are hidden and switched off, so nothing here may switch them back on. Only
+		--dragging the selected element around the preview is left
+		ED.ac.open = false
+		if ED.ac.bar then
+			ED.ac.bar.active = false
+		end
+		if ED.dragging then
+			if love.mouse.isDown("l") and selectedelement() then
+				local mx, my = love.mouse.getPosition()
+				moveto(mx, my)
+			else
+				ED.dragging = false
+			end
+		end
 		return
 	end
 	updatecolumn()
@@ -6496,27 +6530,32 @@ function customhud_editordraw()
 	end
 	end --not previewmode: element editor
 
-	--bottom bar: creator mode has save + local asset; preview mode has open folder + refresh data + hide default
+	--bottom bar: creator mode has save hud (and local asset, drawn with the fields); preview mode has open folder and
+	--refresh data, with hide default hud above the preview
+	local toggle = guielements["customhudtogglepreview"]
 	if ED.previewmode then
+		guielements["customhudreplace"]:draw()
 		guielements["customhudopenfolder"]:draw()
 		guielements["customhudrefresh"]:draw()
-		if guielements["customhudreplace"].active then
-			guielements["customhudreplace"]:draw()
+		--(save hud isn't on the bottom bar here, so the unsaved changes mark goes before the edit hud button)
+		if ED.dirty then
+			love.graphics.setColor(255, 127, 127)
+			properprintF("*", (toggle.x-10)*scale, (ED.barbottomy+4)*scale)
+			love.graphics.setColor(255, 255, 255)
 		end
 	else
 		guielements["customhudsave"]:draw()
 		if ED.dirty then
 			love.graphics.setColor(255, 127, 127)
-			properprintF("*", (guielements["customhudsave"].x+guielements["customhudsave"].width+12)*scale, 205*scale)
+			properprintF("*", (guielements["customhudsave"].x+guielements["customhudsave"].width+12)*scale, (ED.barbottomy+4)*scale)
 			love.graphics.setColor(255, 255, 255)
 		end
 	end
-	guielements["customhudtogglepreview"]:draw()
+	toggle:draw()
 
-	--preview (only while preview mode is on)
+	--the preview, in the editor's frame (only while preview mode is on)
 	if ED.previewmode then
 		love.graphics.setColor(255, 255, 255)
-		properprintF(TEXT["preview"], ED.px*scale, (ED.py-10)*scale)
 		love.graphics.rectangle("fill", (ED.px-1)*scale, (ED.py-1)*scale, (ED.pw+2)*scale, (ED.ph+2)*scale)
 		love.graphics.setScissor(ED.px*scale, ED.py*scale, ED.pw*scale, ED.ph*scale)
 		love.graphics.push()
@@ -6558,8 +6597,11 @@ function customhud_editordraw()
 		love.graphics.pop()
 		love.graphics.setScissor()
 
+		--the hint, on one line under the preview, centred across the frame
+		local hint = MODE.previewhint()
+		local hintx = ED.frameleft + math.max(0, ((ED.frameright-ED.frameleft) - utf8.len(hint)*8)/2)
 		love.graphics.setColor(127, 127, 127)
-		properprintF(TEXT["click to move it,\ndrop .png to add"], ED.px*scale, (ED.py+ED.ph+4)*scale)
+		properprintF(hint, hintx*scale, (ED.py+ED.ph+3)*scale)
 	end
 	--the value field's suggestions go over the other fields
 	acdraw()
@@ -6583,6 +6625,7 @@ customhud_filedropped = guarded(customhud_filedropped)
 customhud_autocompletekeypressed = guarded(customhud_autocompletekeypressed)
 customhud_autocompleteaccept = guarded(customhud_autocompleteaccept)
 customhud_refresh = guarded(customhud_refresh)
+customhud_togglepreview = guarded(customhud_togglepreview)
 customhud_addelement = guarded(customhud_addelement)
 customhud_removeelement = guarded(customhud_removeelement)
 customhud_moveelement = guarded(customhud_moveelement)

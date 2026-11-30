@@ -389,7 +389,7 @@
 	"caption": "заголовок",
 	"add a background image\nby naming it\n'": "добавьте картинку фона\nназвав ее\n'",
 	"or drag an image file\ninto the square!": "или перетащите файл картинки\nв квадрат!",
-	"preview": "preview",
+	"preview": "предпросмотр",
 	"^_Custom HUD": "",
 	"custom hud": "свой hud",
 	"value": "значение",
@@ -616,5 +616,5 @@
 	"white": "белый",
 	"yellow": "жёлтый",
 	"preview hud": "предпросмотр hud",
-	"edit hud": "редактировать hud"
+	"edit hud": "изменить hud"
 }
