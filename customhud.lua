@@ -88,7 +88,7 @@ customhud = {
 	quadcache = {}, --built frames by image key
 	timer = 0,
 	loadedfor = false,
-	errors = {}, --errors already shown as a notice, so the same one isn't shown every frame
+	errors = {}, --when each error notice last happened, so one that keeps happening is only shown once while it lasts
 }
 
 CUSTOMHUD_MAXLINES = 22 --the most lines an element shows: as many as fit on the screen (224 pixels, 10 a line)
@@ -164,25 +164,35 @@ local function wraptext(text, maxchars)
 	return table.concat(lines, "\n")
 end
 
---shows an error as a red notice, wrapped to fit the screen, instead of crashing. Each error is only shown once until
---the custom HUD is loaded again, so one that happens every frame doesn't fill the screen with notices
-function customhud_error(err)
-	local msg = tostring(err)
-	if customhud.errors[msg] then
-		return
+--shows text as a red notice, wrapped to fit the screen. A notice that keeps happening (every frame, say) is shown once,
+--then waits: it only shows again once it has stopped happening for CUSTOMHUD_ERRORGAP seconds and comes back. A
+--different one shows straight away. Loading the custom HUD again lets every notice show again
+function customhud_notice(text)
+	local msg = tostring(text)
+	local now = love.timer.getTime()
+	local last = customhud.errors[msg]
+	customhud.errors[msg] = now
+	--(a long frame, like a map load, doesn't count as the error being gone)
+	if last and now - last <= CUSTOMHUD_ERRORGAP + love.timer.getDelta() then
+		return false
 	end
-	customhud.errors[msg] = true
 	local maxchars = math.max(10, math.min(CUSTOMHUD_ERRORWIDTH, math.floor(((width or 25)*16-10)/8)))
-	print("custom hud error: " .. msg)
-	local text = "custom hud error: " .. msg
-	local ok, wrapped = pcall(wraptext, text, maxchars) --(text that isn't valid UTF-8 can't be wrapped: it's shown as it is)
+	print(msg)
+	local ok, wrapped = pcall(wraptext, msg, maxchars) --(text that isn't valid UTF-8 can't be wrapped: it's shown as it is)
 	if ok then
-		text = wrapped
+		msg = wrapped
 	end
-	notice.new(text, notice.red, 6)
+	notice.new(msg, notice.red, 6)
+	return true
+end
+
+--shows an error as a red notice instead of crashing (see customhud_notice)
+function customhud_error(err)
+	return customhud_notice("custom hud error: " .. tostring(err))
 end
 
 CUSTOMHUD_ERRORWIDTH = 40 --the most characters in a line of an error notice
+CUSTOMHUD_ERRORGAP = 0.5 --how long an error has to stop happening before its notice can show again
 
 --runs f(...) and shows a notice instead of crashing if it errors. With draw, everything it pushed is popped and the
 --scissor is cleared, so the rest of the frame draws as usual
@@ -402,11 +412,23 @@ local function getframes(img, key, name)
 			f.anchor = ANCHORS[data.quadanchor:lower()]
 		end
 		local qw, qh = iw, ih
+		local divisible = true
 		if type(data.quadsize) == "table" then
 			qw = tonumber(data.quadsize[1]) or iw
 			qh = tonumber(data.quadsize[2]) or ih
+			--like a custom enemy's quadcount: the picture has to split into whole frames, or it's drawn whole
+			if qw <= 0 or qh <= 0 or qw ~= math.floor(qw) or qh ~= math.floor(qh) then
+				divisible = false
+				customhud_notice("quadsize for " .. name .. " has to be whole numbers above 0")
+			elseif iw % qw ~= 0 then
+				divisible = false
+				customhud_notice("image width for " .. name .. " (" .. iw .. ") not divisible by quadsize (" .. qw .. ")")
+			elseif ih % qh ~= 0 then
+				divisible = false
+				customhud_notice("image height for " .. name .. " (" .. ih .. ") not divisible by quadsize (" .. qh .. ")")
+			end
 		end
-		if type(data.quads) == "table" then
+		if divisible and type(data.quads) == "table" then
 			for _, q in ipairs(data.quads) do
 				if type(q) == "table" and tonumber(q[1]) and tonumber(q[2]) then
 					local w = tonumber(q[3]) or qw
@@ -4664,6 +4686,61 @@ local function label(key, x, y)
 	properprintF(TEXT[key] or key, x*scale, y*scale)
 end
 
+--draws the open course where the camera is, the way the screen shows it (custom background, background tiles, tiles
+--and coins), in screen coordinates, so the preview's scale fits it into the preview like the HUD
+local function drawpreviewmap()
+	if not (map and mapwidth and mapheight and tilequads) then
+		return
+	end
+	local xs, ys = xscroll or 0, yscroll or 0
+	love.graphics.setColor(255, 255, 255)
+	if rendercustombackground then
+		rendercustombackground(xs, ys, scrollfactor, scrollfactory)
+	end
+	local x1, x2 = math.max(1, math.floor(xs)+1), math.min(mapwidth, math.floor(xs+width)+1)
+	local y1, y2 = math.max(1, math.floor(ys)+1), math.min(mapheight, math.floor(ys+height)+2)
+	local function drawat(img, quad, x, y)
+		love.graphics.draw(img, quad, math.floor((x-1-xs)*16*scale), math.floor(((y-1-ys)*16-8)*scale), 0, scale, scale)
+	end
+	local function drawtileat(id, x, y)
+		local q = tilequads[id]
+		if not q or q.invisible then
+			return
+		end
+		if q.coinblock and id < 90000 and coinblockimage and coinblockquads then
+			drawat(coinblockimage, coinblockquads[spriteset][coinframe], x, y)
+		elseif q.coin and id < 90000 and coinimage and coinquads then
+			drawat(coinimage, coinquads[spriteset][coinframe], x, y)
+		elseif id > 90000 and q.getquad then --animated tiles
+			drawat(q.image, q:getquad(x, y), x, y)
+		elseif q.image and q.quad then
+			drawat(q.image, q.quad, x, y)
+		end
+	end
+	for y = y1, y2 do
+		for x = x1, x2 do
+			local t = map[x] and map[x][y]
+			if t then
+				if bmap_on and t["back"] then
+					local back = tonumber(t["back"])
+					if back and back ~= 0 then
+						drawtileat(back, x, y)
+					end
+				end
+				local id = tonumber(t[1])
+				if id and id ~= 0 then
+					drawtileat(id, x, y)
+				end
+				if objects and objects["coin"] and objects["coin"][tilemap(x, y)] and coinimage and coinquads then
+					drawat(coinimage, coinquads[spriteset][coinframe], x, y)
+				end
+			end
+		end
+	end
+	love.graphics.setColor(255, 255, 255)
+end
+local safepreviewmap = guarded(drawpreviewmap, true)
+
 function customhud_editordraw()
 	local cx = ED.cx or 70
 	local has = selectedelement() ~= nil
@@ -4820,6 +4897,10 @@ function customhud_editordraw()
 	end
 	love.graphics.setColor(bg)
 	love.graphics.rectangle("fill", 0, 0, width*16*scale, height*16*scale)
+	--the course where the camera is, behind the HUD. If it errors, the HUD is still drawn over the sky colour
+	safepreviewmap()
+	love.graphics.setScissor(ED.px*scale, ED.py*scale, ED.pw*scale, ED.ph*scale)
+	love.graphics.setColor(255, 255, 255)
 	if hudvisible then
 		love.graphics.push()
 		drawHUD()
