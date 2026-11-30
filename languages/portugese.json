@@ -422,6 +422,7 @@
 				"name": "nome",
 				"group": "grupo",
 				"shape": "forma",
+				"radius": "raio",
 				"anchor": "âncora",
 				"heading": "título",
 				"padding": "margem",

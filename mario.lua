@@ -8021,11 +8021,16 @@ function hitblock(x, y, t, v)
 	
 	local r = map[x][y]
 
-	--mariomakerblockphysics: a block that's still bouncing ignores every hit until its bounce is over, even one that can
-	--be hit again and again (many coins, bricks), and even one on its way to becoming a used block
+	--mariomakerblockphysics: a block that's still bouncing ignores every hit until its bounce is over, even one on its
+	--way to becoming a used block. A block with many coins is the exception while it still has coins in it: it's hit
+	--again straight away, so its bounce (and its scale) starts over from the beginning and another coin comes out.
+	--Every other block (bricks, items, a block giving out its last coin) still ignores the hit
 	local bouncing = getblockbounce(x, y)
 	if bouncing and blockbouncescales(bouncing) then
-		return
+		local manycoins = r[2] and entityquads[r[2]] and entityquads[r[2]].t == "manycoins"
+		if not (manycoins and not bouncing.pendingtile) then
+			return
+		end
 	end
 
 	if hitsound and onscreenobj(t) then

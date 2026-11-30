@@ -84,6 +84,8 @@
 --
 --A group (in "groups", by name) draws a shape behind its elements, around every one of them that shows:
 --  shape                 "none" (the default), "rectangle", "rounded" or "glass" (liquid glass, like the menus)
+--  radius                the rounded shape's corner radius, in game pixels (4 by default, CUSTOMHUD_GROUPRADIUS). Kept
+--                        between 0 and half the shape's width or height
 --  anchor                "left" (the default), "center" or "right": which side of the group stays on its elements'
 --                        red frames when a long heading makes it wider than them. Left grows to the right, right grows
 --                        to the left, and center grows both ways. The group never moves its elements: they're where
@@ -94,6 +96,8 @@
 --  padding               [w, h]: game pixels of room between the elements and the shape's sides, and top and bottom
 --  color                 [r, g, b] or [r, g, b, a] (0-255): the shape's fill (black, half see-through, by default),
 --                        or the glass's tint
+--When one of a group's elements starts or stops showing, its shape eases to its new size (ease_out_quad, over
+--CUSTOMHUD_GROUPEASETIME). See drawgroups
 
 customhud = {
 	elements = {},
@@ -118,7 +122,7 @@ CUSTOMHUD_TYPES = {"auto", "number", "string", "text", "table", "image"}
 CUSTOMHUD_ALIGNS = {"left", "center", "right"}
 CUSTOMHUD_ROUNDS = {"none", "round", "floor", "ceil"}
 CUSTOMHUD_SHAPES = {"none", "rectangle", "rounded", "glass"} --a group's shape
-CUSTOMHUD_GROUPFIELDS = {"heading", "headinganchor", "shape", "anchor", "padding", "color"} --what a group can have
+CUSTOMHUD_GROUPFIELDS = {"heading", "headinganchor", "shape", "radius", "anchor", "padding", "color"} --what a group can have
 CUSTOMHUD_GROUPANCHORS = {"left", "center", "right"} --a group's anchor
 CUSTOMHUD_HEADINGANCHORS = {"left", "center", "right"} --where a group's heading sits
 
@@ -309,6 +313,7 @@ function customhud_load(force)
 	customhud.hideextras = false
 	customhud.extra = {}
 	customhud.groups = {}
+	customhud.groupstate = {} --(every group's shape starts where it goes, without easing)
 	customhud.quads = {}
 	customhud.errors = {}
 	customhud_clearimages()
@@ -2114,17 +2119,37 @@ local function fitheading(g, l, r, hw)
 	return l, r + extra
 end
 
---draws a group's shape (and heading) around the bounds of its elements that show, l, t to r, b (game pixels). The
---bounds are already wide enough for the heading (see fitheading)
-local function drawgroup(name, g, l, t, r, b)
+--a group's corner radius for the rounded shape, in game pixels: its radius, or CUSTOMHUD_GROUPRADIUS without one. Never
+--below 0, and never more than half the shape's width or height (w and h), so it's always a rounded rectangle
+function customhud_groupradius(g, w, h)
+	local r = tonumber(g.radius)
+	if r == nil or r ~= r then
+		r = CUSTOMHUD_GROUPRADIUS
+	end
+	return math.max(0, math.min(r, (w or math.huge)/2, (h or math.huge)/2))
+end
+
+--the shape (and heading) of a group whose elements that show go from l, t to r, b (game pixels), as {x, y, w, h}: the
+--bounds with the padding round them and the heading's line on top. The bounds are already wide enough for the heading
+--(see fitheading)
+function customhud_grouprect(g, l, t, r, b)
 	local padw, padh = grouppadding(g)
-	local heading, hw = groupheading(g)
 	local headh = 0
-	if heading then
+	if groupheading(g) then
 		headh = 10 --the heading line, and a gap under it
 	end
-	local x, y = l - padw, t - padh - headh
-	local w, h = (r - l) + padw*2, (b - t) + padh*2 + headh
+	return {l - padw, t - padh - headh, (r - l) + padw*2, (b - t) + padh*2 + headh}
+end
+
+--draws a group's shape and heading in rect {x, y, w, h} (game pixels), alpha (0-1) times as opaque. The heading goes
+--where it sits inside the rect, so it moves with the shape while the shape eases (see drawgroups)
+local function drawgroup(name, g, rect, alpha)
+	local x, y, w, h = rect[1], rect[2], rect[3], rect[4]
+	if alpha <= 0 or w <= 0 or h <= 0 then
+		return
+	end
+	local padw, padh = grouppadding(g)
+	local heading, hw = groupheading(g)
 	local shape = tostring(g.shape or "none"):lower()
 	local c = g.color
 	if shape == "rectangle" or shape == "rounded" then
@@ -2132,42 +2157,56 @@ local function drawgroup(name, g, l, t, r, b)
 		if type(c) == "table" and tonumber(c[1]) then
 			fill = {tonumber(c[1]) or 0, tonumber(c[2]) or 0, tonumber(c[3]) or 0, tonumber(c[4]) or 128}
 		end
-		love.graphics.setColor(fill)
+		love.graphics.setColor(fill[1], fill[2], fill[3], fill[4]*alpha)
 		local radius = 0
 		if shape == "rounded" then
-			radius = math.min(4, w/2, h/2)
+			radius = customhud_groupradius(g, w, h)
 		end
 		love.graphics.rectangle("fill", x*scale, y*scale, w*scale, h*scale, radius*scale, radius*scale)
 	elseif shape == "glass" then
-		local options = {}
+		local options = {alpha = alpha}
 		if type(c) == "table" and tonumber(c[1]) then
 			options.tint = {tonumber(c[1]) or 0, tonumber(c[2]) or 0, tonumber(c[3]) or 0}
 		end
 		guiglass.panel(x*scale, y*scale, w*scale, h*scale, math.min(4, w/2, h/2)*scale, options)
 	end
 	if heading then
-		local hx = l
+		local hx = x + padw
 		local a = groupheadinganchor(g)
 		if a == "center" then
-			hx = (l + r)/2 - hw/2
+			hx = x + w/2 - hw/2
 		elseif a == "right" then
-			hx = r - hw
+			hx = x + w - padw - hw
 		end
-		love.graphics.setColor(hudtextcolor)
+		local hy = y + padh
+		local tc = hudtextcolor or {255, 255, 255}
+		local colour = {tc[1], tc[2], tc[3], (tc[4] or 255)*alpha}
+		love.graphics.setColor(colour)
 		if hudoutlined() then
-			properprintFbackground(heading, hx*scale, (t - headh)*scale, true, hudtextcolor, 1)
+			properprintFbackground(heading, hx*scale, hy*scale, true, colour, 1)
 		else
-			properprintF(heading, hx*scale, (t - headh)*scale, 1)
+			properprintF(heading, hx*scale, hy*scale, 1)
 		end
 	end
-	return {x, y, w, h}
 end
 
+--how long a group's shape takes to ease to its new size when one of its elements starts or stops showing, in seconds
+CUSTOMHUD_GROUPEASETIME = 0.25
+--the rounded shape's corner radius when a group doesn't set one, in game pixels
+CUSTOMHUD_GROUPRADIUS = 4
+
+--each group's shape as it was last drawn, by name: which of its elements were showing (key), its rect {x, y, w, h}
+--and alpha (0-1), and the ease going on (anim) when those elements changed
+customhud.groupstate = {}
+
 --every group's shape, behind its elements: the elements have been measured (see measuring), so their _bounds say
---where they go. A group with none of its elements showing isn't drawn
+--where they go. When one of a group's elements starts or stops showing, its shape eases (ease_out_quad, over
+--CUSTOMHUD_GROUPEASETIME) from where it was drawn to where it goes now. A group whose last element stops showing
+--shrinks into its middle and fades away, and one whose first element starts showing grows out of its middle and fades
+--in. With Reduce motion, the shape goes straight to its new size, and only the fading is kept
 local function drawgroups()
-	local bounds = {}
-	for _, el in ipairs(customhud.elements) do
+	local bounds, keys = {}, {}
+	for i, el in ipairs(customhud.elements) do
 		local g = el.group
 		if g ~= nil and g ~= "" and el._bounds then
 			g = tostring(g)
@@ -2175,21 +2214,85 @@ local function drawgroups()
 			local cur = bounds[g]
 			if not cur then
 				bounds[g] = {bb[1], bb[2], bb[1]+bb[3], bb[2]+bb[4]}
+				keys[g] = tostring(i)
 			else
 				cur[1], cur[2] = math.min(cur[1], bb[1]), math.min(cur[2], bb[2])
 				cur[3], cur[4] = math.max(cur[3], bb[1]+bb[3]), math.max(cur[4], bb[2]+bb[4])
+				keys[g] = keys[g] .. "," .. i
 			end
 		end
 	end
-	for name, bb in pairs(bounds) do
-		local g = customhud.groups[name]
+	local now = love.timer.getTime()
+	local reduce = accessibility_reducemotion and accessibility_reducemotion()
+	local states = customhud.groupstate
+	for name, g in pairs(customhud.groups) do
 		if type(g) == "table" then
-			--the group goes around its elements' red frames, where their own positions and anchors put them: it never
-			--moves them. A heading wider than them widens it, from the side its anchor keeps on them
-			local _, hw = groupheading(g)
-			local fl, fr = fitheading(g, bb[1], bb[3], hw)
-			bb = {fl, bb[2], fr, bb[4]}
-			customhud.groupbounds[name] = drawgroup(name, g, bb[1], bb[2], bb[3], bb[4])
+			--where the shape goes now: around its elements' red frames, where their own positions and anchors put them
+			--(it never moves them), widened for a heading from the side its anchor keeps on them. nil with none showing
+			local target = nil
+			local bb = bounds[name]
+			if bb then
+				local _, hw = groupheading(g)
+				local fl, fr = fitheading(g, bb[1], bb[3], hw)
+				target = customhud_grouprect(g, fl, bb[2], fr, bb[4])
+			end
+			local key = keys[name] or ""
+			local st = states[name]
+			if not st then
+				--the first time it's drawn (a layout that's just loaded): it's just there, with no ease
+				st = {key = key, alpha = 0}
+				if target then
+					st.rect, st.alpha = target, 1
+				end
+				states[name] = st
+			elseif key ~= st.key then
+				--an element started or stopped showing: ease from where the shape was drawn
+				st.key = key
+				st.anim = {from = st.rect, fromalpha = st.alpha, start = now}
+			end
+			--where it's going: the target, or (with nothing showing) a point in the middle of where it was
+			local to, toalpha = target, 1
+			if not to then
+				local r = st.rect or {0, 0, 0, 0}
+				to, toalpha = {r[1] + r[3]/2, r[2] + r[4]/2, 0, 0}, 0
+				if st.anim and st.anim.to0 then
+					to = st.anim.to0 --(the same middle point for the whole ease, not one that moves as it shrinks)
+				elseif st.anim then
+					st.anim.to0 = to
+				end
+			end
+			local rect, alpha = to, toalpha
+			local anim = st.anim
+			if anim then
+				local t = (now - anim.start)/CUSTOMHUD_GROUPEASETIME
+				if t >= 1 then
+					st.anim = nil
+				else
+					local e = ease_out_quad(math.max(0, t))
+					local from = anim.from
+					if from == nil or (anim.fromalpha or 0) <= 0 then
+						from = {to[1] + to[3]/2, to[2] + to[4]/2, 0, 0} --(it wasn't showing: it grows out of its middle)
+					end
+					if reduce then
+						--(no easing: it's where it goes, and while it fades away it keeps the size it had)
+						rect = to
+						if toalpha <= 0 and anim.from then
+							rect = anim.from
+						end
+					else
+						rect = {}
+						for k = 1, 4 do
+							rect[k] = from[k] + (to[k] - from[k])*e
+						end
+					end
+					alpha = (anim.fromalpha or 0) + (toalpha - (anim.fromalpha or 0))*e
+				end
+			end
+			st.rect, st.alpha = rect, alpha
+			if alpha > 0 then
+				drawgroup(name, g, rect, alpha)
+				customhud.groupbounds[name] = {rect[1], rect[2], rect[3], rect[4]}
+			end
 		end
 	end
 end
@@ -2379,7 +2482,7 @@ customhud_editor = {
 local ED = customhud_editor
 
 --the editor's text inputs and what they hold (the offset rows' amounts aren't here, see setoffsetrows)
-local INPUTS = {"customhudname", "customhudvalue","customhudgroup", "customhudheading", "customhudpadw", "customhudpadh", "customhudx", "customhudy", "customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudstep",
+local INPUTS = {"customhudname", "customhudvalue","customhudgroup", "customhudheading", "customhudradius", "customhudpadw", "customhudpadh", "customhudx", "customhudy", "customhudmindigits", "customhudmaxdigits", "customhuddefault", "customhudstep",
 	"customhudcolr", "customhudcolg", "customhudcolb", "customhudcola", "customhudcolvar"}
 --the colour's own numbers: red, green, blue and alpha (0-255, 255 when left empty)
 local COLOURINPUTS = {"customhudcolr", "customhudcolg", "customhudcolb", "customhudcola"}
@@ -2710,6 +2813,9 @@ local function layout()
 	y = y + 14
 	pos.customhudshape = y+1
 	labels[#labels+1] = {"shape", y+2, nil, true, true}
+	y = y + 14
+	pos.customhudradius = y --(the rounded shape's corner radius: greyed out for the other shapes)
+	labels[#labels+1] = {"radius", y+2, nil, true, true, true}
 	y = y + 14
 	pos.customhudgroupanchor = y+1
 	labels[#labels+1] = {"anchor", y+2, nil, true, true}
@@ -3373,7 +3479,7 @@ local function readformatting(t, textdefault)
 end
 
 --the group fields that are the group's own (shared by every element in it), not the element's
-local GROUPFIELDS = {"customhudshape", "customhudgroupanchor", "customhudheadinganchor", "customhudheading", "customhudpadw", "customhudpadh"}
+local GROUPFIELDS = {"customhudshape", "customhudradius", "customhudgroupanchor", "customhudheadinganchor", "customhudheading", "customhudpadw", "customhudpadh"}
 
 --puts the settings of the group called name into the group fields (empty for no name, or a group without any)
 local function fillgroup(name)
@@ -3387,6 +3493,11 @@ local function fillgroup(name)
 		setinput("customhudheading", "")
 	end
 	guielements["customhudshape"].var = indexof(CUSTOMHUD_SHAPES, tostring(g.shape or "none"):lower(), 1)
+	if tonumber(g.radius) then
+		setinput("customhudradius", numtext(tonumber(g.radius)))
+	else
+		setinput("customhudradius", "")
+	end
 	guielements["customhudgroupanchor"].var = indexof(CUSTOMHUD_GROUPANCHORS, tostring(g.anchor or "left"):lower(), 1)
 	guielements["customhudheadinganchor"].var = indexof(CUSTOMHUD_HEADINGANCHORS, groupheadinganchor(g), 1)
 	local padw, padh = grouppadding(g)
@@ -3420,6 +3531,13 @@ local function readgroup(name)
 		g.shape = nil
 	else
 		g.shape = shape
+	end
+	--the corner radius: empty is the default (CUSTOMHUD_GROUPRADIUS), and a half-typed one ("-", ".") keeps the last
+	local radiustext = guielements["customhudradius"].value
+	if not radiustext:match("%S") then
+		g.radius = nil
+	elseif tonumber(radiustext) then
+		g.radius = math.max(0, tonumber(radiustext))
 	end
 	local anchor = CUSTOMHUD_GROUPANCHORS[guielements["customhudgroupanchor"].var]
 	if anchor == "left" then
@@ -4000,7 +4118,7 @@ function customhud_editorload()
 	end
 
 	--labels go in the left column, the fields after the longest one
-	local labelkeys = {"name", "edit", "value","offset", "type", "group", "shape", "anchor", "heading", "padding", "pos", "if", "color", "rgba", "digits", "fallback", "round"}
+	local labelkeys = {"name", "edit", "value","offset", "type", "group", "shape", "radius", "anchor", "heading", "padding", "pos", "if", "color", "rgba", "digits", "fallback", "round"}
 	local longest = 0
 	for _, k in ipairs(labelkeys) do
 		longest = math.max(longest, utf8.len(TEXT[k] or k))
@@ -4094,6 +4212,7 @@ function customhud_editorload()
 	guielements["customhudgroup"] = guielement:new("input", cx, 0, fieldwidth, nil, "", 30)
 	guielements["customhudshape"] = guielement:new("dropdown", cx, 0, 9, dropdownfunc("customhudshape"), 1, unpack(CUSTOMHUD_SHAPES))
 	guielements["customhudgroupanchor"] = guielement:new("dropdown", cx, 0, 6, dropdownfunc("customhudgroupanchor"), 1, unpack(CUSTOMHUD_GROUPANCHORS))
+	guielements["customhudradius"] = guielement:new("input", cx, 0, 3, nil, "", 4)
 	--the heading row: where the heading sits (left, center or right), then its text in the rest of the row
 	guielements["customhudheadinganchor"] = guielement:new("dropdown", cx, 0, 6, dropdownfunc("customhudheadinganchor"), 1, unpack(CUSTOMHUD_HEADINGANCHORS))
 	local headingwidth = math.max(4, math.min(16, math.floor((right-(cx+67)-5)/8)))
@@ -4214,6 +4333,8 @@ local function updateoffsetfields(has)
 	for _, name in ipairs(GROUPFIELDS) do
 		set(name, grouped)
 	end
+	--the corner radius is only for the rounded shape
+	set("customhudradius", grouped and CUSTOMHUD_SHAPES[guielements["customhudshape"].var] == "rounded")
 	--the colour: its four numbers, or the variable while variable colour is ticked
 	local variable = guielements["customhudcolourvar"].var == true
 	set("customhudcolourof", has)
@@ -5807,7 +5928,8 @@ function customhud_editordraw()
 		local offsetavailable = customhud_offsetavailable()
 		for _, l in ipairs(ED.rowlabels) do
 			local ungrouped = l[5] and guielements["customhudgroup"].value == ""
-			if (l[3] and not offsetavailable) or (l[4] and ED.editing) or ungrouped then
+			local unrounded = l[6] and CUSTOMHUD_SHAPES[guielements["customhudshape"].var] ~= "rounded"
+			if (l[3] and not offsetavailable) or (l[4] and ED.editing) or ungrouped or unrounded then
 				love.graphics.setColor(127, 127, 127)
 			else
 				love.graphics.setColor(255, 255, 255)
@@ -5845,6 +5967,12 @@ function customhud_editordraw()
 			graphicsalphamult = graphicsalphamult*0.5
 		end
 		guielements["customhudheading"]:draw()
+		love.graphics.push()
+		if CUSTOMHUD_SHAPES[guielements["customhudshape"].var] ~= "rounded" then
+			graphicsalphamult = graphicsalphamult*0.5
+		end
+		guielements["customhudradius"]:draw()
+		love.graphics.pop()
 		guielements["customhudpadw"]:draw()
 		guielements["customhudpadh"]:draw()
 		--(the lists open downwards, so the lower dropdowns are drawn first: an open list above goes over them)

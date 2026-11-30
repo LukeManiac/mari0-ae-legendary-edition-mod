@@ -430,6 +430,7 @@
 				"name": "nombre",
 				"group": "grupo",
 				"shape": "forma",
+				"radius": "radio",
 				"anchor": "anclaje",
 				"heading": "título",
 				"padding": "margen",

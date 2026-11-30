@@ -464,6 +464,7 @@
 				"name": "name",
 				"group": "group",
 				"shape": "shape",
+				"radius": "radius",
 				"anchor": "anchor",
 				"heading": "heading",
 				"padding": "padding",

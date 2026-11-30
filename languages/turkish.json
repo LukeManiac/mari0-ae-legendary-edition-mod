@@ -423,6 +423,7 @@
 				"name": "isim",
 				"group": "grup",
 				"shape": "şekil",
+				"radius": "yarıçap",
 				"anchor": "çapa",
 				"heading": "başlık",
 				"padding": "boşluk",

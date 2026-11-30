@@ -417,6 +417,7 @@
 				"name": "nomo",
 				"group": "grupo",
 				"shape": "formo",
+				"radius": "radiuso",
 				"anchor": "ankro",
 				"heading": "titolo",
 				"padding": "marĝeno",
