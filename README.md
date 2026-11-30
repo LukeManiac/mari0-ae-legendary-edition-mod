@@ -928,18 +928,6 @@ For anyone working with the HUD code:
   * Layouts saved before this keep any `A` or `B` that was typed in place of a comma or hyphen. Fix those by hand.
   * For anyone working with the GUI code: a text input with `allowsymbols` set takes `:` and `;` (like `allowanycharacters`, but still drawn with the game's font) and `|` and `` ` ``. In `customhud.lua`, `COND.input(...)` makes a text input with `allowsymbols` and `bypassspecialcharacters` on, and every field in the tab is made with it.
 
-### ✨ Improvements
-
-#### 🌐 Better English
-
-Better English now reads differently from English everywhere. Before, `betterenglish.json` was missing 64 of English's strings. The game loads `english.json` first and lays the chosen language over it, so those strings showed up in plain English.
-
-* Every one of them has its own Better English wording now, in the same order as `english.json`, using the game's own words where it can: **course** rather than **level**, **subzones**, **goo** for gel, and the default portal colours for **blue only** and **orange only**.
-* It covers the controls tab (**bound to:**, **'esc' wipes it**), the reset warnings (**certain about this?**, **final warning!**, **there's no going back!**), **make nitpicks file**, the Course Maker's **no fades** (**skip trans.** in English), the minigames (**rank:**, **relaxed pace**, **quick drop** and five new snake titles, from **slither starter** to **snake block icon**), and the whole Mappack Creator: its HUD, text and course labels, the camera and portal gun options, and all 14 HUD colour names (**jet**, **cobalt**, **umber**, **slate**, **emerald**, **citrus**, **wine**, **amber**, **rose**, **violet**, **scarlet**, **azure**, **snow** and **gold**).
-* Some keys are shared with other menus, so the new wording shows there too: **normal** is **standard** in the accessibility **text cursor** setting as well.
-* The only key it still doesn't have is the `^_Level Editor` section header, since Better English has `^_Course Maker` in its place. Section headers are never shown.
-* "your turn!" in Block Beat Bonanza still shows in English: `minigames.lua` draws it as it's written, without looking it up in the language file. It shows **you're up!** once it goes through `T("your turn!")`.
-
 ## v1.5.0
 
 ### 🧩 New Features
