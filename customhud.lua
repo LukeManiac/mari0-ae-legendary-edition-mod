@@ -2547,7 +2547,10 @@ customhud_editor = {
 	dirty = false,
 	dragging = false,
 	labels = "",
-	--the preview, in game pixels
+	--preview mode is off by default so the creator has the full width. Toggle it on to show the live preview
+	--and the open-folder / refresh-data controls instead of save / local asset / hide default
+	previewmode = false,
+	--the preview, in game pixels (only used while previewmode is on)
 	px = 228, py = 113, pw = 144, ph = 81, ps = 0.36,
 	--the left column scrolls between viewtop and viewbottom (game pixels), with its scrollbar at barx
 	viewtop = 72, viewbottom = 198, right = 208, barx = 212,
@@ -2558,6 +2561,9 @@ customhud_editor = {
 	--the column shows from viewleft (inside the panel's border), and the sideways scrollbar runs from hbarx (where the
 	--labels start) to hbarright (just before the scrollbar on the right)
 	viewleft = 7, hbarx = 10, hbarright = 208,
+	--column widths for creator mode (preview off: full width) and preview mode (narrow left column)
+	creatorright = 370, creatorbarx = 374, creatorviewright = 373, creatorhbarright = 370,
+	previewright = 208, previewbarx = 212, previewviewright = 211, previewhbarright = 208,
 	offsetrows = 0, --how many offset rows there are (always at least 1 once the tab has loaded)
 	--the colour fields: which part of the element they colour ("element", "picture", "concat:<row>" or a tag), and
 	--each concat row's colour, kept by row so it moves with its row
@@ -4328,6 +4334,83 @@ function customhud_refresh()
 	notice.new("Refreshed custom hud data", nil, 2)
 end
 
+--applies the column width and which bottom controls show for the current previewmode
+function customhud_applypreviewlayout()
+	if ED.previewmode then
+		ED.right = ED.previewright
+		ED.barx = ED.previewbarx
+		ED.viewright = ED.previewviewright
+		ED.hbarright = ED.previewhbarright
+	else
+		ED.right = ED.creatorright
+		ED.barx = ED.creatorbarx
+		ED.viewright = ED.creatorviewright
+		ED.hbarright = ED.creatorhbarright
+	end
+	if guielements["customhudscroll"] then
+		guielements["customhudscroll"].x = ED.barx
+		guielements["customhudscroll"].basex = ED.barx
+	end
+	if guielements["customhudhscroll"] then
+		guielements["customhudhscroll"].width = math.max(1, ED.hbarright - ED.hbarx)
+	end
+	--bottom controls: creator mode has save + local asset + hide default; preview mode has open folder + refresh data
+	local save = guielements["customhudsave"]
+	local localcb = guielements["customhudlocal"]
+	local replace = guielements["customhudreplace"]
+	local openf = guielements["customhudopenfolder"]
+	local refresh = guielements["customhudrefresh"]
+	local toggle = guielements["customhudtogglepreview"]
+	if not (save and localcb and replace and openf and refresh and toggle) then
+		return
+	end
+	if ED.previewmode then
+		save.active = false
+		localcb.active = false
+		replace.active = false
+		openf.active = true
+		refresh.active = true
+		--open folder and refresh data sit where save/local used to, on the left of the bottom bar
+		openf.x, openf.basex, openf.y, openf.basey = 10, 10, 201, 201
+		refresh.x, refresh.basex, refresh.y, refresh.basey = 10 + openf.width + 8, 10 + openf.width + 8, 201, 201
+	else
+		save.active = true
+		--local asset and hide default only while an element is selected (activate sets local; we keep that)
+		local has = (ED.selected > 0 and selectedelement() ~= nil)
+		localcb.active = has
+		replace.active = true
+		openf.active = false
+		refresh.active = false
+		save.x, save.basex, save.y, save.basey = 10, 10, 201, 201
+		--local asset after the red unsaved *, then hide default next to it
+		local localx = save.x + save.width + 7 + 16
+		localcb.x, localcb.basex, localcb.y, localcb.basey = localx, localx, 204, 204
+		local replacex = localx + 8 + 8 * utf8.len(TEXT["local asset"] or "local asset") + 16
+		replace.x, replace.basex, replace.y, replace.basey = replacex, replacex, 204, 204
+	end
+	--toggle always at the bottom right of the custom HUD panel
+	local togglelabel = ED.previewmode and (TEXT["edit hud"] or "edit hud") or (TEXT["preview hud"] or "preview hud")
+	toggle.text = togglelabel
+	toggle:updatePos()
+	local togglew = toggle.width or (utf8.len(togglelabel) * 8 + 6)
+	toggle.x = math.max(10, 390 - togglew)
+	toggle.basex = toggle.x
+	toggle.y, toggle.basey = 201, 201
+	toggle.active = true
+	--reflow the left column for the new width
+	layout()
+	placeall()
+end
+
+function customhud_togglepreview()
+	ED.previewmode = not ED.previewmode
+	customhud_applypreviewlayout()
+	--re-run activate so field activeness matches the mode and selection
+	if editormode and editormenuopen and editorstate == "custom" and customtabstate == "text" and textstate == "customhud" then
+		customhud_editoractivate()
+	end
+end
+
 --builds the fields. editor_load runs it after the other text tabs' elements
 function customhud_editorload()
 	if customhud.loadedfor ~= customhud_mappackpath() then
@@ -4468,17 +4551,19 @@ function customhud_editorload()
 	updatetabbar()
 	placeall()
 
-	--right column
-	guielements["customhudreplace"] = guielement:new("checkbox", 228, 58, customhud_setreplacedefault, customhud.replacedefault, TEXT["hide default hud"])
-	guielements["customhudopenfolder"] = guielement:new("button", 228, 70, TEXT["open folder"], customhud_openfolder, 1)
-	guielements["customhudrefresh"] = guielement:new("button", 228, 85, TEXT["refresh data"], customhud_refresh, 1)
-
+	--bottom controls (positions and which ones show are set by customhud_applypreviewlayout)
 	guielements["customhudsave"] = guielement:new("button", 10, 201, TEXT["save hud"], customhud_save, 2)
 	guielements["customhudsave"].bordercolor = {255, 0, 0}
 	guielements["customhudsave"].bordercolorhigh = {255, 127, 127}
-	--local asset sits next to save hud, after the red * that marks unsaved changes
 	local save = guielements["customhudsave"]
+	--local asset and hide default sit next to each other in creator mode (preview off)
 	guielements["customhudlocal"] = guielement:new("checkbox", save.x+save.width+7+16, 204, customhud_togglelocal, false, TEXT["local asset"])
+	guielements["customhudreplace"] = guielement:new("checkbox", 228, 204, customhud_setreplacedefault, customhud.replacedefault, TEXT["hide default hud"])
+	--open folder and refresh data show in preview mode instead of save / local asset
+	guielements["customhudopenfolder"] = guielement:new("button", 10, 201, TEXT["open folder"], customhud_openfolder, 1)
+	guielements["customhudrefresh"] = guielement:new("button", 100, 201, TEXT["refresh data"], customhud_refresh, 1)
+	--toggle preview mode: always at the bottom right of the custom HUD panel
+	guielements["customhudtogglepreview"] = guielement:new("button", 300, 201, TEXT["preview hud"] or "preview hud", customhud_togglepreview, 1)
 
 	for name in pairs(guielements) do
 		if name:sub(1, 9) == "customhud" and name ~= "customhudtexttab" then
@@ -4486,7 +4571,11 @@ function customhud_editorload()
 		end
 	end
 
-	--the preview: the whole screen, as big as fits
+	--start in creator mode (preview off) so the fields have the full width
+	ED.previewmode = false
+	customhud_applypreviewlayout()
+
+	--the preview: the whole screen, as big as fits (only drawn while previewmode is on)
 	ED.ps = math.min(ED.pw/(width*16), 81/(height*16))
 	ED.ph = height*16*ED.ps
 	ED.dragging = false
@@ -4559,7 +4648,12 @@ local function updateoffsetfields(has)
 	--while a tag is being edited, only the formatting fields are its: the element's own are greyed out
 	for _, name in ipairs(ELEMENTONLY) do
 		if name ~= "customhudtostring" then
-			set(name, has and not ED.editing)
+			--local asset is only in creator mode (preview off); preview mode swaps it for open folder / refresh data
+			if name == "customhudlocal" then
+				set(name, has and not ED.editing and not ED.previewmode)
+			else
+				set(name, has and not ED.editing)
+			end
 		end
 	end
 	--the group's settings need a group to go into
@@ -4591,18 +4685,19 @@ function customhud_editoractivate()
 	for _, name in ipairs(FIELDS) do
 		guielements[name].active = has
 	end
-	guielements["customhudlocal"].active = has
 	updateoffsetfields(has)
 	updatetabbar()
 	guielements["customhudscroll"].active = has and tabscrollrange() > 0
 	updatetabhbar()
 	guielements["customhudhscroll"].active = has and tabhscrollrange() > 0
-	guielements["customhudreplace"].active = true
 	guielements["customhudreplace"].var = customhud.replacedefault
-	guielements["customhudopenfolder"].active = true
-	guielements["customhudrefresh"].active = true
-	guielements["customhudsave"].active = true
 	guielements["savecustomtext"].active = false
+	--save / local asset / hide default vs open folder / refresh data, and the column width
+	customhud_applypreviewlayout()
+	--local asset only while an element is selected, and only in creator mode
+	if not ED.previewmode then
+		guielements["customhudlocal"].active = has
+	end
 end
 
 --whether a point (screen pixels) is on the part of the left column that scrolls
@@ -4643,6 +4738,9 @@ local function previewtohud(mx, my)
 end
 
 local function inpreview(mx, my)
+	if not ED.previewmode then
+		return false
+	end
 	local x, y = mx/scale, my/scale
 	return x >= ED.px and y >= ED.py and x < ED.px+ED.pw and y < ED.py+ED.ph
 end
@@ -6358,71 +6456,82 @@ function customhud_editordraw()
 		if ED.editing then
 			graphicsalphamult = graphicsalphamult*0.5
 		end
-		guielements["customhudlocal"]:draw()
+		if not ED.previewmode and guielements["customhudlocal"].active then
+			guielements["customhudlocal"]:draw()
+		end
 		love.graphics.pop()
 	else
 		love.graphics.setColor(127, 127, 127)
 		properprintF(TEXT["no elements yet:\npress + to add one"], 10*scale, 75*scale)
 	end
 
-	guielements["customhudreplace"]:draw()
-	guielements["customhudopenfolder"]:draw()
-	guielements["customhudrefresh"]:draw()
-	guielements["customhudsave"]:draw()
-
-	--preview
-	love.graphics.setColor(255, 255, 255)
-	properprintF(TEXT["preview"], ED.px*scale, (ED.py-10)*scale)
-	love.graphics.rectangle("fill", (ED.px-1)*scale, (ED.py-1)*scale, (ED.pw+2)*scale, (ED.ph+2)*scale)
-	love.graphics.setScissor(ED.px*scale, ED.py*scale, ED.pw*scale, ED.ph*scale)
-	love.graphics.push()
-	love.graphics.translate(ED.px*scale, ED.py*scale)
-	love.graphics.scale(ED.ps, ED.ps)
-	local bg = {92, 148, 252}
-	if backgroundcolor and background and backgroundcolor[background] then
-		bg = backgroundcolor[background]
-	end
-	love.graphics.setColor(bg)
-	love.graphics.rectangle("fill", 0, 0, width*16*scale, height*16*scale)
-	--the whole course where the camera is, with the HUD in it, the same as the Course Maker shows it
-	local canvas = safepreviewworld(bg)
-	love.graphics.setScissor(ED.px*scale, ED.py*scale, ED.pw*scale, ED.ph*scale)
-	if canvas then
-		love.graphics.setColor(255, 255, 255)
-		love.graphics.draw(canvas, 0, 0)
+	--bottom bar: creator mode shows save + hide default; preview mode shows open folder + refresh data
+	if ED.previewmode then
+		guielements["customhudopenfolder"]:draw()
+		guielements["customhudrefresh"]:draw()
 	else
-		--it can't be drawn: the tiles alone, with the HUD over them. If those error too, the HUD is still drawn over
-		--the sky colour
-		safepreviewmap()
-		love.graphics.setScissor(ED.px*scale, ED.py*scale, ED.pw*scale, ED.ph*scale)
-		love.graphics.setColor(255, 255, 255)
-		if hudvisible then
-			love.graphics.push()
-			drawHUD()
-			love.graphics.pop()
+		guielements["customhudsave"]:draw()
+		if guielements["customhudreplace"].active then
+			guielements["customhudreplace"]:draw()
+		end
+		if ED.dirty then
+			love.graphics.setColor(255, 127, 127)
+			properprintF("*", (guielements["customhudsave"].x+guielements["customhudsave"].width+12)*scale, 205*scale)
+			love.graphics.setColor(255, 255, 255)
 		end
 	end
-	--the selected element blinks a frame around itself
-	local el = selectedelement()
-	if el and el._bounds and math.floor(love.timer.getTime()*3) % 2 == 0 then
-		local b = el._bounds
-		love.graphics.setColor(255, 0, 0)
-		love.graphics.setLineWidth(scale/ED.ps)
-		love.graphics.rectangle("line", (b[1]-1)*scale, (b[2]-1)*scale, (b[3]+2)*scale, (b[4]+2)*scale)
-		love.graphics.setLineWidth(1)
-	end
-	love.graphics.pop()
-	love.graphics.setScissor()
+	guielements["customhudtogglepreview"]:draw()
 
-	love.graphics.setColor(127, 127, 127)
-	properprintF(TEXT["click to move it,\ndrop .png to add"], ED.px*scale, (ED.py+ED.ph+4)*scale)
+	--preview (only while preview mode is on)
+	if ED.previewmode then
+		love.graphics.setColor(255, 255, 255)
+		properprintF(TEXT["preview"], ED.px*scale, (ED.py-10)*scale)
+		love.graphics.rectangle("fill", (ED.px-1)*scale, (ED.py-1)*scale, (ED.pw+2)*scale, (ED.ph+2)*scale)
+		love.graphics.setScissor(ED.px*scale, ED.py*scale, ED.pw*scale, ED.ph*scale)
+		love.graphics.push()
+		love.graphics.translate(ED.px*scale, ED.py*scale)
+		love.graphics.scale(ED.ps, ED.ps)
+		local bg = {92, 148, 252}
+		if backgroundcolor and background and backgroundcolor[background] then
+			bg = backgroundcolor[background]
+		end
+		love.graphics.setColor(bg)
+		love.graphics.rectangle("fill", 0, 0, width*16*scale, height*16*scale)
+		--the whole course where the camera is, with the HUD in it, the same as the Course Maker shows it
+		local canvas = safepreviewworld(bg)
+		love.graphics.setScissor(ED.px*scale, ED.py*scale, ED.pw*scale, ED.ph*scale)
+		if canvas then
+			love.graphics.setColor(255, 255, 255)
+			love.graphics.draw(canvas, 0, 0)
+		else
+			--it can't be drawn: the tiles alone, with the HUD over them. If those error too, the HUD is still drawn over
+			--the sky colour
+			safepreviewmap()
+			love.graphics.setScissor(ED.px*scale, ED.py*scale, ED.pw*scale, ED.ph*scale)
+			love.graphics.setColor(255, 255, 255)
+			if hudvisible then
+				love.graphics.push()
+				drawHUD()
+				love.graphics.pop()
+			end
+		end
+		--the selected element blinks a frame around itself
+		local el = selectedelement()
+		if el and el._bounds and math.floor(love.timer.getTime()*3) % 2 == 0 then
+			local b = el._bounds
+			love.graphics.setColor(255, 0, 0)
+			love.graphics.setLineWidth(scale/ED.ps)
+			love.graphics.rectangle("line", (b[1]-1)*scale, (b[2]-1)*scale, (b[3]+2)*scale, (b[4]+2)*scale)
+			love.graphics.setLineWidth(1)
+		end
+		love.graphics.pop()
+		love.graphics.setScissor()
+
+		love.graphics.setColor(127, 127, 127)
+		properprintF(TEXT["click to move it,\ndrop .png to add"], ED.px*scale, (ED.py+ED.ph+4)*scale)
+	end
 	--the value field's suggestions go over the other fields
 	acdraw()
-
-	if ED.dirty then
-		love.graphics.setColor(255, 127, 127)
-		properprintF("*", (guielements["customhudsave"].x+guielements["customhudsave"].width+12)*scale, 205*scale)
-	end
 	love.graphics.setColor(255, 255, 255)
 end
 
