@@ -167,7 +167,7 @@
 	"tiles": "tiles",
 	"tools": "tools",
 	"maps": "courses",
-	"custom": "data",
+	"custom": "custom",
 	"animations": "animations",
 	"^_Main": "",
 	"minimap": "minimap",
