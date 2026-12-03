@@ -398,6 +398,12 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 
 All notable releases and updates to **Legendary Edition** are documented here.
 
+## v1.6.1
+
+### ✨ Improvements
+
+* Fixed Tanooki Luigi's fire sprite.
+
 ## v1.6.0
 
 ### 🧩 New Features
