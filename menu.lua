@@ -3896,20 +3896,6 @@ function menu_draw()
 		properprintF("©2012-2024 maurice", (x+titlewidth-144)*scale, 112*scale)
 		love.graphics.setColor(255, 255, 255, 255)
 		
-		if selection == 0 then
-			love.graphics.draw(menuselectimg, (129-(math.ceil((utf8.len(TEXT["continue game"]))/2)*8))*scale, (titlemenuy(selection)-1)*scale, 0, scale, scale)
-		elseif selection == 1 then
-			love.graphics.draw(menuselectimg, (134-(math.ceil((utf8.len(TEXT["player game"])+2)/2)*8)-5)*scale, (titlemenuy(selection)-1)*scale, 0, scale, scale)
-		elseif selection == 2 then
-			love.graphics.draw(menuselectimg, (129-(math.ceil((utf8.len(TEXT["level editor"]))/2)*8))*scale, (titlemenuy(selection)-1)*scale, 0, scale, scale)
-		elseif selection == 3 then
-			love.graphics.draw(menuselectimg, (129-(math.ceil((utf8.len(TEXT["select mappack"]))/2)*8))*scale, (titlemenuy(selection)-1)*scale, 0, scale, scale)
-		elseif selection == 4 then
-			love.graphics.draw(menuselectimg, (129-(math.ceil((utf8.len(TEXT["options"]))/2)*8))*scale, (titlemenuy(selection)-1)*scale, 0, scale, scale)
-		elseif selection == 5 then
-			love.graphics.draw(menuselectimg, (129-(math.ceil((utf8.len(TEXT["utils"]))/2)*8))*scale, (titlemenuy(selection)-1)*scale, 0, scale, scale)
-		end
-		
 		local start = 9
 		if (custombackground or customforeground) and not hudoutline then
 			start = 1
@@ -3939,27 +3925,6 @@ function menu_draw()
 			
 			love.graphics.translate(tx, ty)
 			
-			if continueavailable then
-				if i == 9 then if mouseonselecthold and mouseonselect == 0 then love.graphics.setColor(188, 188, 188) else love.graphics.setColor(255, 255, 255) end end
-				properprintfunc(TEXT["continue game"], (143-(math.ceil(utf8.len(TEXT["continue game"])/2)*8))*scale, titlemenuy(0)*scale)
-			end
-			
-			if i == 9 then if mouseonselecthold and mouseonselect == 1 then love.graphics.setColor(188, 188, 188) else love.graphics.setColor(255, 255, 255) end end
-			properprintfunc(TEXT["player game"], (143-(math.ceil((utf8.len(TEXT["player game"])+2)/2)*8)+16)*scale, titlemenuy(1)*scale)
-			
-			properprintfunc(players, (143-(math.ceil((utf8.len(TEXT["player game"])+2)/2)*8))*scale, titlemenuy(1)*scale)
-			if i == 9 then if (mouseonselecthold and mouseonselect == 2) then love.graphics.setColor(188, 188, 188) else love.graphics.setColor(255, 255, 255) end end
-			properprintfunc(TEXT["level editor"], (143-(math.ceil(utf8.len(TEXT["level editor"])/2)*8))*scale, titlemenuy(2)*scale)
-			
-			if i == 9 then if mouseonselecthold and mouseonselect == 3 then love.graphics.setColor(188, 188, 188) else love.graphics.setColor(255, 255, 255) end end
-			properprintfunc(TEXT["select mappack"], (143-(math.ceil(utf8.len(TEXT["select mappack"])/2)*8))*scale, titlemenuy(3)*scale)
-			
-			if i == 9 then if mouseonselecthold and mouseonselect == 4 then love.graphics.setColor(188, 188, 188) else love.graphics.setColor(255, 255, 255) end end
-			properprintfunc(TEXT["options"], (143-(math.ceil(utf8.len(TEXT["options"])/2)*8))*scale, titlemenuy(4)*scale)
-			
-			if i == 9 then if mouseonselecthold and mouseonselect == 5 then love.graphics.setColor(188, 188, 188) else love.graphics.setColor(255, 255, 255) end end
-			properprintfunc(TEXT["utils"], (143-(math.ceil(utf8.len(TEXT["utils"])/2)*8))*scale, titlemenuy(5)*scale)
-			
 			if i == 9 then love.graphics.setColor(255, 255, 255) end
 			
 			--if not (not disabletips and menutipoffset > -width*16) then
@@ -3975,6 +3940,11 @@ function menu_draw()
 			love.graphics.translate(-tx, -ty)
 		end
 		
+		--the menu items are buttons: the selected one (with the keys, or under the mouse) looks hovered
+		titlemenubuttons_draw()
+		love.graphics.setColor(255, 255, 255, 255)
+		
+		--the player count's arrows sit on the player game button, either side of the number
 		if players >= 1 then
 			love.graphics.draw(playerselectarrowimg, (138-(math.ceil((utf8.len(TEXT["player game"])+2)/2)*8))*scale, titlemenuy(1)*scale, 0, scale, scale)
 		end
@@ -4832,59 +4802,16 @@ function menu_keypressed(key, unicode)
 				selection = selection + 1
 			end
 		elseif (key == "return" or key == "enter" or key == "kpenter" or key == " ") then
-			if selection == 0 then
-				renderoverlay("loading save data...")
-				game_load(true)
-			elseif selection == 1 then
-				newgame()
-			elseif selection == 2 then
-				if nofunallowed then
-					if love.keyboard.isDown("lctrl") and love.keyboard.isDown("lshift") then
-						renderoverlay("loading editor...")
-					else
-						notice.new("Creator disabled the editor.", nil, 2)
-						return false
-					end
-				else
-					renderoverlay("loading editor...")
-				end
-				if not CurrentLanguage then
-					languagemenuopen = true
-					languagemenu_open()
-					return false
-				end
-				editormode = true
-				players = 1
-				playertype = "portal"
-				playertypei = 1
-				disablecheats()
-				clearanimationcache() --opened from the menu: the animations and parsed maps are read again too
-				clearmapparsecache()
-				loadeditormapcache()
-				game_load()
-			elseif selection == 3 then
-				gamestate = "mappackmenu"
-				mappacks()
-			elseif selection == 4 then
-				if not CurrentLanguage then
-					languagemenuopen = true
-					languagemenu_open()
-					return false
-				end
-				optionsmenu_resettab()
-				gamestate = "options"
-			elseif selection == 5 then
-				utilsmenu_open()
-			end
+			return titlemenu_activate(selection)
 		elseif key == "escape" then
 			love.event.quit()
-		elseif (key == "left" or key == "a") then
+		elseif (key == "left" or key == "a") and selection == 1 then
 			if players > 1 then
 				players = players - 1
 			elseif players == 1 then
 				onlinemenu_load()
 			end
-		elseif (key == "right" or key == "d") then
+		elseif (key == "right" or key == "d") and selection == 1 then
 			players = players + 1
 			if players > 4 then
 				players = 4
@@ -5580,8 +5507,8 @@ function menu_mousepressed(x, y, button)
 					i2 = i2 + 1
 				end
 			else
-				--hold down menu buttons
-				mouseonselecthold = true
+				--the menu items are buttons: pressing one runs it
+				titlemenubuttons_click(x, y, button)
 			end
 		end
 		--sausage D:
@@ -5631,41 +5558,7 @@ function menu_mousereleased(x, y, button)
 		return
 	end
 	if gamestate == "menu" then
-		if mouseonselect and mouseonselecthold then
-			if mouseonselect == 0 then
-				renderoverlay("loading save data...")
-				game_load(true)
-			elseif mouseonselect == 1 then
-				newgame()
-			elseif mouseonselect == 2 then
-				if nofunallowed then
-					if love.keyboard.isDown("lctrl") and love.keyboard.isDown("lshift") then
-						renderoverlay("loading editor...")
-					else
-						notice.new("Creator disabled the editor.", nil, 2)
-						return false
-					end
-				else
-					renderoverlay("loading editor...")
-				end
-				editormode = true
-				players = 1
-				playertype = "portal"
-				playertypei = 1
-				disablecheats()
-				loadeditormapcache()
-				game_load()
-				return
-			elseif mouseonselect == 3 then
-				gamestate = "mappackmenu"
-				mappacks()
-			elseif mouseonselect == 4 then
-				optionsmenu_resettab()
-				gamestate = "options"
-			elseif mouseonselect == 5 then
-				utilsmenu_open()
-			end
-		end
+		titlemenubuttons_unclick(x, y)
 		mouseonselecthold = false
 	elseif gamestate == "mappackmenu" then
 		mappackgui_mousereleased(x, y)
@@ -6037,38 +5930,12 @@ function menu_updatemouseselection(x,y)
 		end
 	else
 		mouseonselect = false
-		local x, y = x/scale, y/scale
-		--continue game
-		if continueavailable then
-			if x > (143-(math.ceil(utf8.len(TEXT["continue game"])/2)*8)) and y > titlemenuy(0) and x < (143+(math.ceil(utf8.len(TEXT["continue game"])/2)*8)) and y < titlemenuy(0)+8 then
-				selection = 0
-				mouseonselect = 0
+		for i = 0, 5 do
+			local b = titlemenubuttons[i]
+			if b and titlemenu_shown(i) and b:inhighlight(x, y) then
+				selection = i
+				mouseonselect = i
 			end
-		end
-		--player game
-		if x > (143-(math.ceil((utf8.len(TEXT["player game"])+2)/2)*8)) and y > titlemenuy(1) and x < (143+(math.ceil((utf8.len(TEXT["player game"])+2)/2)*8)) and y < titlemenuy(1)+8 then
-			selection = 1
-			mouseonselect = 1
-		end
-		--level editor
-		if x > (143-(math.ceil(utf8.len(TEXT["level editor"])/2)*8)) and y > titlemenuy(2) and x < (143+(math.ceil(utf8.len(TEXT["level editor"])/2)*8)) and y < titlemenuy(2)+8 then
-			selection = 2
-			mouseonselect = 2
-		end
-		--select mappack
-		if x > (143-(math.ceil(utf8.len(TEXT["select mappack"])/2)*8)) and y > titlemenuy(3) and x < (143+(math.ceil(utf8.len(TEXT["select mappack"])/2)*8)) and y < titlemenuy(3)+8 then
-			selection = 3
-			mouseonselect = 3
-		end
-		--options
-		if x > (143-(math.ceil(utf8.len(TEXT["options"])/2)*8)) and y > titlemenuy(4) and x < (143+(math.ceil(utf8.len(TEXT["options"])/2)*8)) and y < titlemenuy(4)+8 then
-			selection = 4
-			mouseonselect = 4
-		end
-		--utils
-		if x > (143-(math.ceil(utf8.len(TEXT["utils"])/2)*8)) and y > titlemenuy(5) and x < (143+(math.ceil(utf8.len(TEXT["utils"])/2)*8)) and y < titlemenuy(5)+8 then
-			selection = 5
-			mouseonselect = 5
 		end
 	end
 end
@@ -6125,6 +5992,131 @@ TITLEMENU_TOP = 138
 TITLEMENU_SPACING = 12
 function titlemenuy(i)
 	return TITLEMENU_TOP + (i-1)*TITLEMENU_SPACING
+end
+
+--the title screen's menu items are buttons (0 continue game, 1 player game ... 5 utils)
+TITLEMENU_KEYS = {[0] = "continue game", "player game", "level editor", "select mappack", "options", "utils"}
+titlemenubuttons = {}
+
+--continue game is only on the menu while there's a save to continue
+function titlemenu_shown(i)
+	return i ~= 0 or continueavailable
+end
+
+--what an item's button says: player game has the player count in front of it
+local function titlemenu_text(i)
+	if i == 1 then
+		return players .. " " .. TEXT["player game"]
+	end
+	return TEXT[TITLEMENU_KEYS[i]]
+end
+
+--where an item's text starts, in game pixels: centred on 143 like before. player game is centred with the number and
+--the space after it, and the number sits between the two arrows
+local function titlemenu_textx(i)
+	if i == 1 then
+		return 143-(math.ceil((utf8.len(TEXT["player game"])+2)/2)*8)
+	end
+	return 143-(math.ceil(utf8.len(TEXT[TITLEMENU_KEYS[i]])/2)*8)
+end
+
+--makes the buttons the first time, then keeps their text, size and place up to date, since the language and the
+--player count can change. a button draws its text a pixel right of its x and two pixels below its y
+function titlemenubuttons_layout()
+	for i = 0, 5 do
+		local b = titlemenubuttons[i]
+		if not b then
+			b = guielement:new("button", 0, 0, "", titlemenu_activate, 0, {i})
+			titlemenubuttons[i] = b
+		end
+		b.text = titlemenu_text(i)
+		b.width = utf8.len(b.text)*8
+		b.x = titlemenu_textx(i)-1
+		b.y = titlemenuy(i)-2
+		b.active = titlemenu_shown(i)
+		--nothing on the menu can be pointed at while a popup is over it
+		b.nohover = newgamewarning or selectworldopen or languagemenuopen or false
+		b.forcehover = (selection == i)
+		--with disablemouseinmainmenu, the mouse doesn't pick items, so only the selected one looks hovered
+		b.forcehoveronly = DisableMouseInMainMenu or nil
+	end
+end
+
+function titlemenubuttons_draw()
+	titlemenubuttons_layout()
+	for i = 0, 5 do
+		if titlemenu_shown(i) then
+			titlemenubuttons[i]:draw()
+		end
+	end
+end
+
+--true if a button took the click
+function titlemenubuttons_click(x, y, button)
+	titlemenubuttons_layout()
+	for i = 0, 5 do
+		if titlemenu_shown(i) and titlemenubuttons[i]:click(x, y, button) then
+			return true
+		end
+	end
+	return false
+end
+
+function titlemenubuttons_unclick(x, y)
+	for i = 0, 5 do
+		if titlemenubuttons[i] then
+			titlemenubuttons[i]:unclick(x, y)
+		end
+	end
+end
+
+--what pressing an item does, with enter or a click
+function titlemenu_activate(i)
+	selection = i
+	if i == 0 then
+		renderoverlay("loading save data...")
+		game_load(true)
+	elseif i == 1 then
+		newgame()
+	elseif i == 2 then
+		if nofunallowed then
+			if love.keyboard.isDown("lctrl") and love.keyboard.isDown("lshift") then
+				renderoverlay("loading editor...")
+			else
+				notice.new("Creator disabled the editor.", nil, 2)
+				return false
+			end
+		else
+			renderoverlay("loading editor...")
+		end
+		if not CurrentLanguage then
+			languagemenuopen = true
+			languagemenu_open()
+			return false
+		end
+		editormode = true
+		players = 1
+		playertype = "portal"
+		playertypei = 1
+		disablecheats()
+		clearanimationcache() --opened from the menu: the animations and parsed maps are read again too
+		clearmapparsecache()
+		loadeditormapcache()
+		game_load()
+	elseif i == 3 then
+		gamestate = "mappackmenu"
+		mappacks()
+	elseif i == 4 then
+		if not CurrentLanguage then
+			languagemenuopen = true
+			languagemenu_open()
+			return false
+		end
+		optionsmenu_resettab()
+		gamestate = "options"
+	elseif i == 5 then
+		utilsmenu_open()
+	end
 end
 
 function brprint(text, y)

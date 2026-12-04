@@ -400,6 +400,70 @@ All notable releases and updates to **Legendary Edition** are documented here.
 
 ## v1.6.2
 
+### 🧩 New Features
+
+#### 🔘 Title Screen Buttons
+
+The title screen's menu items (**continue game**, **player game**, **level editor**, **select mappack**, **options** and **utils**) are now buttons, in the same places as before. They're liquid glass like every other button: they lean towards the mouse, and squash and wobble with a jelly when pressed.
+
+* The selected item looks hovered, whether it was picked with the keys or the mouse. It replaces the arrow that used to point at it.
+* **Player game**'s button shows the player count in front of its text (**1 player game**), with the arrows either side of the number like before.
+* Left and Right (or A and D) only change the player count while **player game** is selected. Before, they changed it whichever item was selected. Left on 1 player still opens online play, also only from **player game**.
+* Hovering a button selects it. Pressing it runs it straight away, the same as the mappack menu's tabs, instead of when the mouse button comes up.
+* Clicking an item now does exactly what Enter does. Before, clicking **level editor** skipped the language prompt and didn't read the animations and maps again, and clicking **options** skipped the language prompt.
+* While the new game warning, the world selection popup or the language menu is open, the buttons can't be hovered.
+* With the `disablemouseinmainmenu` nitpick, only the selected button looks hovered, since the mouse doesn't pick items.
+
+For anyone working with the menu code:
+
+* `TITLEMENU_KEYS` holds each item's text key, by its place (0 continue game to 5 utils), and `titlemenubuttons` its button. `titlemenubuttons_layout()` makes the buttons the first time and keeps their text, size and place up to date every frame, since the language and the player count can change.
+* `titlemenubuttons_draw()`, `titlemenubuttons_click(x, y, button)` and `titlemenubuttons_unclick(x, y)` run the buttons. `titlemenu_shown(i)` says whether item `i` is on the menu (continue game is only there with a save to continue).
+* `titlemenu_activate(i)` is what pressing item `i` does, with Enter or a click.
+
+#### 🌐 Better English
+
+Better English (`betterenglish.json`) has been made again from scratch, starting from a copy of English, so every string it has now matches English's keys exactly. It reads less like English than before, in British English and with Super Mario Maker's names for things.
+
+* Every "level" is now a "course": **save course**, **new course**, **course markers**, **course screen**, "loading course...", **stop testing course**, **skip course after ... deaths**, and the descriptions of the skip settings.
+* Maps are courses too: the **courses** tab, "Course saved!", "refreshing course data..." and **reset included courses**.
+* Super Mario Maker's names:
+  * The level editor is the **course maker**, in the main menu, the DLC tip and the loading and returning notices.
+  * Subzones are **sub-areas**, in the Mappack Creator and **continue sub-area music**.
+  * The editor's palette uses **terrain** (tiles), **parts** (entities) and **gizmos** (platforming elements), and the selection hints say **part selection**.
+  * The spriteset is the course's **theme**.
+  * Testing a course is **test play**, **quick play** and "test playing...".
+  * A starman is a **super star**, in the reduce flashing description.
+* British spelling: colour (**co-op portal 1 colour:**, **background colour**, **variable colour**), centre, centred, grey, unzip and **high scores**. "config.json has no colors list" keeps `colors`, since it's the name of the key in that file.
+* Words that ran together are split up: **bullet time**, **player collision**, **time limit**, **scroll factor** and **warp zone text**. The new mappack description's "withthis" is fixed.
+* Many messages are worded in a more relaxed way, for example:
+  * The main menu's **continue**, **choose mappack**, **choose a world**, and "starting afresh will / wipe your existing save!".
+  * The reset warnings: "are you absolutely sure?", "final warning!", "really reset it all?" and "there's no going back!".
+  * The pause menu's **carry on**, "exit to the menu?", "exit to the desktop?", "save? this replaces / your last save." and "progress saved!".
+  * The Course Maker's "anything unsaved will be lost!", "don't forget to save / the course you're on!" and the tips in the **Custom** tabs.
+  * Utils' "all done!", "mappack made!", "hang on, it's not done yet!" and "utils ran into a problem".
+  * **Never skip automatically** is **never skip by itself**.
+* The controls have new names, with arrows:
+
+  | Control | English | Better English |
+  |---|---|---|
+  | left | left | ← left |
+  | right | right | → right |
+  | up | up | ↑ climb |
+  | down | down | ↓ duck |
+  | run | run | dash / throw |
+  | jump | jump | leap / paddle |
+  | reload | reload | close portals |
+  | use | use | carry / use |
+  | pause | pause | pause menu |
+  | aimx | aimx | aim ←→ |
+  | aimy | aimy | aim ↑↓ |
+  | portal1 | portal1 | portal 1 |
+  | portal2 | portal2 | portal 2 |
+
+  * The binding prompts say "press a key for '...'", "push stick →" and "push stick ↓".
+  * Left and right keep their words next to the arrows, since the Font Renderer's **align** dropdown uses the same two strings. It reads **← left**, **centre** and **→ right** in Better English.
+* English (`english.json`) hasn't changed, and neither has Better English's name in `names.json`.
+
 ### ✨ Improvements
 
 * Raccoon Luigi's and Tanooki Luigi's tails now match Mario's. Before, Luigi had a longer, straight tail in brown and orange stripes. Now every frame has Mario's shorter, curled tail, with the same red fill, orange stripes and brown outline, in the same pose for each frame. It's coloured the same way as Mario's too, so it takes the first colourable's colour.
@@ -414,7 +478,7 @@ All notable releases and updates to **Legendary Edition** are documented here.
 * Raccoon and Tanooki Luigi's arms while flying now match Mario's too. In those frames, everything under Luigi's collar (his arms, body, legs and tail) now matches Mario's, so the arms and tail sit the same way they do on Mario. His head is still his own.
 * Cape Luigi's flying frames already matched Mario's, so they haven't changed.
 * Raccoon, Tanooki and Cape Luigi now aim the portal gun during the spin attack, the same way Mario does. Before, Luigi's spin attack frames looked the same in every gun pose. Now, in the front, side and back frames, he holds the gun up, up and out, straight out or down, with his hand and sleeve in the same places as Mario's. The rest of Luigi's body in those frames hasn't changed.
-* Only `raccoonanimations.png`, `tanookianimations.png` and `capeanimations.png` in `alesans_entities/characters/luigi` changed. Their sizes and frame layout are the same as before, so Luigi's `config.json` doesn't need any changes.
+* Of Luigi's sprites, only `raccoonanimations.png`, `tanookianimations.png` and `capeanimations.png` in `alesans_entities/characters/luigi` changed. Their sizes and frame layout are the same as before, so Luigi's `config.json` doesn't need any changes.
 
 ### 🐛 Bug Fixes
 
