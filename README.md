@@ -407,8 +407,12 @@ All notable releases and updates to **Legendary Edition** are documented here.
 The title screen's menu items (**continue game**, **player game**, **level editor**, **select mappack**, **options** and **utils**) are now buttons, in the same places as before. They're liquid glass like every other button: they lean towards the mouse, and squash and wobble with a jelly when pressed.
 
 * The selected item looks hovered, whether it was picked with the keys or the mouse. It replaces the arrow that used to point at it.
-* **Player game**'s button shows the player count in front of its text (**1 player game**), with the arrows either side of the number like before.
-* Left and Right (or A and D) only change the player count while **player game** is selected. Before, they changed it whichever item was selected. Left on 1 player still opens online play, also only from **player game**.
+* **Player game**'s button shows the player count in front of its text (**1 player game**).
+* The arrows that used to sit either side of the number are now **←** and **→** buttons, 2 pixels either side of **player game**'s button, liquid glass like the rest.
+  * **←** takes a player away. At 1 player it opens online play, the same as Left.
+  * **→** adds a player, up to 4. At 4 players it shrinks into its middle and fades out, and it grows and fades back in once there's room for another player. Both ease out (`ease_out_quad`) over 0.25 seconds (`TITLEMENU_ARROWTIME`), and a change partway through turns around from where it is instead of jumping. While it's gone, it can't be pressed. With **Reduce motion** (accessibility), it only fades.
+  * Hovering either one selects **player game**, and clicking one keeps it selected.
+* Left and Right (or A and D) only change the player count while **player game** is selected. Before, they changed it whichever item was selected. Left on 1 player still opens online play, also only from **player game**. Left and Right do exactly what **←** and **→** do.
 * Hovering a button selects it. Pressing it runs it straight away, the same as the mappack menu's tabs, instead of when the mouse button comes up.
 * Clicking an item now does exactly what Enter does. Before, clicking **level editor** skipped the language prompt and didn't read the animations and maps again, and clicking **options** skipped the language prompt.
 * While the new game warning, the world selection popup or the language menu is open, the buttons can't be hovered.
@@ -419,6 +423,8 @@ For anyone working with the menu code:
 * `TITLEMENU_KEYS` holds each item's text key, by its place (0 continue game to 5 utils), and `titlemenubuttons` its button. `titlemenubuttons_layout()` makes the buttons the first time and keeps their text, size and place up to date every frame, since the language and the player count can change.
 * `titlemenubuttons_draw()`, `titlemenubuttons_click(x, y, button)` and `titlemenubuttons_unclick(x, y)` run the buttons. `titlemenu_shown(i)` says whether item `i` is on the menu (continue game is only there with a save to continue).
 * `titlemenu_activate(i)` is what pressing item `i` does, with Enter or a click.
+* `titlemenuarrows` holds the player count's buttons (`left` and `right`), placed by `titlemenubuttons_layout()` and drawn, clicked and let go with the other buttons. `titlemenu_playersleft()` and `titlemenu_playersright()` are what they do, and what Left and Right do on **player game**.
+* The menu no longer draws `playerselectarrowimg`, though it's still loaded with the other graphics.
 
 #### 🌐 Better English
 

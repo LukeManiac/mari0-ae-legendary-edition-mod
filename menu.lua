@@ -3940,18 +3940,10 @@ function menu_draw()
 			love.graphics.translate(-tx, -ty)
 		end
 		
-		--the menu items are buttons: the selected one (with the keys, or under the mouse) looks hovered
+		--the menu items are buttons: the selected one (with the keys, or under the mouse) looks hovered.
+		--the player count's ← and → buttons sit either side of player game
 		titlemenubuttons_draw()
 		love.graphics.setColor(255, 255, 255, 255)
-		
-		--the player count's arrows sit on the player game button, either side of the number
-		if players >= 1 then
-			love.graphics.draw(playerselectarrowimg, (138-(math.ceil((utf8.len(TEXT["player game"])+2)/2)*8))*scale, titlemenuy(1)*scale, 0, scale, scale)
-		end
-		
-		if players < 4 then
-			love.graphics.draw(playerselectarrowimg, (158-(math.ceil((utf8.len(TEXT["player game"])+2)/2)*8))*scale, titlemenuy(1)*scale, 0, -scale, scale)
-		end
 		
         local now = love.timer.getTime()
         local warningpopupscale = menupopupscale("newgamewarning", now)
@@ -4806,16 +4798,9 @@ function menu_keypressed(key, unicode)
 		elseif key == "escape" then
 			love.event.quit()
 		elseif (key == "left" or key == "a") and selection == 1 then
-			if players > 1 then
-				players = players - 1
-			elseif players == 1 then
-				onlinemenu_load()
-			end
+			titlemenu_playersleft()
 		elseif (key == "right" or key == "d") and selection == 1 then
-			players = players + 1
-			if players > 4 then
-				players = 4
-			end
+			titlemenu_playersright()
 		end
 	elseif gamestate == "mappackmenu" then
 		if mappacktype == "minigames" and minigame_menu_keypressed(key) then
@@ -5937,6 +5922,13 @@ function menu_updatemouseselection(x,y)
 				mouseonselect = i
 			end
 		end
+		--the player count's arrow buttons are part of player game
+		for _, b in pairs(titlemenuarrows) do
+			if b.active and b:inhighlight(x, y) then
+				selection = 1
+				mouseonselect = 1
+			end
+		end
 	end
 end
 
@@ -5997,6 +5989,31 @@ end
 --the title screen's menu items are buttons (0 continue game, 1 player game ... 5 utils)
 TITLEMENU_KEYS = {[0] = "continue game", "player game", "level editor", "select mappack", "options", "utils"}
 titlemenubuttons = {}
+titlemenuarrows = {} --left and right: the player count's ← and → buttons
+TITLEMENU_ARROWTIME = 0.25 --how long → takes to appear or go away
+
+--how far → is shown: 1 while there's room for another player, 0 at 4 players. whenever that changes, it eases out
+--(ease_out_quad) from wherever it is to the other end over TITLEMENU_ARROWTIME, so a change midway never jumps
+local arrowanim = {}
+local function titlemenu_rightarrowshown()
+	local target = (players < 4) and 1 or 0
+	local now = love.timer.getTime()
+	if arrowanim.to == nil then
+		arrowanim.value, arrowanim.to = target, target --the first frame shows it as it is
+	end
+	if arrowanim.start then
+		local progress = (now - arrowanim.start)/TITLEMENU_ARROWTIME
+		arrowanim.value = arrowanim.from + (arrowanim.to - arrowanim.from)*ease_out_quad(progress)
+		if progress >= 1 then
+			arrowanim.value = arrowanim.to
+			arrowanim.start = nil
+		end
+	end
+	if target ~= arrowanim.to then
+		arrowanim.from, arrowanim.to, arrowanim.start = arrowanim.value, target, now
+	end
+	return arrowanim.value
+end
 
 --continue game is only on the menu while there's a save to continue
 function titlemenu_shown(i)
@@ -6040,6 +6057,20 @@ function titlemenubuttons_layout()
 		--with disablemouseinmainmenu, the mouse doesn't pick items, so only the selected one looks hovered
 		b.forcehoveronly = DisableMouseInMainMenu or nil
 	end
+
+	--the player count's ← and → buttons, 2 pixels either side of player game's button
+	local pb = titlemenubuttons[1]
+	if not titlemenuarrows.left then
+		titlemenuarrows.left = guielement:new("button", 0, 0, "←", titlemenu_playersleft, 0, nil, 1, 8)
+		titlemenuarrows.right = guielement:new("button", 0, 0, "→", titlemenu_playersright, 0, nil, 1, 8)
+	end
+	local left, right = titlemenuarrows.left, titlemenuarrows.right
+	left.x = pb.x - (3+left.width) - 2
+	right.x = pb.x + 3 + pb.width + 2
+	left.y, right.y = pb.y, pb.y
+	left.nohover, right.nohover = pb.nohover, pb.nohover
+	--→ goes away at 4 players, so it can't be pressed then
+	right.active = players < 4
 end
 
 function titlemenubuttons_draw()
@@ -6049,11 +6080,36 @@ function titlemenubuttons_draw()
 			titlemenubuttons[i]:draw()
 		end
 	end
+
+	titlemenuarrows.left:draw()
+	--→ grows in from its middle and fades in while there's room for another player, and shrinks away at 4
+	local right = titlemenuarrows.right
+	local shown = titlemenu_rightarrowshown()
+	if shown > 0 then
+		local cx = (right.x + (3+right.width)/2)*scale
+		local cy = (right.y + (1+right.height*10)/2)*scale
+		love.graphics.push()
+		love.graphics.translate(cx, cy)
+		motion_scale(shown, shown) --with reduce motion, this fades it instead
+		love.graphics.translate(-cx, -cy)
+		if accessibility.reducemotion then
+			right:draw()
+		else
+			right:draw(255*shown)
+		end
+		love.graphics.pop()
+	end
 end
 
 --true if a button took the click
 function titlemenubuttons_click(x, y, button)
 	titlemenubuttons_layout()
+	for _, b in pairs(titlemenuarrows) do
+		if b:click(x, y, button) then
+			selection = 1
+			return true
+		end
+	end
 	for i = 0, 5 do
 		if titlemenu_shown(i) and titlemenubuttons[i]:click(x, y, button) then
 			return true
@@ -6068,6 +6124,23 @@ function titlemenubuttons_unclick(x, y)
 			titlemenubuttons[i]:unclick(x, y)
 		end
 	end
+	for _, b in pairs(titlemenuarrows) do
+		b:unclick(x, y)
+	end
+end
+
+--← takes a player away, or opens online play at 1 player
+function titlemenu_playersleft()
+	if players > 1 then
+		players = players - 1
+	elseif players == 1 then
+		onlinemenu_load()
+	end
+end
+
+--→ adds a player, up to 4
+function titlemenu_playersright()
+	players = math.min(players + 1, 4)
 end
 
 --what pressing an item does, with enter or a click
