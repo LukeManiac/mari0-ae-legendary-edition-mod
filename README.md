@@ -398,6 +398,29 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 
 All notable releases and updates to **Legendary Edition** are documented here.
 
+## v1.6.2
+
+### ✨ Improvements
+
+* Raccoon Luigi's and Tanooki Luigi's tails now match Mario's. Before, Luigi had a longer, straight tail in brown and orange stripes. Now every frame has Mario's shorter, curled tail, with the same red fill, orange stripes and brown outline, in the same pose for each frame. It's coloured the same way as Mario's too, so it takes the first colourable's colour.
+  * The tail is placed against Luigi's own body, which is taller than Mario's, so it still joins up with his back in every frame.
+  * Frames where Mario's tail can't be seen (standing facing forwards, for example) don't show Luigi's either.
+* Tanooki Luigi's whole suit now matches Tanooki Mario's, in every frame and every gun pose. Before, Luigi's suit had no brown in it, orange hands and shoes, a plain front and his old striped tail.
+  * The hood has Mario's shape, ears and outline around the face, and Luigi's eyes and moustache stay brown, the same as Mario's.
+  * The body has Mario's brown lines down the front and orange belly, the shoes stay brown, and the tail is the same as Mario's.
+  * Each part of Luigi is matched to the same part of Mario, row by row, so the suit fits Luigi's own height: his longer chin and body get the suit from the matching part of Mario's.
+  * Luigi's arms, legs and body keep exactly the shape they have in his raccoon sprites. Only the hood is allowed to grow past his outline, the same way it does on Mario.
+* Raccoon, Tanooki and Cape Luigi's arms while running at full speed now match Mario's. Before, Luigi held his arms lower, by his chest, with his hands further out. Now they're spread out at his shoulders, the same as Mario's, in every gun pose.
+* Raccoon and Tanooki Luigi's arms while flying now match Mario's too. In those frames, everything under Luigi's collar (his arms, body, legs and tail) now matches Mario's, so the arms and tail sit the same way they do on Mario. His head is still his own.
+* Cape Luigi's flying frames already matched Mario's, so they haven't changed.
+* Raccoon, Tanooki and Cape Luigi now aim the portal gun during the spin attack, the same way Mario does. Before, Luigi's spin attack frames looked the same in every gun pose. Now, in the front, side and back frames, he holds the gun up, up and out, straight out or down, with his hand and sleeve in the same places as Mario's. The rest of Luigi's body in those frames hasn't changed.
+* Only `raccoonanimations.png`, `tanookianimations.png` and `capeanimations.png` in `alesans_entities/characters/luigi` changed. Their sizes and frame layout are the same as before, so Luigi's `config.json` doesn't need any changes.
+
+### 🐛 Bug Fixes
+
+* Spin attacking with the cape while wearing any hat but the standard one (hat 1) no longer draws the hat facing the wrong way. On the spin frame where the player turns to face the other way, only the standard hat was turned with them, so every other hat kept facing the way the player was walking, back to front on their head. Now every hat turns with the player on that frame.
+  * For anyone working with the player drawing code: in `game.lua`, the spin check that flips `dirscale` (`v.spinanimationtimer < raccoonspintime and v.spinframez == 2`) was inside the `currenthat == 1` branch of the hat loop. It now runs after that branch, for every hat. The raccoon hat's `raccoonhatspinoffsetX` is still only added for the standard hat, since that's the only hat drawn in raccoon form.
+
 ## v1.6.1
 
 ### ✨ Improvements

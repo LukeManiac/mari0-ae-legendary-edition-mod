@@ -4314,18 +4314,18 @@ function drawplayer_draw(i, x, y, r, pad, drop)
 							raccoonhat = true
 							xadd = v.characterdata.raccoonhatoffsetX
 						end
-						if v.spinanimationtimer < raccoonspintime and v.spinframez == 2 and (not v.shoe) then
-							--flipped hat during spin
-							dirscale = -dirscale
-							if raccoonhat then
-								xadd = xadd + v.characterdata.raccoonhatspinoffsetX
-							end
-						end
 					else
 						if drop then
 							love.graphics.setColor(dropshadowcolor)
 						else
 							love.graphics.setColor(255, 255, 255, a)
+						end
+					end
+					if v.spinanimationtimer < raccoonspintime and v.spinframez == 2 and (not v.shoe) then
+						--flipped hat during spin, whatever hat is worn: the player faces the other way on this frame
+						dirscale = -dirscale
+						if raccoonhat then
+							xadd = xadd + v.characterdata.raccoonhatspinoffsetX
 						end
 					end
 					if v.graphic == v.raccoongraphic and not raccoonhat then
