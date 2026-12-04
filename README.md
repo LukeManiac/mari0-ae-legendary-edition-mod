@@ -398,7 +398,7 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 
 All notable releases and updates to **Legendary Edition** are documented here.
 
-## v1.6.2
+## v1.7.0
 
 ### 🧩 New Features
 
