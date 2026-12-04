@@ -3089,7 +3089,21 @@ local function mappackgui_press(kind, i)
 		return
 	end
 	mappackgui_select(kind, i)
+	--the frame squashes and wobbles back straight away, while the screen fades out for the load. It counts as let go
+	--already, since the mouse button coming up isn't seen while the mappack loads
+	local frame = mappackgui[kind] and mappackgui[kind].frames[i]
+	if frame then
+		guiglass.press(frame)
+		guiglass.release(frame)
+	end
 	menu_keypressed("return")
+	--once it's opened (the menu has moved on), the frame goes back to rest, so it doesn't wobble the next time the
+	--mappack menu opens. If nothing opened, the wobble carries on as usual
+	if frame and gamestate ~= "mappackmenu" then
+		local st = guiglass.state(frame)
+		st.phase, st.s, st.v = "idle", 1, 0
+		frame.glassreleased = nil
+	end
 end
 
 local function mappackframe_drawlocal(self, x, y)
@@ -3368,7 +3382,12 @@ function mappackgui_mousepressed(x, y, button)
 	end
 	local first, last = mappackgui_layout(kind)
 	for i = first, last do
-		if mappackgui_frame(kind, i):click(x, y, button) then
+		local frame = mappackgui_frame(kind, i)
+		--a frame is pressed here rather than with frame:click, which would only squash it after its function has run,
+		--and that's after the whole mappack has loaded
+		if frame.active and button ~= "wd" and button ~= "wu" and button ~= "r" and frame:inhighlight(x, y) then
+			frame.holding = true
+			mappackgui_press(kind, i)
 			return true
 		end
 	end
@@ -6111,7 +6130,23 @@ function titlemenubuttons_click(x, y, button)
 		end
 	end
 	for i = 0, 5 do
-		if titlemenu_shown(i) and titlemenubuttons[i]:click(x, y, button) then
+		local b = titlemenubuttons[i]
+		--pressed here rather than with b:click, which would only squash the button after titlemenu_activate has run,
+		--and that's after the save, game or Course Maker has loaded
+		if titlemenu_shown(i) and b.active and button ~= "wd" and button ~= "wu" and button ~= "r" and b:inhighlight(x, y) then
+			b.holding = true
+			--it squashes and wobbles back straight away, while the screen fades out for a load. It counts as let go
+			--already, since the mouse button coming up isn't seen while something loads
+			guiglass.press(b)
+			guiglass.release(b)
+			titlemenu_activate(i)
+			--once the menu has moved on (to the game, the Course Maker, the mappack menu...), the button goes back to rest,
+			--so it doesn't wobble the next time the title screen shows. If it stays, the wobble carries on as usual
+			if gamestate ~= "menu" then
+				local st = guiglass.state(b)
+				st.phase, st.s, st.v = "idle", 1, 0
+				b.glassreleased = nil
+			end
 			return true
 		end
 	end

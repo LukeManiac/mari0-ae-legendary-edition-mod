@@ -414,6 +414,10 @@ The title screen's menu items (**continue game**, **player game**, **level edito
   * Hovering either one selects **player game**, and clicking one keeps it selected.
 * Left and Right (or A and D) only change the player count while **player game** is selected. Before, they changed it whichever item was selected. Left on 1 player still opens online play, also only from **player game**. Left and Right do exactly what **←** and **→** do.
 * Hovering a button selects it. Pressing it runs it straight away, the same as the mappack menu's tabs, instead of when the mouse button comes up.
+* Pressing a button that opens something squashes it and wobbles it back straight away, while the screen fades out for the load, and it's back at rest once the load is done. This goes for the title screen's buttons and the mappack menu's mappack frames.
+  * It counts as let go as soon as it's pressed, since the mouse button coming up isn't seen while something loads.
+  * Once the menu has moved on (to the game, the Course Maker, the mappack menu, the title screen...), the button is put back to rest, so it doesn't wobble the next time that menu shows. A press that doesn't open anything (the new game warning, say) wobbles back as usual.
+  * Without a fade (`disabletransitions`, or a mappack with **Skip trans.**), there's nothing to see it on before the load, but it's still back at rest afterwards.
 * Clicking an item now does exactly what Enter does. Before, clicking **level editor** skipped the language prompt and didn't read the animations and maps again, and clicking **options** skipped the language prompt.
 * While the new game warning, the world selection popup or the language menu is open, the buttons can't be hovered.
 * With the `disablemouseinmainmenu` nitpick, only the selected button looks hovered, since the mouse doesn't pick items.
@@ -423,6 +427,7 @@ For anyone working with the menu code:
 * `TITLEMENU_KEYS` holds each item's text key, by its place (0 continue game to 5 utils), and `titlemenubuttons` its button. `titlemenubuttons_layout()` makes the buttons the first time and keeps their text, size and place up to date every frame, since the language and the player count can change.
 * `titlemenubuttons_draw()`, `titlemenubuttons_click(x, y, button)` and `titlemenubuttons_unclick(x, y)` run the buttons. `titlemenu_shown(i)` says whether item `i` is on the menu (continue game is only there with a save to continue).
 * `titlemenu_activate(i)` is what pressing item `i` does, with Enter or a click.
+* `titlemenubuttons_click` and `mappackgui_mousepressed` press their buttons themselves, instead of with `button:click`, which only squashes a button after its function has run, and that's after the load. They run `guiglass.press` and `guiglass.release` first, then the button's action, then put the button's `guiglass.state` back to rest if the menu moved on.
 * `titlemenuarrows` holds the player count's buttons (`left` and `right`), placed by `titlemenubuttons_layout()` and drawn, clicked and let go with the other buttons. `titlemenu_playersleft()` and `titlemenu_playersright()` are what they do, and what Left and Right do on **player game**.
 * The menu no longer draws `playerselectarrowimg`, though it's still loaded with the other graphics.
 
