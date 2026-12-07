@@ -1132,7 +1132,7 @@ function love.load()
 	collectable9sound = newsound("collectable9")
 	collectable10sound = newsound("collectable10")
 
-	glados1sound = newsound("glados1", "stream")
+	glados1sound = newsound("glados1", "stream", false)
 	glados2sound = newsound("glados2")
 
 	portal1opensound = newsound("portal1open", "static", nil, 0.3)

@@ -398,58 +398,11 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 
 All notable releases and updates to **Legendary Edition** are documented here.
 
-## v1.8.0
+## v1.7.1
 
-### 🧩 New Features
+### 🐛 Bug Fixes
 
-#### 😎 Luke
-
-I'm a new playable character, found in `alesans_entities/characters/luke`. I'm laid-back: I have messy hair, wear sunglasses, have a one-pixel mouth, and keep one hand in my hoodie pocket whenever it isn't busy.
-
-* My hair sticks up in tufts on top and is scruffy at the back. My fringe is choppy, and every strand stops just above my eyebrows, leaving a strip of forehead visible above my sunglasses.
-* I wear a hoodie with sleeves in a second colour in most of my sheets. I only put the hood up as Hammer Luke and Boomerang Luke, with my fringe poking out from underneath.
-* My colours work the same way as Chell's: each colourable has one key colour in the sheets, and the game splits them, so there are no separate layer files. I have 6 colourables:
-  * **hoodie**
-  * **sleeves** (including my drawstrings and hem)
-  * **hair**
-  * **skin**
-  * **jeans**
-  * **shoes**
-* Each player has their own default look:
-
-  | Player | Hoodie | Sleeves | Jeans | Shoes |
-  |---|---|---|---|---|
-  | 1 | black | white | grey | light grey |
-  | 2 | forest green | cream | dark denim | white |
-  | 3 | navy | orange | khaki | charcoal |
-  | 4 | burgundy | grey | black | white |
-
-* I have custom colours for all 6 colourables in every power-up: the Super Star (4 flashing sets), Fire Flower, Hammer Suit, Frog Suit, Ice Flower, Tanooki Suit, the Tanooki statue, Superball Flower, Blue Shell and Boomerang Flower.
-* Every one of my sheets has its own sprites: small, big, hammer, boomerang, frog, raccoon, tanooki, cape, blue shell, skinny and mini. Fire, ice and superball use my big sheet in their own colours.
-  * In my Raccoon form, my ears and tail use my hair colour, with dark stripes on the tail.
-  * In my Tanooki form, I wear the suit over my hoodie, with the hood up, ears, a striped tail and a lighter belly. My statue form crouches down with my tail behind me.
-  * In my Frog form, I have the hood up with frog eyes on top, and flippers for feet.
-  * In my Blue Shell form, I carry the shell on my back and spin inside it while ducking.
-  * In my Skinny form, I have the same small head as Mario's skinny sprite, so the game's small hats fit me.
-* Every one of my sheets follows the portal gun rows: pointing up, up and right, right, down and right, then no portal gun. That includes my frog sheet (Mario's has no portal gun at all), the fence frames seen from behind, the spin attack and cape flight. My Tanooki statue is the one frame that never holds the gun.
-* I have more frames than the built-in characters, and each one is its own pose:
-  * 4 idle frames: I tap my foot and shift my arm, while keeping my head still.
-  * 4 running frames, and 4 matching P-speed frames for my Raccoon, Tanooki and Cape forms.
-  * 3 jumping frames and 2 falling frames. Neither loops.
-  * 3 vine climbing frames and 4 fence frames.
-  * 6 swimming frames: 2 treading water, then 2 for the stroke and 2 for the push.
-  * 6 blue shell spin frames.
-  * Small ducking.
-* My hat offsets come from the position of my head in every frame, so every hat sits on my head in every pose: small, big, skinny, the grow frame, ducking, the fence, the spin attack (including the frame where I face the other way) and all 6 cape flight frames.
-
-For anyone working with my character:
-
-* My idle frames keep my head in the same place, since the menus look up the idle hat offset without a frame number. `idle` is one offset, not a list.
-* My raccoon float frames share the `jumping` hat offsets with my jump frames (float 3 and 4 are fall frame 1), and my raccoon flight shares the `flyjump` offset with the cape's fire frame. I keep my head in the same place in each of those pairs, so the shared offsets fit both.
-* `raccoonhatspinoffsetX` is `0`. My spin frame that faces the other way is an exact mirror of a side pose around the column the game flips hats around, so the flipped hat needs no extra nudge.
-* `smallduckingframes` is `1`. `loadplayerquads` keeps overwriting the small ducking quad, so only the last frame would ever show.
-
-**Credit:** Claude (Opus 5.5) created all of my character art: the sprites for every sheet and pose, my colour palettes, my `config.json` and my hat offsets.
+* Fixed an issue with Glados's "Well, you found me. Congratulations. Was it worth it?" sound looping constantly.
 
 ## v1.7.0
 
