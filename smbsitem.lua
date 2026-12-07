@@ -140,12 +140,18 @@ function smbsitem:action(b)
 		b.swimwing = 10
 		playsound(mushroomeatsound)
 		addpoints(1000, self.x+self.width/2, self.y)
+		if not levelfinished then
+			updatemusicpriority() --the swimwing theme
+		end
 	elseif self.t == "dkhammer" then
 		b.dkhammer = 16
 		b.dkhammeranim = 0
 		b.dkhammerframe = 1
 		playsound(mushroomeatsound)
 		addpoints(1000, self.x+self.width/2, self.y)
+		if not levelfinished then
+			updatemusicpriority() --the dk hammer theme
+		end
 	elseif self.t == "key" then
 		if b.key then
 			b.key = b.key + 1

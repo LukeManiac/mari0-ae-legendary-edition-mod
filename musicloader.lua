@@ -51,6 +51,8 @@ music.special = {
 	princessmusic = {variants = {"-intro"}},
 	pbutton = {variants = {"-fast", "-intro", "-fastintro"}, sound = true},
 	megamushroom = {variants = {"-fast", "-intro", "-fastintro"}, sound = true},
+	swimwing = {variants = {"-fast", "-intro", "-fastintro"}},
+	dkhammer = {variants = {"-fast", "-intro", "-fastintro"}},
 }
 
 --takes a song away (stopping it first)
@@ -73,6 +75,10 @@ function music:loadspecial(name, file)
 	self:unload(name)
 	for _, suffix in ipairs(special.variants) do
 		self:unload(name .. suffix)
+	end
+	if not love.filesystem.getInfo(file) then
+		--no song (swimwing.ogg and dkhammer.ogg aren't in the game yet): nothing loads, and its theme just doesn't play
+		return
 	end
 	self:preload(file, name)
 	for _, suffix in ipairs(special.variants) do

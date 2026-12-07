@@ -794,7 +794,7 @@ loadingtips = {
 	"finishing a course takes everyone off their lakitu cloud.",
 	"you can't die while the screen fades out after finishing a course.",
 	"in multiplayer, everyone has to take the same pipe or door to reach another map.",
-	"the mega mushroom theme beats the starman theme, and the starman beats the p-switch.",
+	"music priority: mega mushroom, then starman, dk hammer, swimwing, p-switch, music changers and the level music.",
 	"in multiplayer, only the death sting plays unless the last player dies.",
 	"changing your hat saves the game.",
 	"saving from the pause menu doesn't quit to the menu.",

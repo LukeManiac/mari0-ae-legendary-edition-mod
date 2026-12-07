@@ -4909,6 +4909,7 @@ function startlevel(level, reason)
 	skipupdate = true
 	love.keyboard.setKeyRepeat(false)
 	local oldmusici, oldcustommusic
+	local sublevelthemestopped = false
 	if continuesublevelmusic and reason and reason == "sublevel" then
 		if music:trackplaying("pbutton") then
 			love.audio.stop()
@@ -4916,7 +4917,14 @@ function startlevel(level, reason)
 			for i, v in pairs(soundlist) do
 				v:stop()
 			end
-			music:stoptrack("megamushroom") --its -fast and -intro versions aren't in soundlist
+			--the themes and their -fast and -intro versions aren't in soundlist.
+			--the powerups don't carry over to the sublevel, so the level music has to come back
+			for _, theme in ipairs({"megamushroom", "swimwing", "dkhammer"}) do
+				if music:trackplaying(theme) then
+					sublevelthemestopped = true
+				end
+				music:stoptrack(theme)
+			end
 			oldmusici, oldcustommusic = musici, custommusic
 		end
 	else
@@ -5479,7 +5487,7 @@ function startlevel(level, reason)
 	if continuesublevelmusic then
 		if (not intermission) and musici == oldmusici and custommusic == oldcustommusic then
 			local playing, source = music:getPlaying()
-			if (not (musici ~= 6 and music:trackplaying("starmusic"))) then
+			if (not (musici ~= 6 and music:trackplaying("starmusic"))) and not sublevelthemestopped then
 				doplaymusic = false
 			end
 		end
@@ -10033,6 +10041,16 @@ function stopmusic()
 	end
 	music:stoptrack("pbutton")
 	music:stoptrack("starmusic")
+	music:stoptrack("swimwing")
+	music:stoptrack("dkhammer")
+	--a music changer's song stops too (it stays on, so it comes back when updatemusicpriority resumes the music)
+	if objects and objects["musicchanger"] then
+		for j, w in pairs(objects["musicchanger"]) do
+			if w.on then
+				stopmusictrack(w.music)
+			end
+		end
+	end
 	music:disableintromusic()
 end
 
@@ -10118,7 +10136,67 @@ function pbuttonactive()
 	return false
 end
 
---plays megamushroom, starmusic or pbutton: its -fast version when the time is low (if it has one), with its intro first.
+--a player with the swimwing (only if the swimwing theme is loaded, otherwise the music underneath keeps playing)
+function swimwingactive()
+	if not music.loaded["swimwing"] or (rrr_nomusic and rrr_nomusic()) then
+		return false
+	end
+	for i = 1, players do
+		local p = objects["player"][i]
+		if p and p.swimwing and not p.dead then
+			return true
+		end
+	end
+	return false
+end
+
+--a player with the dk hammer (only if the dk hammer theme is loaded, otherwise the music underneath keeps playing)
+function dkhammeractive()
+	if not music.loaded["dkhammer"] or (rrr_nomusic and rrr_nomusic()) then
+		return false
+	end
+	for i = 1, players do
+		local p = objects["player"][i]
+		if p and p.dkhammer and not p.dead then
+			return true
+		end
+	end
+	return false
+end
+
+--the music changer that's switched on, if there is one
+function activemusicchanger()
+	if not (objects and objects["musicchanger"]) then
+		return nil
+	end
+	for j, w in pairs(objects["musicchanger"]) do
+		if w.on then
+			return w
+		end
+	end
+	return nil
+end
+
+--the themes that beat the level music, most important first
+local prioritythemes = {
+	{name = "megamushroom", active = function() return megamushroomactive() end},
+	{name = "starmusic", active = function() return starmusicactive() end},
+	{name = "dkhammer", active = function() return dkhammeractive() end},
+	{name = "swimwing", active = function() return swimwingactive() end},
+	{name = "pbutton", active = function() return pbuttonactive() end},
+}
+
+--the name of the theme that should be playing right now, nil if none is
+function topprioritytheme()
+	for _, theme in ipairs(prioritythemes) do
+		if theme.active() then
+			return theme.name
+		end
+	end
+	return nil
+end
+
+--plays megamushroom, starmusic, dkhammer, swimwing or pbutton: its -fast version when the time is low (if it has one), with its intro first.
 --nothing happens if the right version is already playing (or in its intro), so the intro isn't cut off
 function playprioritytrack(name)
 	local wanted, unwanted = name, music:variant(name, "-fast")
@@ -10132,27 +10210,31 @@ function playprioritytrack(name)
 	end
 end
 
---priority: 1. megamushroom, 2. starmusic, 3. pbutton, 4. level music
+--priority: 1. megamushroom, 2. starmusic, 3. dkhammer, 4. swimwing, 5. pbutton, 6. an active music changer, 7. level music
 function updatemusicpriority()
 	if queuelowtime then
 		return --the low time warning calls this again when it's done
 	end
 	
-	if megamushroomactive() then
-		playprioritytrack("megamushroom")
-	elseif starmusicactive() then
-		music:stoptrack("megamushroom")
-		playprioritytrack("starmusic")
-		music:stoptrack("pbutton")
-	elseif pbuttonactive() then
-		music:stoptrack("megamushroom")
-		music:stoptrack("starmusic")
-		playprioritytrack("pbutton")
-	else
-		local faststarmusicwasplaying = music:isplayingwithintro("starmusic-fast")
-		music:stoptrack("megamushroom")
-		music:stoptrack("starmusic")
-		if (not levelfinished) and (faststarmusicwasplaying or not music:playingmusic()) then
+	local top = topprioritytheme()
+	local themewasplaying = false
+	for _, theme in ipairs(prioritythemes) do
+		if theme.name ~= top then
+			if music:trackplaying(theme.name) then
+				themewasplaying = true
+			end
+			music:stoptrack(theme.name)
+		end
+	end
+	
+	if top then
+		playprioritytrack(top)
+	elseif (not levelfinished) and (themewasplaying or not music:playingmusic()) then
+		--back to the music underneath: a music changer's song if one is on, the level music if not
+		local changer = activemusicchanger()
+		if changer then
+			playmusictrack(changer.music)
+		else
 			playmusic()
 		end
 	end

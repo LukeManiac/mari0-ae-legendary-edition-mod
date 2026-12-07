@@ -398,6 +398,75 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 
 All notable releases and updates to **Legendary Edition** are documented here.
 
+## v1.8.0
+
+### 🧩 New Features
+
+#### 🪽 Swimwing Theme
+
+Getting the swimwing now plays its own theme, `swimwing.ogg`.
+
+* It plays for as long as any player has the swimwing (10 seconds from picking it up). When it runs out, the music goes back to whatever should be playing then (see **Music Priority** below).
+* Like the star, P-Switch and Mega Mushroom themes, it takes all three extra versions: `swimwing-intro.ogg` plays once before it, `swimwing-fast.ogg` plays instead of it when the time is low, and `swimwing-fastintro.ogg` (or `swimwing-introfast.ogg`) plays once before the fast version. Without a `-fast` file, the normal version keeps playing, and it doesn't get a made-up sped-up version.
+* A mappack can have its own, with its own versions, in its `sounds` folder. A song's versions only come from its own folder, the same as the other themes.
+* Without `swimwing.ogg` (in the game or the mappack), nothing changes: picking up the swimwing leaves the music as it is.
+* Picking up another swimwing while the theme is playing doesn't start it over.
+
+#### 🔨 DK Hammer Theme
+
+Getting the DK hammer now plays its own theme, `dkhammer.ogg`.
+
+* It plays for as long as any player has the DK hammer (16 seconds from picking it up). When it's over, the music goes back to whatever should be playing then.
+* It takes `-intro`, `-fast` and `-fastintro` the same way as the swimwing theme, and a mappack can have its own in its `sounds` folder.
+* Without `dkhammer.ogg`, picking up the DK hammer leaves the music as it is.
+* Picking up another DK hammer while the theme is playing doesn't start it over.
+* A player who dies doesn't count, for the swimwing either, so neither theme can come back during a death.
+
+#### 💥 DK Hammer Sounds
+
+Every enemy killed with the DK hammer now plays `dkhammerhit.ogg` and `dkhammerpoint.ogg`, on top of the usual sound of the enemy being killed.
+
+* Both are sounds like any other: a mappack can replace them in its `sounds` folder, the Course Maker's custom sounds list them, and animations can play and stop them by name (`dkhammerhit` and `dkhammerpoint`).
+* While a sound isn't in the game's `sounds` folder, it's silent instead, so nothing breaks before the files are added. A mappack's own copy still plays.
+
+#### 🎶 Music Priority
+
+The music priority (see the Initial Release and v1.4.0) has two new themes, and music changers are part of it now. From the top:
+
+1. Mega Mushroom
+2. Starman
+3. DK Hammer
+4. Swimwing
+5. P-Switch
+6. Music changers, while one is on
+7. The course's music
+
+* Only the highest one that's going plays. Once it's over, the next one down takes over, so a swimwing picked up during a star plays its theme once the star runs out, if it hasn't run out first.
+* A theme that's taken over by one above it starts again from its intro when it comes back.
+* Without its song, a theme is skipped, so the next one down plays instead.
+* **Music changers:** a music changer that's switched on no longer cuts off a powerup or P-Switch theme. It waits, and its song starts once every theme above it is over. Switching it off while a theme is playing leaves the theme alone. Before, switching a music changer on stopped whatever theme was playing, and the theme didn't come back until something else checked the music.
+* When every theme is over, the music changer that's on plays its song again, or the course's music if none is on. This also goes for the end of the low time sound: before, the course's music came back even while a music changer was on.
+* A theme starting stops a music changer's song too. Before, the star, P-Switch and Mega Mushroom themes played on top of it.
+* The in-game tip about the music priority lists the new order.
+
+### 🐛 Bug Fixes
+
+* With **Continue subzone music** on, going into a subzone while the Mega Mushroom theme was playing no longer leaves the subzone silent. The theme stopped, since the Mega Mushroom doesn't carry over, but the course's music didn't start. The same goes for the new swimwing and DK hammer themes.
+
+### For anyone working with the music code
+
+* `music.special` has `swimwing` and `dkhammer`, with `-fast`, `-intro` and `-fastintro`. Unlike `pbutton` and `megamushroom`, they don't set a `<name>sound`, since they aren't sounds.
+* `music:loadspecial(name, file)` now does nothing when `file` isn't there, apart from taking away the last folder's versions. Before, a missing file crashed.
+* `swimwingactive()` and `dkhammeractive()` say whether a theme should be playing: a living player has the swimwing or DK hammer, and its song is loaded. Both are `false` in Rival Rumble Royale with **None** picked as the battle music, the same as `starmusicactive()`.
+* `prioritythemes` (local to `game.lua`) lists the themes in order, each with its name and the function that says whether it's going. `topprioritytheme()` gives the name of the one that should be playing, or `nil`. Add a theme to the list to give it a place in the priority.
+* `updatemusicpriority()` goes through `prioritythemes`: it stops every theme but the top one, then plays the top one with `playprioritytrack`. With none going, it plays the music changer that's on (`playmusictrack`), or the course's music (`playmusic`), when a theme was just stopped or nothing is playing.
+* `activemusicchanger()` gives the music changer that's switched on, or `nil`.
+* `stopmusic()` also stops the swimwing and DK hammer themes, and the song of every music changer that's on. The music changer stays on.
+* `musicchanger:play()` switches the music changer on, but only plays its song while `topprioritytheme()` is `nil`. `musicchanger:stop()` only plays the course's music then too.
+* The P-Switch checks `topprioritytheme()` when it's pressed, so every theme above it keeps playing.
+* The swimwing and DK hammer run `updatemusicpriority()` when they're picked up (in `smbsitem:action`) and when they run out (in `mario:update`), unless the course is finished.
+* `newoptionalsound(soundname, soundtype, soundloop, soundvolume)` in `main.lua` is `newsound` for a sound that might not be there: without `sounds/<soundname>.ogg`, it gives a silent source. `dkhammerhitsound` and `dkhammerpointsound` use it, and so does `loadcustomsounds` when it puts a built-in sound back after a mappack's.
+
 ## v1.7.1
 
 ### 🐛 Bug Fixes

@@ -1041,6 +1041,9 @@ function mario:update(dt)
 		if self.swimwing < 0 then
 			self:dive(false)
 			self.swimwing = false
+			if not levelfinished then
+				updatemusicpriority() --the swimwing theme ends
+			end
 		end
 	end
 	
@@ -1059,6 +1062,9 @@ function mario:update(dt)
 		self.dkhammer = self.dkhammer - dt
 		if self.dkhammer < 0 then
 			self.dkhammer = false
+			if not levelfinished then
+				updatemusicpriority() --the dk hammer theme ends
+			end
 		end
 		
 		if self.dkhammer then
@@ -1079,10 +1085,14 @@ function mario:update(dt)
 						if obj == "enemy" then
 							if v:shotted("right", "dkhammer", false, false) ~= false then
 								addpoints(v.firepoints or 200, self.x, self.y)
+								playsound(dkhammerhitsound)
+								playsound(dkhammerpointsound)
 							end
 						else
 							addpoints(firepoints[obj], v.x, v.y)
 							v:shotted(self.animationdirection)
+							playsound(dkhammerhitsound)
+							playsound(dkhammerpointsound)
 						end
 						local dobreak = true
 						break

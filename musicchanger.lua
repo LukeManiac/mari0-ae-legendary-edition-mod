@@ -62,22 +62,27 @@ function musicchanger:draw()
 end
 
 function musicchanger:play()
-	stopmusic()
-	music:stop(custommusic)
 	--stop all music changers
 	for j, w in pairs(objects["musicchanger"]) do
 		if w.cox ~= self.cox or w.coy ~= self.coy then
 			w:cease()
 		end
 	end
-	playmusictrack(self.music)
 	self.on = true
+	if topprioritytheme() then
+		return --a powerup or p-switch theme beats it: it starts when that's over (see updatemusicpriority)
+	end
+	stopmusic()
+	music:stop(custommusic)
+	playmusictrack(self.music)
 end
 
 function musicchanger:stop()
 	stopmusictrack(self.music)
-	playmusic()
 	self.on = false
+	if not topprioritytheme() then
+		playmusic()
+	end
 end
 
 function musicchanger:cease()
