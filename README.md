@@ -465,7 +465,6 @@ The music priority (see the Initial Release and v1.4.0) has two new themes, and 
 * `musicchanger:play()` switches the music changer on, but only plays its song while `topprioritytheme()` is `nil`. `musicchanger:stop()` only plays the course's music then too.
 * The P-Switch checks `topprioritytheme()` when it's pressed, so every theme above it keeps playing.
 * The swimwing and DK hammer run `updatemusicpriority()` when they're picked up (in `smbsitem:action`) and when they run out (in `mario:update`), unless the course is finished.
-* `newoptionalsound(soundname, soundtype, soundloop, soundvolume)` in `main.lua` is `newsound` for a sound that might not be there: without `sounds/<soundname>.ogg`, it gives a silent source. `dkhammerhitsound` and `dkhammerpointsound` use it, and so does `loadcustomsounds` when it puts a built-in sound back after a mappack's.
 
 ## v1.7.1
 
