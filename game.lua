@@ -338,14 +338,74 @@ function pausemenu_boxbottom()
 end
 
 --everything in the pause menu is laid out for a box that starts an eighth of the way down (the positions below and in
---game_draw): this is how far it all moves up or down to stay in the centred box, in whole game pixels
-function pausemenu_offsety()
+--game_draw): this is how far it all moves up or down to stay in the centred box, in whole game pixels. The accessibility
+--page goes by this alone
+function pausemenu_boxoffsety()
 	return math.floor(pausemenu_boxtop() - height*16/8 + 0.5)
+end
+
+--how far the pause menu's own page moves: with the box (pausemenu_boxoffsety), and then up or down so its top part sits
+--in the middle of the room the buttons at the bottom leave it (pausemenu_topshift). Everything on the page but those
+--buttons goes by this, so the whole top part moves together
+function pausemenu_offsety()
+	return pausemenu_boxoffsety() + pausemenu_topshift()
 end
 
 --a pause menu position (game pixels, laid out for the old box) where it goes in the centred box
 local function pausey(y)
 	return y + pausemenu_offsety()
+end
+
+--the left column's options: the first one's y (laid out for the old box), and how far apart they are. An option's
+--second line (pausemenuoptions2) is PAUSELEFT.linegap under its first
+PAUSELEFT = {y = 52, gap = 25, linegap = 10}
+
+--option i's y in the left column, laid out for the old box (put it through pausey)
+function pausemenu_optiony(i)
+	return PAUSELEFT.y + (i-1)*PAUSELEFT.gap
+end
+
+--the lines option i shows in the left column: its label (with the stand-ins for "save game"), then its second line
+function pausemenu_optionlines(i)
+	local first = {TEXT[pausemenuoptions[i]]}
+	if testlevel and not editormode and pausemenuoptions[i] == "save game" then --testing a course: stop testing instead of saving
+		first = pausemenu_wraplabel(TEXT["stop testing level"], 16)
+	elseif (dcplaying or minigameplaying) and pausemenuoptions[i] == "save game" then --restart instead of suspend
+		first = {TEXT["restart"]}
+	elseif alwaysdeletesuspend and pausemenuoptions[i] == "save game" then
+		first = {TEXT["suspend"]}
+	end
+	return first, TEXT[pausemenuoptions2[i]]
+end
+
+--the bottom of the pause menu's top part (both columns, laid out for the old box): the lower of the left column's last
+--line and the right column's last widget
+local function pausemenu_topbottom()
+	local bottom = PAUSERIGHT.bottom
+	for i = 1, #pausemenuoptions do
+		local first, second = pausemenu_optionlines(i)
+		local lastline = pausemenu_optiony(i) + (#first-1)*PAUSELEFT.linegap
+		if second and second ~= "" then
+			local _, breaks = tostring(second):gsub("\n", "")
+			lastline = math.max(lastline, pausemenu_optiony(i) + PAUSELEFT.linegap*(1 + breaks))
+		end
+		bottom = math.max(bottom, lastline + 8) --a line of text is 8 pixels tall
+	end
+	return bottom
+end
+
+--how far the pause menu's top part (everything on its page but the buttons at the bottom) moves down from where it's
+--laid out, so it sits in the middle of the room between the top of the box and the highest button under it
+--(pausemenu_buttonstop in accessibility.lua). The more buttons are stacked there, the higher it goes. It never goes
+--closer than PAUSEMENU_TOPGAP to the top of the box
+PAUSEMENU_TOPGAP = 4
+function pausemenu_topshift()
+	local base = pausemenu_boxoffsety()
+	local top = math.min(PAUSERIGHT.controls.labely, pausemenu_optiony(1)) + base
+	local bottom = pausemenu_topbottom() + base
+	local boxtop = pausemenu_boxtop()
+	local shift = math.floor((boxtop + pausemenu_buttonstop() - top - bottom)/2 + 0.5)
+	return math.max(shift, math.ceil(boxtop + PAUSEMENU_TOPGAP - top))
 end
 
 --the pause menu's right column, top to bottom (game pixels). Every row has its label at labely; a widget
@@ -358,6 +418,7 @@ PAUSERIGHT = {
 	letterbox = {labely = 96, widgety = 95},
 	shader1 = {labely = 109, widgety = 119},
 	shader2 = {labely = 134, widgety = 144},
+	bottom = 155, --the bottom of the last widget (shader2's dropdown)
 }
 
 --pausemenuselected for each row of the right column (the left column is 1 to #pausemenuoptions)
@@ -931,14 +992,14 @@ function game_update(dt)
 	if pausemenuopentimer > 0 then
 		local volumeslider = guielements["pause_volume"]
 		if not volumeslider then
-			volumeslider = volumeslider_new((width*8)-135, pausey(64), 100)
+			volumeslider = volumeslider_new((width*8)-135, pausey(pausemenu_optiony(1)+12), 100)
 			guielements["pause_volume"] = volumeslider
 		end
 
 		for i = 1, #pausemenuoptions do
 			if pausemenuoptions[i] == "volume" then
 				volumeslider.x = (width*8)-135
-				volumeslider.y = pausey(64+(i-1)*25)
+				volumeslider.y = pausey(pausemenu_optiony(i)+12) --under its label
 			end
 		end
 
@@ -3563,24 +3624,17 @@ function game_draw()
 		if pageprogress < 1 then
 		
 		for i = 1, #pausemenuoptions do
+			local optiony = pausey(pausemenu_optiony(i))
 			love.graphics.setColor(100, 100, 100, 255)
 			if pausemenuselected == i and not (menuprompt or desktopprompt) then
 				love.graphics.setColor(255, 255, 255, 255)
-				properprint(">", (width*8*scale)-145*scale, (112*scale)-60*scale+pausemenu_offsety()*scale+(i-1)*25*scale)
+				properprint(">", (width*8*scale)-145*scale, optiony*scale)
 			end
-			if testlevel and not editormode and pausemenuoptions[i] == "save game" then --testing a course: stop testing instead of saving
-				local lines = pausemenu_wraplabel(TEXT["stop testing level"], 16)
-				for l = 1, #lines do
-					properprintF(lines[l], (width*8*scale)-135*scale, (112*scale)-60*scale+pausemenu_offsety()*scale+(i-1)*25*scale+(l-1)*10*scale)
-				end
-			elseif (dcplaying or minigameplaying) and pausemenuoptions[i] == "save game" then --restart instead of suspend
-				properprintF(TEXT["restart"], (width*8*scale)-135*scale, (112*scale)-60*scale+pausemenu_offsety()*scale+(i-1)*25*scale)
-			elseif alwaysdeletesuspend and pausemenuoptions[i] == "save game" then
-				properprintF(TEXT["suspend"], (width*8*scale)-135*scale, (112*scale)-60*scale+pausemenu_offsety()*scale+(i-1)*25*scale)
-			else
-				properprintF(TEXT[pausemenuoptions[i]], (width*8*scale)-135*scale, (112*scale)-60*scale+pausemenu_offsety()*scale+(i-1)*25*scale)
+			local first, second = pausemenu_optionlines(i)
+			for l = 1, #first do
+				properprintF(first[l], (width*8*scale)-135*scale, (optiony+(l-1)*PAUSELEFT.linegap)*scale)
 			end
-			properprintF(TEXT[pausemenuoptions2[i]], (width*8*scale)-135*scale, (112*scale)-50*scale+pausemenu_offsety()*scale+(i-1)*25*scale)
+			properprintF(second, (width*8*scale)-135*scale, (optiony+PAUSELEFT.linegap)*scale)
 			
 			if pausemenuoptions[i] == "volume" and guielements["pause_volume"] then
 				guielements["pause_volume"]:draw()

@@ -23,7 +23,7 @@ local ITEMS = {
 	increasecontrast = {kind = "checkbox", label = "increase contrast"},
 	colourfilter = {kind = "dropdown", label = "colour filter", entries = {"none", "protanopia", "deuteranopia", "tritanopia"},
 		display = {"filter none", "protanopia", "deuteranopia", "tritanopia"}},
-	hudoutline = {kind = "checkbox", label = "hud outline"},
+	hudoutline = {kind = "checkbox", label = "a11y hud outline"},
 	cursorsize = {kind = "dropdown", label = "text cursor", entries = {"normal", "large", "extra large"},
 		display = {"cursor normal", "cursor large", "cursor extra large"}},
 	gamespeed = {kind = "slider", label = "game speed", min = 25, max = 100, step = 5},
@@ -82,13 +82,13 @@ local CATEGORIES = {
 	{label = "display:", items = {"reducetransparency", "increasecontrast", "colourfilter", "hudoutline", "cursorsize",
 		"reduceflashing", "playerindicator", "aimline", "lowtimewarning"}},
 	{label = "gameplay:", items = {"gamespeed", "halfopaqueblink"}},
-	{label = "physics:", items = {"smwwaterphysics", "consistentvinespeed", "modernsizechangeanimation",
+	{label = "a11ycat physics", items = {"smwwaterphysics", "consistentvinespeed", "modernsizechangeanimation",
 		"dontfreezeonsizechange", "noairspeedcap", "inertiaphysics"}},
 	{label = "assists:", items = {"jumpbuffer", "coyotetime", "pitrescue", "respawnwheredied", "generousstomps",
 		"infinitelives", "infinitetime", "skipdeaths", "skipnever"}},
-	{label = "camera:", items = {"completelycenteredcamera", "modernmultiplayercamera", "splitscreenmultiplayer",
+	{label = "a11ycat camera", items = {"completelycenteredcamera", "modernmultiplayercamera", "splitscreenmultiplayer",
 		"horizontalsplitscreenviewports"}},
-	{label = "controls:", items = {"togglerun", "holdtoswim", "holdtofire", "rapidhold"}},
+	{label = "a11ycat controls", items = {"togglerun", "holdtoswim", "holdtofire", "rapidhold"}},
 	{label = "notices:", items = {"clicknotices"}},
 }
 
@@ -1980,7 +1980,7 @@ local pausepage = {
 	columns = {{x = 58, w = 138}, {x = 204, w = 134}}, --(the scrollbar goes right of the second)
 	catcolumns = {1, 2, 1, 1, 1, 2, 2, 2}, --motion, gameplay, physics and assists on the left; display, camera, controls and notices on the right
 	viewport = {x = 52, y = 18, w = 296, h = 171}, --(y and h follow the pause box, see accessibility_pauseupdate)
-	viewporttop = 32, --the viewport's top, laid out for a pause box an eighth of the way down (see pausemenu_offsety)
+	viewporttop = 32, --the viewport's top, laid out for a pause box an eighth of the way down (see pausemenu_boxoffsety)
 }
 
 --1 on the accessibility page, 0 on the pause menu
@@ -2104,6 +2104,28 @@ function pausemenu_startovershown()
 	return pausemenupage == 1 and accessibility_startovershown()
 end
 
+--the top of the highest button at the bottom of the pause menu's own page (game pixels): the bottom row, with every
+--stacked button that's on offer above it. It goes by whether they're on offer at all, not by the page that's showing,
+--so the pause menu's top part (pausemenu_topshift in game.lua) stays where it is while the pages slide. A stacked
+--button that hasn't been made yet counts as one line tall
+function pausemenu_buttonstop()
+	local y = bottomrowy()
+	local stack = {
+		{"pause_respawnbutton", accessibility_respawnpreviousshown()},
+		{"pause_startoverbutton", accessibility_startovershown()},
+	}
+	for _, b in ipairs(stack) do
+		if b[2] then
+			local h = 15
+			if guielements[b[1]] then
+				h = buttonheight(guielements[b[1]])
+			end
+			y = y - PAUSEBUTTON_STACKGAP - h
+		end
+	end
+	return y
+end
+
 --whether a stacked button can be pressed (and so the keyboard can be on it)
 local function stackedpressable(col)
 	if col == PAUSEBUTTON_RESPAWN then
@@ -2144,7 +2166,7 @@ local function leftcolumnright(top, bottom)
 	local right = 0
 	local x = width*8 - 135
 	for i = 1, #pausemenuoptions do
-		local y = 52 + (i-1)*25 + pausemenu_offsety()
+		local y = pausemenu_optiony(i) + pausemenu_offsety()
 		local texts = {TEXT[pausemenuoptions[i]], TEXT[pausemenuoptions2[i]]}
 		for t = 1, 2 do
 			if texts[t] then
@@ -2324,7 +2346,7 @@ end
 function accessibility_pauseupdate(active, dt)
 	--the accessibility page moves with the centred pause box (and with its top, which moves down on this page to make
 	--room for the description, see pausemenu_descpan), and ends 2 pixels above the bottom row
-	pausepage.viewport.y = pausepage.viewporttop + pausemenu_offsety() + pausemenu_descpan()
+	pausepage.viewport.y = pausepage.viewporttop + pausemenu_boxoffsety() + pausemenu_descpan()
 	pausepage.viewport.h = bottomrowy() - 2 - pausepage.viewport.y
 	local idle2 = pausemenu_pageidle(2)
 	local key = pauseselectedkey()

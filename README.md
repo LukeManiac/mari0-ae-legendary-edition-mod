@@ -516,6 +516,23 @@ A few words in the language files were used in more than one place, with a diffe
 * Words that mean the same thing everywhere still share one key: **open folder**, **refresh data**, **back**, **yes**, **no**, **cancel** and the rest.
 * Esperanto has no wording for **reset**, so the **Reset All Settings** warning shows it in English there, the same as before.
 
+### ✨ Improvements
+
+#### ⏸️ Pause Menu Layout
+
+The top part of the pause menu (both columns: everything but the buttons at the bottom) now moves up or down to sit in the middle of the room the buttons leave it. Before, it always stayed at the top of the pause box, so with only **accessibility** under it there was a big gap at the bottom, and with **respawn at previous death** and **start over** stacked there was barely any room.
+
+* The room goes from the top of the pause box to the top of the highest button under the top part: the bottom row (**accessibility**, and **skip course** beside it), then **respawn at previous death** and **start over** when they're on offer. The more buttons are stacked there, the higher the top part goes.
+* With only the bottom row, it moves down by about 15 pixels. With both stacked buttons, it moves up by about 2.
+* It never goes closer than 4 pixels to the top of the pause box (`PAUSEMENU_TOPGAP` in `game.lua`).
+* Everything in the top part moves together: the left column's options and their **>**, the volume slider, and the right column's labels, slider, dropdowns and checkbox.
+* The buttons at the bottom stay where they are, and so does the accessibility page.
+* A greyed out button still counts, since it's still there. Only whether it's on offer matters, so the top part doesn't move while the pause menu slides to the accessibility page and back.
+* For anyone working with the pause menu code:
+  * `pausemenu_offsety()` is how far the pause menu's own page moves now: `pausemenu_boxoffsety()` (with the centred box, what `pausemenu_offsety()` used to be), plus `pausemenu_topshift()`. Everything on the page goes through it, through `pausey(y)` in `game.lua`, so a new row moves with the rest. The accessibility page goes by `pausemenu_boxoffsety()` alone.
+  * `pausemenu_topshift()` works out the move from the top part's top (the right column's first label, or the left column's first option), its bottom (the lowest of the left column's last line and `PAUSERIGHT.bottom`, the right column's last widget) and `pausemenu_buttonstop()` in `accessibility.lua`, the top of the highest button that's on offer. A stacked button that hasn't been made yet counts as one line tall.
+  * The left column's layout is `PAUSELEFT` (`y`, `gap` and `linegap`). `pausemenu_optiony(i)` gives option `i`'s y, and `pausemenu_optionlines(i)` its lines: the label (**stop testing course**, **restart** or **suspend** in place of **save game**, the same as before) and its second line. The draw code and the measuring both use them.
+
 ### 🐛 Bug Fixes
 
 * Changing a word in a language file now only changes it where it means that thing. Before, a few places looked up the same key for different things, so changing one changed the others too. For example, setting `"custom"` to `"data"` renamed the Course Maker's **Custom** tab, but also any custom enemy category called `custom` in the **Tiles** tab.
