@@ -707,7 +707,7 @@ function loadcustomsounds(forcebuiltins)
 					if j == "pbutton" or j == "megamushroom" or j == "glados1" then
 						method = "stream"
 					end
-					_G[j .. "sound"] = newoptionalsound(j, method, false);_G[j .. "sound"]:setVolume(0);_G[j .. "sound"]:play();_G[j .. "sound"]:stop();_G[j .. "sound"]:setVolume(1)
+					_G[j .. "sound"] = newsound(j, method, false);_G[j .. "sound"]:setVolume(0);_G[j .. "sound"]:play();_G[j .. "sound"]:stop();_G[j .. "sound"]:setVolume(1)
 					if j == "scorering" or j == "raccoonplane" or j == "wind" or j == "pbutton" or j == "megamushroom" then
 						_G[j .. "sound"]:setLooping(true)
 					end

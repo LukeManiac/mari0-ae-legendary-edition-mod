@@ -440,7 +440,6 @@ Holding the DK hammer now makes you invincible, the same way a Super Star does, 
 Every enemy killed with the DK hammer now plays `dkhammerhit.ogg` and `dkhammerpoint.ogg`, on top of the usual sound of the enemy being killed.
 
 * Both are sounds like any other: a mappack can replace them in its `sounds` folder, the Course Maker's custom sounds list them, and animations can play and stop them by name (`dkhammerhit` and `dkhammerpoint`).
-* While a sound isn't in the game's `sounds` folder, it's silent instead, so nothing breaks before the files are added. A mappack's own copy still plays.
 
 #### 👀 Bumper Blinking
 
