@@ -285,7 +285,7 @@ function icicle:ceilcollide(a, b)
 end
 
 function icicle:globalcollide(a, b)
-	if a == "player" and (b.invincible and not b.starred) then
+	if a == "player" and (b.invincible and not hasstarpower(b)) then
 		return true
 	end
 	if a == "fireball" then

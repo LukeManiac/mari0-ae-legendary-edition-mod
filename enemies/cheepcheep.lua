@@ -218,7 +218,7 @@ function cheepcheep:update(dt)
 			if objects["player"][closestplayer] then
 				local p = objects["player"][closestplayer]
 				local angle = -math.atan2((p.x+p.width/2)-(self.x+self.width/2), (p.y+p.height/2)-(self.y+self.height/2-3/16))-math.pi/2
-				if p.starred then
+				if hasstarpower(p) then
 					--swim away from player if they have a star
 					angle = (angle+math.pi)%(math.pi*2)
 				end

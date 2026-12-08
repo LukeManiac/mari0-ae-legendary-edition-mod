@@ -209,7 +209,7 @@ function risingwater:update(dt)
 								inportal = insideportal(b.x, b.y, b.width, b.height)
 							end
 							if getshurt and (not (levelfinished and not b.controlsenabled)) and (not inportal) then
-								if not (b.invincible or b.starred) then
+								if not (b.invincible or hasstarpower(b)) then
 									b:die("poison")
 								end
 							end

@@ -1037,7 +1037,11 @@ function mario:update(dt)
 
 	--swim wing
 	if self.swimwing then
+		local runningout = self.swimwing > mariostarrunout and self.swimwing - dt <= mariostarrunout
 		self.swimwing = self.swimwing - dt
+		if runningout and not levelfinished then
+			updatemusicpriority() --mariostarrunout seconds left: the swimwing theme hands over to the music under it
+		end
 		if self.swimwing < 0 then
 			self:dive(false)
 			self.swimwing = false
@@ -1059,9 +1063,16 @@ function mario:update(dt)
 			self.dkhammeranim = self.dkhammeranim - dkhammeranimspeed
 		end
 		
+		local runningout = self.dkhammer > mariostarrunout and self.dkhammer - dt <= mariostarrunout
 		self.dkhammer = self.dkhammer - dt
+		if runningout and not levelfinished then
+			updatemusicpriority() --mariostarrunout seconds left: the dk hammer theme hands over to the music under it
+		end
 		if self.dkhammer < 0 then
 			self.dkhammer = false
+			if not self.starred then
+				self.starcombo = 1 --losing the dk hammer's invincibility starts the star combo over
+			end
 			if not levelfinished then
 				updatemusicpriority() --the dk hammer theme ends
 			end
@@ -2882,7 +2893,7 @@ function mario:update(dt)
 		local y2 = math.floor(self.y)+1
 		if inmap(x, y) and tilequads[map[x][y][1]]:getproperty("lava", x, y) then
 			if tilequads[map[x][y][1]]:getproperty("water", x, y) or tilequads[map[x][y][1]].spikesleft or tilequads[map[x][y][1]].spikesright or tilequads[map[x][y][1]].spikesup or tilequads[map[x][y][1]].spikesdown then
-				if not (self.invincible or self.starred) then
+				if not (self.invincible or hasstarpower(self)) then
 					self:die("Enemy (floorcollide)")
 				end
 			else
@@ -2890,7 +2901,7 @@ function mario:update(dt)
 			end
 		elseif self.height > 1 and inmap(x, y2) and tilequads[map[x][y2][1]]:getproperty("lava", x, y2) then
 			if tilequads[map[x][y2][1]]:getproperty("water", x, y2) or tilequads[map[x][y2][1]].spikesleft or tilequads[map[x][y][1]].spikesright or tilequads[map[x][y2][1]].spikesup or tilequads[map[x][y2][1]].spikesdown then
-				if not (self.invincible or self.starred) then
+				if not (self.invincible or hasstarpower(self)) then
 					self:die("Enemy (floorcollide)")
 				end
 			else
@@ -5516,7 +5527,7 @@ function mario:floorcollide(a, b)
 		
 		--spikes
 		if tilequads[map[x][y][1]]:getproperty("spikesup", x, y) then
-			if self.invincible or self.starred or self.yoshi or (self.shoe and self.shoe ~= "bigcloud") then
+			if self.invincible or hasstarpower(self) or self.yoshi or (self.shoe and self.shoe ~= "bigcloud") then
 				--uh
 			else			
 				self:die("Enemy (floorcollide)")
@@ -5622,7 +5633,7 @@ function mario:floorcollide(a, b)
 	end
 	
 	--star logic
-	if self.starred or bigmario or self.statue then
+	if hasstarpower(self) or bigmario or self.statue then
 		if self:starcollide(a, b) then
 			return not not b.solidkill
 		end
@@ -5801,7 +5812,7 @@ function mario:floorcollide(a, b)
 			return false
 		end
 	elseif (a == "muncher" and not b.frozen) or a == "thwomp" or a == "plantcreepersegment" then
-		if not (self.invincible or self.starred or self.shoe) then
+		if not (self.invincible or hasstarpower(self) or self.shoe) then
 			self:die("Enemy (floorcollide)")
 		end
 	elseif a == "energyball" then
@@ -5975,9 +5986,17 @@ function mario:combooneup()
 	playsound(oneupsound)
 end
 
+--whether p has a star's power: a super star, or the dk hammer (which makes the player invincible the same way, for as long as it lasts)
+function hasstarpower(p)
+	if p.starred then
+		return true
+	end
+	return type(p.dkhammer) == "number"
+end
+
 function mario:addstarcombo(points)
-	--minigames, and kills that aren't from a star (huge mario, tanooki statue), keep the enemy's own score
-	if minigameplaying or not self.starred then
+	--minigames, and kills that aren't from a star or the dk hammer (huge mario, tanooki statue), keep the enemy's own score
+	if minigameplaying or not hasstarpower(self) then
 		addpoints(points, self.x, self.y)
 		return
 	end
@@ -6252,7 +6271,7 @@ function mario:rightcollide(a, b, passive)
 	end
 	
 	--star logic
-	if self.starred or bigmario or self.statue then
+	if hasstarpower(self) or bigmario or self.statue then
 		if self:starcollide(a, b) then
 			return not not b.solidkill
 		end
@@ -6417,7 +6436,7 @@ function mario:rightcollide(a, b, passive)
 			return false
 		end
 	elseif a == "muncher" or a == "plantcreepersegment" then
-		if self.invincible or self.starred or self.shoe or b.frozen then
+		if self.invincible or hasstarpower(self) or self.shoe or b.frozen then
 			return true
 		else
 			self:die("Enemy (rightcollide)")
@@ -6513,7 +6532,7 @@ function mario:rightcollide(a, b, passive)
 
 		--spikes
 		if tilequads[map[x][y][1]]:getproperty("spikesleft", x, y) then
-			if self.invincible or self.starred or editormode then
+			if self.invincible or hasstarpower(self) or editormode then
 				--uh
 			else	
 				self:die("Enemy (rightcollide)")
@@ -6583,7 +6602,7 @@ function mario:rightcollide(a, b, passive)
 			end
 		end
 	elseif a == "turret" then
-		if self.starred then 
+		if hasstarpower(self) then 
 			b:explode() 
 		end
 		
@@ -6631,7 +6650,7 @@ function mario:leftcollide(a, b)
 	end
 	
 	--star logic
-	if self.starred or bigmario or self.statue then
+	if hasstarpower(self) or bigmario or self.statue then
 		if self:starcollide(a, b) then
 			return not not b.solidkill
 		end
@@ -6796,7 +6815,7 @@ function mario:leftcollide(a, b)
 			return false
 		end
 	elseif a == "muncher" or a == "plantcreepersegment" then
-		if self.invincible or self.starred or self.shoe or b.frozen then
+		if self.invincible or hasstarpower(self) or self.shoe or b.frozen then
 			return true
 		else
 			self:die("Enemy (leftcollide)")
@@ -6879,7 +6898,7 @@ function mario:leftcollide(a, b)
 		
 		--spikes
 		if tilequads[map[x][y][1]]:getproperty("spikesright", x, y) then
-			if self.invincible or self.starred or editormode then
+			if self.invincible or hasstarpower(self) or editormode then
 				--uh
 			else			
 				self:die("Enemy (leftcollide)")
@@ -6948,7 +6967,7 @@ function mario:leftcollide(a, b)
 			end
 		end
 	elseif a == "turret" then
-		if self.starred then 
+		if hasstarpower(self) then 
 			b:explode() 
 		end
 		
@@ -7113,7 +7132,7 @@ end
 --the tile in column x of row y is hit from below along with another one: spikes and lava hurt, and the block reacts
 local function ceilhitextratile(p, x, y)
 	local t = tilequads[map[x][y][1]]
-	if t:getproperty("spikesdown", x, y) and not (p.invincible or p.starred) then
+	if t:getproperty("spikesdown", x, y) and not (p.invincible or hasstarpower(p)) then
 		p:die("Enemy (Ceilcollided)")
 	end
 	if t.lava then
@@ -7183,7 +7202,7 @@ function mario:ceilcollideobject(a, b)
 	end
 	
 	--star logic
-	if self.starred or bigmario or self.statue then
+	if hasstarpower(self) or bigmario or self.statue then
 		if self:starcollide(a, b) then
 			return not not b.solidkill
 		end
@@ -7300,7 +7319,7 @@ function mario:ceilcollideobject(a, b)
 			return false
 		end
 	elseif a == "muncher" or a == "plantcreepersegment" then
-		if self.invincible or self.starred or b.frozen then
+		if self.invincible or hasstarpower(self) or b.frozen then
 			return true
 		else
 			if self.helmet then
@@ -7387,7 +7406,7 @@ function mario:ceilcollideobject(a, b)
 				
 		--spikes
 		if tilequads[map[x][y][1]]:getproperty("spikesdown", x, y) then
-			if self.invincible or self.starred then
+			if self.invincible or hasstarpower(self) then
 				--uh
 			else			
 				self:die("Enemy (Ceilcollided)")
@@ -7616,7 +7635,7 @@ function mario:passivecollide(a, b)
 		if self.y+self.height < b.y+0.2 then
 			return true
 		end
-	elseif b.killsinsideclearpipes and self.clearpipe and self.clearpipeexitinvincibility and (not self.starred) and (not (self.animation and self.animation == "invincible"))then
+	elseif b.killsinsideclearpipes and self.clearpipe and self.clearpipeexitinvincibility and (not hasstarpower(self)) and (not (self.animation and self.animation == "invincible"))then
 		self:die("Enemy (rightcollide)")
 		return false
 	elseif a == "enemy" and b.killsonpassive then
@@ -10760,7 +10779,7 @@ function mario:turretshot(tx, ty, sx, sy, knockback) --turret
 	if self.hitpointsdelay > 0 then
 		return false
 	end
-	if self.dead or self.starred then 
+	if self.dead or hasstarpower(self) then 
 		return false
 	end
 	if knockback then

@@ -83,7 +83,7 @@ function poisonmush:use(a,b)
 	if b.animation == "grow1" or b.animation == "grow2" or b.animation == "shrink" then
 		return false
 	end
-	if b.starred == false then
+	if not hasstarpower(b) then
 		b:die("poisonmush")
 	end
 	self.active = false

@@ -406,21 +406,34 @@ All notable releases and updates to **Legendary Edition** are documented here.
 
 Getting the swimwing now plays its own theme, `swimwing.ogg`.
 
-* It plays for as long as any player has the swimwing (10 seconds from picking it up). When it runs out, the music goes back to whatever should be playing then (see **Music Priority** below).
+* It plays for as long as any player has the swimwing, apart from its last second. The swimwing now lasts as long as a Super Star (`mariostarduration` in `variables.lua`, 12 seconds), instead of 10 seconds.
+* Like the star theme, it hands over `mariostarrunout` seconds (1, in `variables.lua`) before the swimwing runs out: the music goes back to whatever should be playing then (see **Music Priority** below), while the swimwing itself keeps working until the end.
 * Like the star, P-Switch and Mega Mushroom themes, it takes all three extra versions: `swimwing-intro.ogg` plays once before it, `swimwing-fast.ogg` plays instead of it when the time is low, and `swimwing-fastintro.ogg` (or `swimwing-introfast.ogg`) plays once before the fast version. Without a `-fast` file, the normal version keeps playing, and it doesn't get a made-up sped-up version.
 * A mappack can have its own, with its own versions, in its `sounds` folder. A song's versions only come from its own folder, the same as the other themes.
 * Without `swimwing.ogg` (in the game or the mappack), nothing changes: picking up the swimwing leaves the music as it is.
-* Picking up another swimwing while the theme is playing doesn't start it over.
+* Picking up another swimwing while the theme is playing doesn't start it over. Picking one up during the last `mariostarrunout` seconds, after the theme has handed over, brings it back from its intro. The same goes for the DK hammer.
 
 #### 🔨 DK Hammer Theme
 
 Getting the DK hammer now plays its own theme, `dkhammer.ogg`.
 
-* It plays for as long as any player has the DK hammer (16 seconds from picking it up). When it's over, the music goes back to whatever should be playing then.
+* It plays for as long as any player has the DK hammer, apart from its last second. The DK hammer now lasts as long as a Super Star (`mariostarduration`, 12 seconds), instead of 16 seconds.
+* The same as the swimwing theme, it hands over `mariostarrunout` seconds before the DK hammer runs out, and the music goes back to whatever should be playing then. The hammer keeps swinging until the end.
 * It takes `-intro`, `-fast` and `-fastintro` the same way as the swimwing theme, and a mappack can have its own in its `sounds` folder.
 * Without `dkhammer.ogg`, picking up the DK hammer leaves the music as it is.
 * Picking up another DK hammer while the theme is playing doesn't start it over.
 * A player who dies doesn't count, for the swimwing either, so neither theme can come back during a death.
+
+#### 🛡️ DK Hammer Invincibility
+
+Holding the DK hammer now makes you invincible, the same way a Super Star does, for as long as you have it.
+
+* Nothing that a star protects you from can hurt you: enemies, spikes, munchers, lava with water or spikes on it, poison water, grinders, poison mushrooms and turret shots.
+* Touching an enemy kills it, the same as with a star, and it counts towards the star combo (see **Star Combo** under v1.5.0). Getting the DK hammer starts the combo over, unless you already have a star, and so does the hammer running out, unless you still have one.
+* Portal turrets you carry explode, Cheep Cheeps swim away from you and icicles break on you, the same as with a star.
+* Unlike a star, you don't flash through the star colours, the star theme doesn't play and dark courses don't light up. The hammer swinging over your head shows you have it.
+* It lasts until the hammer is gone, `mariostarrunout` seconds after its theme has handed over, the same as a star's invincibility lasts past the star theme.
+* Falling into a pit, running out of time and anything else a star doesn't protect you from still kills you.
 
 #### 💥 DK Hammer Sounds
 
@@ -428,6 +441,16 @@ Every enemy killed with the DK hammer now plays `dkhammerhit.ogg` and `dkhammerp
 
 * Both are sounds like any other: a mappack can replace them in its `sounds` folder, the Course Maker's custom sounds list them, and animations can play and stop them by name (`dkhammerhit` and `dkhammerpoint`).
 * While a sound isn't in the game's `sounds` folder, it's silent instead, so nothing breaks before the files are added. A mappack's own copy still plays.
+
+#### 👀 Bumper Blinking
+
+Bumpers now blink by themselves every now and then, not only after a player bounces off them.
+
+* After its eyes open, a bumper waits a random time between 2 and 6 seconds (`bumperblinkmin` and `bumperblinkmax` at the top of `enemies/grinder.lua`), then shuts its eyes for 0.15 seconds (`bumperblinklength`). So it never blinks again straight after opening its eyes.
+* Every bumper picks its own random wait, and a new one after every blink, so bumpers next to each other don't blink in step.
+* A blink by itself doesn't wiggle the bumper. Only bouncing off it does, the same as before.
+* Bouncing off a bumper while it's blinking by itself starts the usual wiggle and blink straight away. Its random wait starts again once the wiggle is over and its eyes open.
+* For anyone working with the enemy code: `grinder.idleblinkwait` is the time left before a bumper blinks by itself, and `grinder.idleblink` is the time its eyes have left shut while it does (`false` with its eyes open). The bounce's `blinktimer` works the same as before, and a blink by itself doesn't change what a bounce does.
 
 #### 🎶 Music Priority
 
@@ -463,14 +486,19 @@ The music priority (see the Initial Release and v1.4.0) has two new themes, and 
 
 * `music.special` has `swimwing` and `dkhammer`, with `-fast`, `-intro` and `-fastintro`. Unlike `pbutton` and `megamushroom`, they don't set a `<name>sound`, since they aren't sounds.
 * `music:loadspecial(name, file)` now does nothing when `file` isn't there, apart from taking away the last folder's versions. Before, a missing file crashed.
-* `swimwingactive()` and `dkhammeractive()` say whether a theme should be playing: a living player has the swimwing or DK hammer, and its song is loaded. Both are `false` in Rival Rumble Royale with **None** picked as the battle music, the same as `starmusicactive()`.
+* `swimwingactive()` and `dkhammeractive()` say whether a theme should be playing: a living player has the swimwing or DK hammer with more than `mariostarrunout` seconds of it left, and its song is loaded. Both are `false` in Rival Rumble Royale with **None** picked as the battle music, the same as `starmusicactive()`.
 * `prioritythemes` (local to `game.lua`) lists the themes in order, each with its name and the function that says whether it's going. `topprioritytheme()` gives the name of the one that should be playing, or `nil`. Add a theme to the list to give it a place in the priority.
 * `updatemusicpriority()` goes through `prioritythemes`: it stops every theme but the top one, then plays the top one with `playprioritytrack`. With none going, it plays the music changer that's on (`playmusictrack`), or the course's music (`playmusic`), when a theme was just stopped or nothing is playing.
 * `activemusicchanger()` gives the music changer that's switched on, or `nil`.
 * `stopmusic()` also stops the swimwing and DK hammer themes, and the song of every music changer that's on. The music changer stays on.
 * `musicchanger:play()` switches the music changer on, but only plays its song while `topprioritytheme()` is `nil`. `musicchanger:stop()` only plays the course's music then too.
 * The P-Switch checks `topprioritytheme()` when it's pressed, so every theme above it keeps playing.
-* The swimwing and DK hammer run `updatemusicpriority()` when they're picked up (in `smbsitem:action`) and when they run out (in `mario:update`), unless the course is finished.
+* The swimwing and DK hammer run `updatemusicpriority()` when they're picked up (in `smbsitem:action`), when they reach their last `mariostarrunout` seconds and when they run out (both in `mario:update`), unless the course is finished. `mario.swimwing` and `mario.dkhammer` count down from `mariostarduration`.
+
+### For anyone working with the player code
+
+* `hasstarpower(p)` says whether player `p` is invincible the way a star makes them: `p.starred`, or `p.dkhammer` is still counting down. Every check that used to look at `starred` for invincibility or star kills now uses it: the star logic in `mario:floorcollide`, `mario:rightcollide`, `mario:leftcollide` and `mario:ceilcollide`, the spike, muncher, lava and clear pipe checks, `mario:turretshot`, `mario:addstarcombo`, and `turret.lua`, `cheepcheep.lua`, `poisonmush.lua`, `icicle.lua`, `grinder.lua` and `risingwater.lua`. It's a global function, so enemy files can use it without a player method.
+* Checks that are about the star itself still use `starred`: its colours, the star theme, the reduce flashing glow, bunny ear colours and lighting up dark courses.
 
 ## v1.7.1
 

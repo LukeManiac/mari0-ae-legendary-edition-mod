@@ -10136,28 +10136,28 @@ function pbuttonactive()
 	return false
 end
 
---a player with the swimwing (only if the swimwing theme is loaded, otherwise the music underneath keeps playing)
+--a player with the swimwing, until its last mariostarrunout seconds (only if the swimwing theme is loaded, otherwise the music underneath keeps playing)
 function swimwingactive()
 	if not music.loaded["swimwing"] or (rrr_nomusic and rrr_nomusic()) then
 		return false
 	end
 	for i = 1, players do
 		local p = objects["player"][i]
-		if p and p.swimwing and not p.dead then
+		if p and p.swimwing and p.swimwing > mariostarrunout and not p.dead then
 			return true
 		end
 	end
 	return false
 end
 
---a player with the dk hammer (only if the dk hammer theme is loaded, otherwise the music underneath keeps playing)
+--a player with the dk hammer, until its last mariostarrunout seconds (only if the dk hammer theme is loaded, otherwise the music underneath keeps playing)
 function dkhammeractive()
 	if not music.loaded["dkhammer"] or (rrr_nomusic and rrr_nomusic()) then
 		return false
 	end
 	for i = 1, players do
 		local p = objects["player"][i]
-		if p and p.dkhammer and not p.dead then
+		if p and p.dkhammer and p.dkhammer > mariostarrunout and not p.dead then
 			return true
 		end
 	end

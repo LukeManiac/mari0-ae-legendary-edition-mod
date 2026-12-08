@@ -4,6 +4,14 @@ local bounceforcex = 8
 local bounceforcey = 11
 local bumperdamping = 0.3
 local grinderforce = 5
+local bumperblinkmin = 2 --the shortest time (in seconds) a bumper keeps its eyes open before blinking by itself
+local bumperblinkmax = 6 --the longest
+local bumperblinklength = 0.15 --how long its eyes stay shut when it blinks by itself
+
+--how long a bumper waits, from opening its eyes, before it blinks by itself
+local function bumperblinkwait()
+	return bumperblinkmin + math.random()*(bumperblinkmax-bumperblinkmin)
+end
 
 function grinder:init(x, y, t)
 	--PHYSICS STUFF
@@ -58,6 +66,8 @@ function grinder:init(x, y, t)
 
 		self.blinktimer = false
 		self.blinktime = 8
+		self.idleblinkwait = bumperblinkwait() --time left until it blinks by itself
+		self.idleblink = false --time left with its eyes shut, while it blinks by itself
 	end
 	
 	self.animationdirection = "right"
@@ -88,6 +98,21 @@ function grinder:update(dt)
 			if self.blinktimer > self.blinktime then
 				self.quad = grinderquad[spriteset][2]
 				self.blinktimer = false
+				self.idleblinkwait = bumperblinkwait() --its eyes just opened
+			end
+		elseif self.idleblink then
+			--blinking by itself
+			self.idleblink = self.idleblink - dt
+			if self.idleblink <= 0 then
+				self.quad = grinderquad[spriteset][2]
+				self.idleblink = false
+				self.idleblinkwait = bumperblinkwait() --its eyes just opened
+			end
+		else
+			self.idleblinkwait = self.idleblinkwait - dt
+			if self.idleblinkwait <= 0 then
+				self.quad = grinderquad[spriteset][3]
+				self.idleblink = bumperblinklength
 			end
 		end
 	end
@@ -150,7 +175,7 @@ function grinder:passivecollide(a, b)
 			if a == "player" then
 				if self.t == "grinder" then
 					local strongshoe, stronghelmet = (b.shoe and b.shoe ~= "cloud" and top), (b.helmet and (b.helmet == "beetle" or self.helmet == "spikey") and not top)
-					if (b.invincible or b.starred) then
+					if (b.invincible or hasstarpower(b)) then
 					elseif strongshoe or stronghelmet then
 						--bounce on grinder
 						local angle = -math.atan2(x-cx, y-cy)+math.pi/2
@@ -196,6 +221,7 @@ function grinder:passivecollide(a, b)
 						playsound(bumperhitsound)
 					end
 					self.blinktimer = 0
+					self.idleblink = false --the wiggle's own blink takes over
 				end
 			end
 		end

@@ -137,14 +137,17 @@ function smbsitem:action(b)
 		addpoints(1000, self.x+self.width/2, self.y)
 	elseif self.t == "wing" then
 		b:dive(true)
-		b.swimwing = 10
+		b.swimwing = mariostarduration
 		playsound(mushroomeatsound)
 		addpoints(1000, self.x+self.width/2, self.y)
 		if not levelfinished then
 			updatemusicpriority() --the swimwing theme
 		end
 	elseif self.t == "dkhammer" then
-		b.dkhammer = 16
+		if not hasstarpower(b) then
+			b.starcombo = 1 --the dk hammer's invincibility starts a new star combo, the same as a star
+		end
+		b.dkhammer = mariostarduration
 		b.dkhammeranim = 0
 		b.dkhammerframe = 1
 		playsound(mushroomeatsound)

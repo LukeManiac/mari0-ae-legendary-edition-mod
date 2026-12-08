@@ -127,7 +127,7 @@ function turret:update(dt)
 				end
 			end
 		end
-		if self.parent.starred then
+		if hasstarpower(self.parent) then
 			self.parent:cubeemancipate()
 			self:explode()
 		end
