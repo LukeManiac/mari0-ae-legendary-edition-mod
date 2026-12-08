@@ -4,8 +4,8 @@ local bounceforcex = 8
 local bounceforcey = 11
 local bumperdamping = 0.3
 local grinderforce = 5
-local bumperblinkmin = 2 --the shortest time (in seconds) a bumper keeps its eyes open before blinking by itself
-local bumperblinkmax = 6 --the longest
+local bumperblinkmin = 1 --the shortest time (in seconds) a bumper keeps its eyes open before blinking by itself
+local bumperblinkmax = 5 --the longest. 3 seconds on average, about 20 blinks a minute, like a person
 local bumperblinklength = 0.15 --how long its eyes stay shut when it blinks by itself
 
 --how long a bumper waits, from opening its eyes, before it blinks by itself

@@ -453,7 +453,8 @@ Every enemy killed with the DK hammer now plays `dkhammerhit.ogg`, on top of the
 
 Bumpers now blink by themselves every now and then, not only after a player bounces off them.
 
-* After its eyes open, a bumper waits a random time between 2 and 6 seconds (`bumperblinkmin` and `bumperblinkmax` at the top of `enemies/grinder.lua`), then shuts its eyes for 0.15 seconds (`bumperblinklength`). So it never blinks again straight after opening its eyes.
+* After its eyes open, a bumper waits a random time between 1 and 5 seconds (`bumperblinkmin` and `bumperblinkmax` at the top of `enemies/grinder.lua`), then shuts its eyes for 0.15 seconds (`bumperblinklength`). So it never blinks again straight after opening its eyes.
+* That's 3 seconds on average, or about 20 blinks a minute, which is how often a person blinks. Before, it waited between 2 and 6 seconds, so its eyes stayed open longer than a person's do.
 * Every bumper picks its own random wait, and a new one after every blink, so bumpers next to each other don't blink in step.
 * A blink by itself doesn't wiggle the bumper. Only bouncing off it does, the same as before.
 * Bouncing off a bumper while it's blinking by itself starts the usual wiggle and blink straight away. Its random wait starts again once the wiggle is over and its eyes open.
