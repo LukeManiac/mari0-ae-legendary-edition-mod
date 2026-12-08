@@ -72,6 +72,10 @@ local function T(key)
 	end
 	return key
 end
+--each tab's name is the key "mappack creator <tab>", since the Course Maker's own "hud" and "text" tabs use those words
+function ui.mptabname(name) --(in ui: the file is near lua's 200 locals limit)
+	return T("mappack creator " .. name)
+end
 
 --T with string.format, for text with %s in it
 local function TF(key, ...)
@@ -967,6 +971,7 @@ end
 ------------------------------------------------------------
 
 local FR_ALIGN = {"left", "center", "right"}
+ui.FR_ALIGNKEYS = {"align left", "align center", "align right"} --their own keys: "left" and "right" are the controls
 local fr = {caps = true, outline = false, align = 2, color = {255, 255, 255}}
 local CLIPBOARD_CHANNEL = "utilsmenu_clipboard"
 
@@ -1395,8 +1400,8 @@ local function fr_build()
 	local alignx = math.max(202, outlinex + 9 + ui.textw(outlinetext) + 11)
 	local aligndropx = math.max(252, alignx + ui.textw(aligntext) + 2)
 	local aligndisplay, alignwidth = {}, 6
-	for i, v in ipairs(FR_ALIGN) do
-		aligndisplay[i] = T(v)
+	for i in ipairs(FR_ALIGN) do
+		aligndisplay[i] = T(ui.FR_ALIGNKEYS[i])
 		alignwidth = math.max(alignwidth, utf8.len(aligndisplay[i]))
 	end
 
@@ -2407,12 +2412,18 @@ local function mpcheckbox(key, x, y, text, tab)
 end
 
 --w is the smallest width; it grows to fit the longest (translated) option, but never past the panel
---translate: show the options in the current language (the values stay english, project files need them)
+--translate: show the options in the current language (the values stay english, project files need them). true
+--looks each option up as its own key (the colour names), and a text looks it up after that text instead, so options
+--with plain names get keys of their own: "camera " turns "default" into the key "camera default"
 local function mpdropdown(key, x, y, w, options, tab, coloured, translate)
 	local display = lowered(options)
 	if translate then
+		local prefix = ""
+		if type(translate) == "string" then
+			prefix = translate
+		end
 		for i, v in ipairs(display) do
-			display[i] = T(v)
+			display[i] = T(prefix .. v)
 		end
 	end
 	for _, v in ipairs(display) do
@@ -2474,7 +2485,7 @@ mp_build = function()
 	label(26, 133, T("physics:"), t)
 	mpdropdown("physics", col, 131, 12, PHYSICS, t)
 	label(26, 147, T("camera:"), t)
-	mpdropdown("camera", col, 145, 13, CAMERA, t, false, true)
+	mpdropdown("camera", col, 145, 13, CAMERA, t, false, "camera ")
 	--"icon" sits left of the clear button; if the translation doesn't fit there it goes inside the empty frame
 	local cleartext = T("clear")
 	local clearx = panelright() - 2 - (3 + ui.textw(cleartext))
@@ -2532,13 +2543,13 @@ mp_build = function()
 
 	--text
 	t = "text"
-	col = ui.columnx(98, T("ending 1:"), T("ending 2:"), T("colour:"), TF("toad %s:", 3), TF("peach %s:", 5))
+	col = ui.columnx(98, T("ending 1:"), T("ending 2:"), T("ending colour:"), TF("toad %s:", 3), TF("peach %s:", 5))
 	inputw = math.min(32, math.floor((panelright() - 5 - col - 5)/8))
 	label(26, 36, T("ending 1:"), t)
 	mpinput("ending1", col, 34, inputw, 32, t)
 	label(26, 49, T("ending 2:"), t)
 	mpinput("ending2", col, 47, inputw, 32, t)
-	label(26, 63, T("colour:"), t)
+	label(26, 63, T("ending colour:"), t) --(the skins tab's "colour:" is a player's colourable)
 	mpdropdown("ending_colour", col, 61, 6, COLOURS, t, true, true)
 	for i = 1, 3 do
 		label(26, 80 + (i-1)*13, TF("toad %s:", i), t)
@@ -2556,7 +2567,7 @@ mp_build = function()
 	label(26, 37, T("time limit:"), t)
 	mpstepper("time_limit", col, 36, 4, 0, 9999, 10, t)
 	label(26, 53, T("portal gun:"), t)
-	mpdropdown("portalgun", col, 51, 6, PORTALGUN, t, false, true)
+	mpdropdown("portalgun", col, 51, 6, PORTALGUN, t, false, "portal gun ")
 	label(26, 69, T("background scroll x:"), t)
 	mpslider("bgx", col, 68, panelright() - 9 - col, 0, 9, 0.1, t)
 	label(26, 83, T("background scroll y:"), t)
@@ -2655,7 +2666,7 @@ local function mp_tabrects()
 	local rects = {}
 	local x = 26
 	for i, name in ipairs(MPTABS) do
-		local w = utf8.len(T(name))*8
+		local w = utf8.len(ui.mptabname(name))*8
 		rects[i] = {x = x, w = w}
 		x = x + w + 6
 	end
@@ -2731,7 +2742,7 @@ local function mp_draw()
 		if name == "create" and not mpcheck.valid and mptab ~= name then
 			love.graphics.setColor(170, 60, 60)
 		end
-		properprintF(T(name), r.x*scale, 22*scale)
+		properprintF(ui.mptabname(name), r.x*scale, 22*scale)
 	end
 	love.graphics.setColor(60, 60, 60)
 	love.graphics.rectangle("fill", (PX+5)*scale, 32*scale, (panelwidth()-10)*scale, scale)
@@ -2796,7 +2807,7 @@ function mpslide.drawtab(tab)
 		end
 		if mp.no_subzones then
 			love.graphics.setColor(150, 150, 150)
-			properprintF(T("none"), ui.mp.worldsx*scale, 141*scale)
+			properprintF(T("no subzones"), ui.mp.worldsx*scale, 141*scale)
 		end
 		--fades from grey through orange and reds as the count passes each warning
 		love.graphics.setColor(filecountcolour(mpcheck.filecount))

@@ -590,8 +590,14 @@ function minigame_buildgui(force)
 		elseif opt.type == "dropdown" then
 			local entries = {}
 			local w = 1
+			--only an option's display keys are translated: the entries themselves can be names from files (rival rumble
+			--royale's music), and looking those up would show another part of the game's text for a song called "custom"
 			for j, e in ipairs(minigame_optionentries(opt)) do
-				entries[j] = T(e):lower() --dropdowns use the old font, its capitals are symbols
+				local shown = e
+				if opt.display and opt.display[j] then
+					shown = T(opt.display[j])
+				end
+				entries[j] = shown:lower() --dropdowns use the old font, its capitals are symbols
 				w = math.max(w, utf8.len(entries[j]))
 			end
 			if #entries == 0 then
@@ -4122,7 +4128,8 @@ addminigame({
 	options = {
 		{type = "checkbox", key = "spikeballs", label = "can spike spawn spikeballs?", default = false},
 		{type = "checkbox", key = "fastfall", label = "fast falling", default = false},
-		{type = "dropdown", key = "windmode", label = "wind mode:", entries = JJJ_WINDMODES, default = 1},
+		{type = "dropdown", key = "windmode", label = "wind mode:", entries = JJJ_WINDMODES, default = 1,
+			display = {"wind none", "occasional", "continuous"}}, --TEXT keys for the entries, so "none" can be worded for the wind
 	},
 
 	createmap = function(S, opts)

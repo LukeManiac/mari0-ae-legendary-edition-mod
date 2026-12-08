@@ -491,8 +491,46 @@ The music priority (see the Initial Release and v1.4.0) has two new themes, and 
 * A theme starting stops a music changer's song too. Before, the star, P-Switch and Mega Mushroom themes played on top of it.
 * The in-game tip about the music priority lists the new order.
 
+### ✨ Improvements
+
+#### 🌐 Separate Language Keys
+
+A few words in the language files were used in more than one place, with a different meaning in each. Changing one changed all of them: setting `"custom"` to `"data"` renamed the Course Maker's **Custom** tab, but also the **custom** button in its **Tiles** tab. Each of those places now has a key of its own, so a language can word them differently.
+
+| New key | What it's for | The key it used to share | What still uses that key |
+|---|---|---|---|
+| `editor customtab tiles` | The **tiles** page in the Course Maker's **Custom** tab | `tiles` | The **Tiles** tab |
+| `editor tilestab custom` | The **custom** button in the Course Maker's **Tiles** tab | `custom` | The **Custom** tab |
+| `editor animations save` | **save** in the **Animations** tab | `save` | **save** at the bottom of the Course Maker, which saves the course |
+| `editor tools portal gun` | The **Tools** tab's **portal gun** tool, and its name at the bottom of the screen while it's picked | `portal gun` | The course's **portal gun** setting in the **Main** tab |
+| `reset warning reset` | **reset** in the **Reset All Settings** warning | `reset` | **reset** in the **Custom** tab, which resets a custom image |
+| `a11ycat physics` | The accessibility **physics:** category | `physics:` | The mappack's **physics:** setting |
+| `a11ycat camera` | The accessibility **camera:** category | `camera:` | The mappack's **camera:** setting |
+| `a11ycat controls` | The accessibility **controls:** category | `controls:` | **controls:** in the pause menu and the controls popup |
+| `a11y hud outline` | The accessibility **hud outline** setting | `hud outline` | The mappack's **hud outline**, in the **Custom** tab's **hud** text |
+| `customhud edit` | **edit** in the **custom hud** tab (what the formatting fields are for) | `edit` | **edit** under the time on the HUD in the Course Maker |
+| `customhud colour value` | The **value** row of the **custom hud** tab's colour, while **variable color** is ticked | `value` | The element's **value** |
+
+* Every language file has the new keys, with the same wording as the key they used to share, so nothing looks different until a language changes one of them.
+* A language file without one of the new keys (an older copy in the save folder, say) uses its own wording of the key it used to share, the same as before, instead of English. Once it has the new key, that place goes by it.
+* Words that mean the same thing everywhere still share one key: **open folder**, **refresh data**, **back**, **yes**, **no**, **cancel** and the rest.
+* Esperanto has no wording for **reset**, so the **Reset All Settings** warning shows it in English there, the same as before.
+
 ### 🐛 Bug Fixes
 
+* Changing a word in a language file now only changes it where it means that thing. Before, a few places looked up the same key for different things, so changing one changed the others too. For example, setting `"custom"` to `"data"` renamed the Course Maker's **Custom** tab, but also any custom enemy category called `custom` in the **Tiles** tab.
+  * Custom enemy categories (the mappack's enemy folders, or `editorcategory`) are now shown exactly as they're named, and never translated. Before, a category whose name was also a key (`custom`, `enemies`, `items`...) showed that key's translation.
+  * The **Tiles** tab's built-in entity categories have keys of their own: `"entity category level markers"`, `"entity category platforming elements"`, `"entity category items"`, `"entity category enemies"`, `"entity category i/o objects"`, `"entity category gates"`, `"entity category portal elements"` and `"entity category custom enemies"`. The **Custom** tab's **enemies** button keeps `"enemies"`.
+  * The Font Renderer's **align** dropdown uses `"align left"`, `"align center"` and `"align right"`. Before, it used `"left"` and `"right"`, the controls' names, so Better English's alignment read **← left** and **→ right**. It now reads **left**, **centre** and **right**, while its controls keep their arrows.
+  * The Mappack Creator's tabs use `"mappack creator general"`, `"mappack creator worlds"`, `"mappack creator hud"`, `"mappack creator text"`, `"mappack creator course"` and `"mappack creator create"`. Before, its **hud** and **text** tabs used the same keys as the Course Maker's **hud** and **text** tabs.
+  * The Mappack Creator's ending colour uses `"ending colour:"`. The skins tab keeps `"colour:"` for a player's colourable.
+  * The Mappack Creator's dropdown options have keys of their own: `"camera default"`, `"camera centered"` and `"camera forward only"` for the camera, and `"portal gun normal"`, `"portal gun none"`, `"portal gun 1 only"`, `"portal gun 2 only"` and `"portal gun gel"` for the portal gun. The colour names stay as they are, since they mean the same colour everywhere.
+  * The Mappack Creator's "none" under **subzones per course** (with **do not create subzones** ticked) uses `"no subzones"`.
+  * Jumping Juggle Jamboree's **wind mode** shows `"wind none"` for **none**. A minigame's dropdown entries are only translated through their own keys now, so a Rival Rumble Royale song whose name is also a key (a `custom.ogg`, say) shows its own name.
+  * Every language file has the new keys, worded the same way as the key each place used before, so nothing reads differently until a language changes them. The keys nothing uses any more are gone: `"level markers"`, `"platforming elements"`, `"items"`, `"i/o objects"`, `"gates"`, `"portal elements"`, `"custom enemies"`, `"general"`, `"worlds"`, `"course"`, `"create"`, `"center"`, `"centered"`, `"forward only"`, `"default"`, `"normal"`, `"none"`, `"1 only"`, `"2 only"` and `"gel"`.
+  * Places that show the same thing still share a key, like **open folder**, **refresh data**, **yes**, **no** and **cancel**, or the mappack's **author:**, **lives:**, **physics:** and **camera:** in both the Course Maker and the Mappack Creator.
+  * A language file without the new keys (an older copy in the save folder, say) shows them in English.
+  * For anyone working with the text code: in `main.lua`, each built-in entry of `entitiesform` has a `textkey`, and the **Tiles** tab draws `TEXT[form.textkey]`, or the category's name as it is without one. In `utilsmenu.lua`, `mpdropdown`'s `translate` can be a text that goes in front of every option to make its key (`"camera "`), `ui.mptabname(name)` gives a Mappack Creator tab's name and `ui.FR_ALIGNKEYS` holds the align keys. In `minigames.lua`, a dropdown option's `display` lists its entries' keys, and entries without one are shown as they are. Give a new place its own key whenever the word could mean something else somewhere else.
 * With **Continue subzone music** on, going into a subzone while the Mega Mushroom theme was playing no longer leaves the subzone silent. The theme stopped, since the Mega Mushroom doesn't carry over, but the course's music didn't start. The same goes for the new swimwing and DK hammer themes.
 * Saving a big map in the Course Maker no longer closes the game. Before, the game could stop responding for a long time while it saved, then close without an error, and the map wasn't saved.
   * The map's tiles were put together by adding each one to the end of one long piece of text, which copied all the text so far every time. On a big map, that meant copying megabytes of text tens of thousands of times, which took a long time and used enough memory to close the game.
@@ -528,6 +566,11 @@ The music priority (see the Initial Release and v1.4.0) has two new themes, and 
 
 * `hasstarpower(p)` says whether player `p` is invincible the way a star makes them: `p.starred`, or `p.dkhammer` is still counting down. Every check that used to look at `starred` for invincibility or star kills now uses it: the star logic in `mario:floorcollide`, `mario:rightcollide`, `mario:leftcollide` and `mario:ceilcollide`, the spike, muncher, lava and clear pipe checks, `mario:turretshot`, `mario:addstarcombo`, and `turret.lua`, `cheepcheep.lua`, `poisonmush.lua`, `icicle.lua`, `grinder.lua` and `risingwater.lua`. It's a global function, so enemy files can use it without a player method.
 * Checks that are about the star itself still use `starred`: its colours, the star theme, the reduce flashing glow, bunny ear colours and lighting up dark courses.
+
+### For anyone working with the language code
+
+* `TEXT_SPLITKEYS` (in `languages.lua`) lists every split key with the key it used to share, like `["editor tilestab custom"] = "custom"`. `set_language` gives a split key the language's wording of the old key when the language's file doesn't have the split key.
+* Give a word its own key when a new place uses it with a different meaning, and add it to `TEXT_SPLITKEYS` with the key it would otherwise share, so older language files keep their wording. Reuse a key only when it means the same thing in both places.
 
 ## v1.7.1
 

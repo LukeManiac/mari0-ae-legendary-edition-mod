@@ -354,7 +354,7 @@ function editor_load(player_position) --{x, y, xscroll, yscroll}
 	guielements["tilesall"] = guielement:new("button", 5, 20, TEXT["all"], tilesall, 2)
 	guielements["tilessmb"] = guielement:new("button", guielements["tilesall"].x+guielements["tilesall"].width+8, 20, TEXT["smb"], tilessmb, 2)
 	guielements["tilesportal"] = guielement:new("button", guielements["tilessmb"].x+guielements["tilessmb"].width+8, 20, TEXT["portal"], tilesportal, 2)
-	guielements["tilescustom"] = guielement:new("button", guielements["tilesportal"].x+guielements["tilesportal"].width+8, 20, TEXT["custom"], tilescustom, 2)
+	guielements["tilescustom"] = guielement:new("button", guielements["tilesportal"].x+guielements["tilesportal"].width+8, 20, TEXT["editor tilestab custom"], tilescustom, 2)
 	guielements["tilesanimated"] = guielement:new("button", guielements["tilescustom"].x+guielements["tilescustom"].width+8, 20, TEXT["animated"], tilesanimated, 2)
 	guielements["tilesobjects"] = guielement:new("button", guielements["tilesanimated"].x+guielements["tilesanimated"].width+8, 20, TEXT["objects"], tilesobjects, 2)
 	guielements["tilesentities"] = guielement:new("button", width*16-12-utf8.len(TEXT["entities"])*8, 20, TEXT["entities"], tilesentities, 2)
@@ -365,7 +365,7 @@ function editor_load(player_position) --{x, y, xscroll, yscroll}
 	guielements["linkbutton"] = guielement:new("button", 5, 22, TEXT["link tool"], linkbutton, 2, false, 1, 120)
 	guielements["linkbutton"].bordercolor = {0, 255, 0}
 	guielements["linkbutton"].bordercolorhigh = {220, 255, 220}
-	guielements["portalbutton"] = guielement:new("button", 5, 40, TEXT["portal gun"], portalbutton, 2, false, 1, 120)
+	guielements["portalbutton"] = guielement:new("button", 5, 40, TEXT["editor tools portal gun"], portalbutton, 2, false, 1, 120)
 	guielements["portalbutton"].bordercolor = {0, 0, 255}
 	guielements["portalbutton"].bordercolorhigh = {127, 127, 255}
 	guielements["selectionbutton"] = guielement:new("button", 5, 58, TEXT["selection tool"], selectionbutton, 2, false, 1, 120)
@@ -416,7 +416,7 @@ function editor_load(player_position) --{x, y, xscroll, yscroll}
 	
 	--CUSTOM TAB
 	guielements["graphicscustomtab"] = guielement:new("button", 5, 20, TEXT["graphics"], customtabtab, 2, {"graphics"})
-	guielements["tilescustomtab"] = guielement:new("button", guielements["graphicscustomtab"].x+guielements["graphicscustomtab"].width+8, 20, TEXT["tiles"], customtabtab, 2, {"tiles"})
+	guielements["tilescustomtab"] = guielement:new("button", guielements["graphicscustomtab"].x+guielements["graphicscustomtab"].width+8, 20, TEXT["editor customtab tiles"], customtabtab, 2, {"tiles"})
 	guielements["backgroundscustomtab"] = guielement:new("button", guielements["tilescustomtab"].x+guielements["tilescustomtab"].width+8, 20, TEXT["backgrounds"], customtabtab, 2, {"backgrounds"})
 	guielements["soundscustomtab"] = guielement:new("button", guielements["backgroundscustomtab"].x+guielements["backgroundscustomtab"].width+8, 20, TEXT["sounds"], customtabtab, 2, {"sounds"})
 	guielements["textcustomtab"] = guielement:new("button", guielements["soundscustomtab"].x+guielements["soundscustomtab"].width+8, 20, TEXT["text"], customtabtab, 2, {"text"})
@@ -521,7 +521,7 @@ function editor_load(player_position) --{x, y, xscroll, yscroll}
 		table.insert(args, string.sub(v.name, 1, -6))
 	end
 	guielements["animationnewbutton"] = guielement:new("button", 3, 20, "+", createnewanimation, nil)
-	guielements["animationsavebutton"] = guielement:new("button", 16, 20, TEXT["save"], saveanimation, nil)
+	guielements["animationsavebutton"] = guielement:new("button", 16, 20, TEXT["editor animations save"], saveanimation, nil)
 	--resets the animation cache: the counterclockwise arrow from graphics/GUI/directions.png (like the boo circle's
 	--right-click menu), between save and x
 	guielements["animationcachebutton"] = guielement:new("button", guielements["animationsavebutton"].x+guielements["animationsavebutton"].width+5, 20, {directionsimg, directionsquad["ccw"]}, resetanimationcache, nil, nil, nil, 8)
@@ -1768,7 +1768,7 @@ local function editor_draw_content(menuVisible, minimapOverlay, resizeOverlay, c
 			elseif editorstate == "linktool" then
 				s = TEXT["link tool"]
 			elseif editorstate == "portalgun" then
-				s = TEXT["portal gun"]
+				s = TEXT["editor tools portal gun"]
 			elseif editorstate == "selectiontool" then
 				s = TEXT["selection tool"]
 			elseif editorstate == "powerline" then
@@ -2860,7 +2860,12 @@ local function editor_draw_content(menuVisible, minimapOverlay, resizeOverlay, c
 							love.graphics.setColor(255, 255, 255)
 							properprint("-", (367)*scale, (40+form.y-10)*scale-tilesoffset)
 						end
-						properprintF(TEXT[form.name] or form.displayName, (5)*scale, (40+form.y-10)*scale-tilesoffset)
+						--built-in categories have a key of their own, custom enemy categories show the folder's name as it is
+						local formtext = form.displayName or form.name
+						if form.textkey and TEXT[form.textkey] then
+							formtext = TEXT[form.textkey]
+						end
+						properprintF(formtext, (5)*scale, (40+form.y-10)*scale-tilesoffset)
 					end
 					love.graphics.setColor(255, 255, 255)
 					if form.h > 0 then

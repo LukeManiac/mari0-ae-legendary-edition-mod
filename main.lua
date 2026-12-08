@@ -640,8 +640,10 @@ function love.load()
 	loadtiles("entity", "initial")
 	
 	--formated entities list
+	--textkey: the category's own TEXT key ("entity category <name>"). Custom enemy categories (enemies.lua) are named
+	--after the mappack's folders, so they have no textkey and are shown as they're written, never translated
 	entitiesform = {
-		{name = "level markers",
+		{name = "level markers", textkey = "entity category level markers",
 			1,8,100,312,11, --erase and start
 			21,--[[161,]]31,--[[233,256,]]81, --pipes (possibly combine them later?)
 			257, --celing block (possibly camera block too?)
@@ -649,7 +651,7 @@ function love.load()
 			35, --drag in
 			304,--camera stop
 			},
-		{name = "platforming elements",
+		{name = "platforming elements", textkey = "entity category platforming elements",
 			309,--[[18,19,]]32,41,--[[42,]]92,80,289, --platforms
 			258,137, --donut
 			148,278, --block like entities
@@ -666,14 +668,14 @@ function love.load()
 			302,--clear pipe
 			306,317--tracks!
 			},
-		{name = "items",
+		{name = "items", textkey = "entity category items",
 			--[[297,]]2,3,101,4,187,296,5, --regulars
 			121,269,217,218,113, --smbs items
 			299,202,155,141,151,252,253,254,255,239,311,193,286,307,308, --new powerups
 			207, --yoshi
 			154, --? Ball
 			},
-		{name = "enemies",
+		{name = "enemies", textkey = "entity category enemies",
 			6,--[[9,]]103,114,237,118,--[[119,]] --goomba
 			7,--[[10,]]117,78,158,116, 12,--[[13,]]77, 156,--[[157,]] --koopa, red, blue
 			98,--[[99,]]263,261,115, --spiny
@@ -696,12 +698,12 @@ function love.load()
 			
 			313, --super size
 			},
-		{name = "i/o objects",
+		{name = "i/o objects", textkey = "entity category i/o objects",
 			275,210,271,270,291,200,199,276,277,201,205},
-		{name = "gates",
+		{name = "gates", textkey = "entity category gates",
 			30,74, --not really logic gates
 			84,274,273,186,272,185,206},
-		{name = "portal elements",
+		{name = "portal elements", textkey = "entity category portal elements",
 			20,165,222, --cubes
 			40,267,268, 68,--[[69,]] --buttons
 			28,--[[29,]] --doors
@@ -719,7 +721,7 @@ function love.load()
 			231,--[[229,230,232]] --funnels
 			310,--pneumatic tube (just clearpipe but shhh)
 		},
-		{name = "custom enemies", customEnemies = true,
+		{name = "custom enemies", textkey = "entity category custom enemies", customEnemies = true,
 		},
 	}
 
