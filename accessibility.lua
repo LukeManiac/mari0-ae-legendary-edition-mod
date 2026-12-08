@@ -2106,7 +2106,7 @@ end
 
 --the top of the highest button at the bottom of the pause menu's own page (game pixels): the bottom row, with every
 --stacked button that's on offer above it. It goes by whether they're on offer at all, not by the page that's showing,
---so the pause menu's top part (pausemenu_topshift in game.lua) stays where it is while the pages slide. A stacked
+--so the pause menu's columns (pausemenu_columnshifts in game.lua) stay where they are while the pages slide. A stacked
 --button that hasn't been made yet counts as one line tall
 function pausemenu_buttonstop()
 	local y = bottomrowy()
@@ -2161,12 +2161,12 @@ end
 
 --the right edge of the pause menu's left column text that runs between top and bottom (game pixels), or 0. The options
 --are drawn at width*8-135, 25 pixels apart, with their second line 10 pixels under the first, moved with the centred
---pause box (see game_draw and pausemenu_offsety)
+--pause box (see game_draw and pausemenu_leftoffsety)
 local function leftcolumnright(top, bottom)
 	local right = 0
 	local x = width*8 - 135
 	for i = 1, #pausemenuoptions do
-		local y = pausemenu_optiony(i) + pausemenu_offsety()
+		local y = pausemenu_optiony(i) + pausemenu_leftoffsety()
 		local texts = {TEXT[pausemenuoptions[i]], TEXT[pausemenuoptions2[i]]}
 		for t = 1, 2 do
 			if texts[t] then

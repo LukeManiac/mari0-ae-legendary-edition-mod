@@ -344,23 +344,33 @@ function pausemenu_boxoffsety()
 	return math.floor(pausemenu_boxtop() - height*16/8 + 0.5)
 end
 
---how far the pause menu's own page moves: with the box (pausemenu_boxoffsety), and then up or down so its top part sits
---in the middle of the room the buttons at the bottom leave it (pausemenu_topshift). Everything on the page but those
---buttons goes by this, so the whole top part moves together
-function pausemenu_offsety()
-	return pausemenu_boxoffsety() + pausemenu_topshift()
+--how far each column of the pause menu's own page moves: with the box (pausemenu_boxoffsety), and then up or down so
+--its middle is in the middle of the room the buttons at the bottom leave it (pausemenu_columnshifts). Everything in a
+--column goes by its own one, so each column moves together, and both columns share the same middle
+function pausemenu_leftoffsety()
+	local left = pausemenu_columnshifts()
+	return pausemenu_boxoffsety() + left
 end
 
---a pause menu position (game pixels, laid out for the old box) where it goes in the centred box
-local function pausey(y)
-	return y + pausemenu_offsety()
+function pausemenu_rightoffsety()
+	local _, right = pausemenu_columnshifts()
+	return pausemenu_boxoffsety() + right
+end
+
+--a position in the left or right column (game pixels, laid out for the old box) where it goes in the centred box
+local function lefty(y)
+	return y + pausemenu_leftoffsety()
+end
+
+local function righty(y)
+	return y + pausemenu_rightoffsety()
 end
 
 --the left column's options: the first one's y (laid out for the old box), and how far apart they are. An option's
 --second line (pausemenuoptions2) is PAUSELEFT.linegap under its first
 PAUSELEFT = {y = 52, gap = 25, linegap = 10}
 
---option i's y in the left column, laid out for the old box (put it through pausey)
+--option i's y in the left column, laid out for the old box (put it through lefty)
 function pausemenu_optiony(i)
 	return PAUSELEFT.y + (i-1)*PAUSELEFT.gap
 end
@@ -378,10 +388,9 @@ function pausemenu_optionlines(i)
 	return first, TEXT[pausemenuoptions2[i]]
 end
 
---the bottom of the pause menu's top part (both columns, laid out for the old box): the lower of the left column's last
---line and the right column's last widget
-local function pausemenu_topbottom()
-	local bottom = PAUSERIGHT.bottom
+--the bottom of the left column (laid out for the old box): its last option's last line
+local function pausemenu_leftbottom()
+	local bottom = pausemenu_optiony(1)
 	for i = 1, #pausemenuoptions do
 		local first, second = pausemenu_optionlines(i)
 		local lastline = pausemenu_optiony(i) + (#first-1)*PAUSELEFT.linegap
@@ -394,18 +403,23 @@ local function pausemenu_topbottom()
 	return bottom
 end
 
---how far the pause menu's top part (everything on its page but the buttons at the bottom) moves down from where it's
---laid out, so it sits in the middle of the room between the top of the box and the highest button under it
---(pausemenu_buttonstop in accessibility.lua). The more buttons are stacked there, the higher it goes. It never goes
---closer than PAUSEMENU_TOPGAP to the top of the box
+--how far the left and right columns of the pause menu's own page (everything on it but the buttons at the bottom) move
+--down from where they're laid out. Both columns get the same middle: the middle of the room between the top of the box
+--and the highest button under them (pausemenu_buttonstop in accessibility.lua), so the more buttons are stacked there,
+--the higher they go. If that would take the taller column closer than PAUSEMENU_TOPGAP to the top of the box, the
+--middle goes down until it fits, for both columns
 PAUSEMENU_TOPGAP = 4
-function pausemenu_topshift()
+function pausemenu_columnshifts()
 	local base = pausemenu_boxoffsety()
-	local top = math.min(PAUSERIGHT.controls.labely, pausemenu_optiony(1)) + base
-	local bottom = pausemenu_topbottom() + base
 	local boxtop = pausemenu_boxtop()
-	local shift = math.floor((boxtop + pausemenu_buttonstop() - top - bottom)/2 + 0.5)
-	return math.max(shift, math.ceil(boxtop + PAUSEMENU_TOPGAP - top))
+	local lefttop, leftbottom = pausemenu_optiony(1) + base, pausemenu_leftbottom() + base
+	local righttop, rightbottom = PAUSERIGHT.controls.labely + base, PAUSERIGHT.bottom + base
+	local middle = (boxtop + pausemenu_buttonstop())/2
+	local halfheight = math.max(leftbottom - lefttop, rightbottom - righttop)/2
+	middle = math.max(middle, boxtop + PAUSEMENU_TOPGAP + halfheight)
+	local left = math.floor(middle - (lefttop + leftbottom)/2 + 0.5)
+	local right = math.floor(middle - (righttop + rightbottom)/2 + 0.5)
+	return left, right
 end
 
 --the pause menu's right column, top to bottom (game pixels). Every row has its label at labely; a widget
@@ -418,7 +432,7 @@ PAUSERIGHT = {
 	letterbox = {labely = 96, widgety = 95},
 	shader1 = {labely = 109, widgety = 119},
 	shader2 = {labely = 134, widgety = 144},
-	bottom = 155, --the bottom of the last widget (shader2's dropdown)
+	bottom = 155, --the bottom of the last widget (shader2's dropdown), for centring the column
 }
 
 --pausemenuselected for each row of the right column (the left column is 1 to #pausemenuoptions)
@@ -992,14 +1006,14 @@ function game_update(dt)
 	if pausemenuopentimer > 0 then
 		local volumeslider = guielements["pause_volume"]
 		if not volumeslider then
-			volumeslider = volumeslider_new((width*8)-135, pausey(pausemenu_optiony(1)+12), 100)
+			volumeslider = volumeslider_new((width*8)-135, lefty(pausemenu_optiony(1)+12), 100)
 			guielements["pause_volume"] = volumeslider
 		end
 
 		for i = 1, #pausemenuoptions do
 			if pausemenuoptions[i] == "volume" then
 				volumeslider.x = (width*8)-135
-				volumeslider.y = pausey(pausemenu_optiony(i)+12) --under its label
+				volumeslider.y = lefty(pausemenu_optiony(i)+12) --under its label
 			end
 		end
 
@@ -1034,11 +1048,11 @@ function game_update(dt)
 		--joystick deadzone slider (the same one as options > misc.)
 		local deadzoneslider = guielements["pause_deadzone"]
 		if not deadzoneslider then
-			deadzoneslider = deadzoneslider_new(rightx, pausey(PAUSERIGHT.deadzone.widgety), PAUSERIGHT.width)
+			deadzoneslider = deadzoneslider_new(rightx, righty(PAUSERIGHT.deadzone.widgety), PAUSERIGHT.width)
 			guielements["pause_deadzone"] = deadzoneslider
 		end
 		deadzoneslider.x = rightx
-		deadzoneslider.y = pausey(PAUSERIGHT.deadzone.widgety)
+		deadzoneslider.y = righty(PAUSERIGHT.deadzone.widgety)
 		deadzoneslider.active = pause_gui_active
 		deadzoneslider.nohover = not pause_gui_active
 		deadzoneslider.forcehover = (pausemenuselected == pausemenu_rightrow("deadzone"))
@@ -1058,12 +1072,12 @@ function game_update(dt)
 		--scale dropdown, at the right end of its label's line
 		local scaledd = guielements["pause_scale"]
 		if not scaledd then
-			scaledd = guielement:new("dropdown", rightedge-(13+9*8), pausey(PAUSERIGHT.scale.widgety), 9, pausemenu_setscale, pausemenu_scalevalue(), 1, 2, 3, 4, 5)
+			scaledd = guielement:new("dropdown", rightedge-(13+9*8), righty(PAUSERIGHT.scale.widgety), 9, pausemenu_setscale, pausemenu_scalevalue(), 1, 2, 3, 4, 5)
 			scaledd.displayentries = {"*1", "*2", "*3", "*4", "resizable"}
 			guielements["pause_scale"] = scaledd
 		end
 		scaledd.x = rightedge-(13+9*8)
-		scaledd.y = pausey(PAUSERIGHT.scale.widgety)
+		scaledd.y = righty(PAUSERIGHT.scale.widgety)
 		scaledd.active = pause_gui_active
 		scaledd.nohover = not pause_gui_active
 		scaledd.forcehover = (pausemenuselected == pausemenu_rightrow("scale"))
@@ -1074,11 +1088,11 @@ function game_update(dt)
 		--letterbox checkbox, at the right end of its label's line
 		local letterboxcb = guielements["pause_letterbox"]
 		if not letterboxcb then
-			letterboxcb = guielement:new("checkbox", rightedge-9, pausey(PAUSERIGHT.letterbox.widgety), pausemenu_setletterbox, letterboxfullscreen)
+			letterboxcb = guielement:new("checkbox", rightedge-9, righty(PAUSERIGHT.letterbox.widgety), pausemenu_setletterbox, letterboxfullscreen)
 			guielements["pause_letterbox"] = letterboxcb
 		end
 		letterboxcb.x = rightedge-9
-		letterboxcb.y = pausey(PAUSERIGHT.letterbox.widgety)
+		letterboxcb.y = righty(PAUSERIGHT.letterbox.widgety)
 		letterboxcb.var = letterboxfullscreen
 		letterboxcb.active = pause_gui_active
 		letterboxcb.nohover = not pause_gui_active
@@ -1097,13 +1111,13 @@ function game_update(dt)
 				local dd = guielements[name]
 				if not dd then
 					local start = (slot == 1) and currentshaderi1 or currentshaderi2
-					dd = guielement:new("dropdown", rightx, pausey(row.widgety), shaderwidth, function(i)
+					dd = guielement:new("dropdown", rightx, righty(row.widgety), shaderwidth, function(i)
 						pausemenu_setshader(slot, i)
 					end, start, unpack(shaderlist))
 					guielements[name] = dd
 				end
 				dd.x = rightx
-				dd.y = pausey(row.widgety)
+				dd.y = righty(row.widgety)
 				dd.width = shaderwidth
 				dd.active = pause_gui_active
 				dd.nohover = not pause_gui_active
@@ -3624,7 +3638,7 @@ function game_draw()
 		if pageprogress < 1 then
 		
 		for i = 1, #pausemenuoptions do
-			local optiony = pausey(pausemenu_optiony(i))
+			local optiony = lefty(pausemenu_optiony(i))
 			love.graphics.setColor(100, 100, 100, 255)
 			if pausemenuselected == i and not (menuprompt or desktopprompt) then
 				love.graphics.setColor(255, 255, 255, 255)
@@ -3647,13 +3661,13 @@ function game_draw()
 			love.graphics.setColor(100, 100, 100, 255)
 			if pausemenuselected == pausemenu_rightrow(name) then
 				love.graphics.setColor(255, 255, 255, 255)
-				properprint(">", (rx-10)*scale, pausey(y)*scale)
+				properprint(">", (rx-10)*scale, righty(y)*scale)
 			end
-			properprintF(text, rx*scale, pausey(y)*scale)
+			properprintF(text, rx*scale, righty(y)*scale)
 		end
 
 		rightlabel("controls", "controls:", PAUSERIGHT.controls.labely)
-		properprintF("edit", rx*scale, pausey(PAUSERIGHT.controls.edity)*scale)
+		properprintF("edit", rx*scale, righty(PAUSERIGHT.controls.edity)*scale)
 
 		rightlabel("deadzone", TEXT["joy deadzone:"], PAUSERIGHT.deadzone.labely)
 		if guielements["pause_deadzone"] then
@@ -3668,11 +3682,11 @@ function game_draw()
 
 		rightlabel("shader1", TEXT["shader1:"], PAUSERIGHT.shader1.labely)
 		if shaderssupported == false then
-			properprintF(TEXT["unsupported"], rx*scale, pausey(PAUSERIGHT.shader1.widgety)*scale)
+			properprintF(TEXT["unsupported"], rx*scale, righty(PAUSERIGHT.shader1.widgety)*scale)
 		end
 		rightlabel("shader2", TEXT["shader2:"], PAUSERIGHT.shader2.labely)
 		if shaderssupported == false then
-			properprintF(TEXT["unsupported"], rx*scale, pausey(PAUSERIGHT.shader2.widgety)*scale)
+			properprintF(TEXT["unsupported"], rx*scale, righty(PAUSERIGHT.shader2.widgety)*scale)
 		end
 
 		--dropdowns last, so an open list sits over the rows under it (shader2 before shader1 for the same reason)
