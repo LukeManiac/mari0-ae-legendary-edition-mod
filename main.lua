@@ -1742,7 +1742,14 @@ function loadconfig(nodefaultconfig)
 	if not s then
 		return
 	end
-	
+
+	--mappack folder: options.txt only has "modmappacks" when alesans_entities/mappacks is picked, the same as in
+	--Mari0 AE, so a file without it means the mappacks folder. alesans_entities/mappacks is only the default for a
+	--first start, with no options.txt yet (see defaultconfig). "modmappacks" is written before "mappack", so the
+	--folder is right by the time the selected mappack is checked
+	mappackfolder = "mappacks"
+	savesfolder = "saves"
+
 	s1 = s:split(";")
 	for i = 1, #s1-1 do
 		s2 = s1[i]:split(":")

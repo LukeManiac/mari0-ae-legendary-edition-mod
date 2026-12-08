@@ -452,6 +452,12 @@ The music priority (see the Initial Release and v1.4.0) has two new themes, and 
 ### 🐛 Bug Fixes
 
 * With **Continue subzone music** on, going into a subzone while the Mega Mushroom theme was playing no longer leaves the subzone silent. The theme stopped, since the Mega Mushroom doesn't carry over, but the course's music didn't start. The same goes for the new swimwing and DK hammer themes.
+* The mappack menu now lists the same mappacks as Mari0 AE. Before, mappacks in the `mappacks` folder could go missing from the **local** tab, even though Mari0 AE showed them fine.
+  * `options.txt` only has `modmappacks` in it when the mappack folder (in the misc. tab) is set to `alesans_entities/mappacks`. Without it, Mari0 AE reads the folder as `mappacks`. Legendary Edition started on `alesans_entities/mappacks` and only changed it when `modmappacks` was there, so a file without it stayed on `alesans_entities/mappacks`. The mappacks in `mappacks` were never looked at.
+  * This happened whenever Mari0 AE had saved `options.txt` with the `mappacks` folder picked, and every time Legendary Edition started after you picked `mappacks` yourself. Picking it in the misc. tab only lasted until the game was closed.
+  * Now an `options.txt` without `modmappacks` means the `mappacks` folder, the same as in Mari0 AE. The mappack it was on stays selected, and its saves are read from `saves` again.
+  * `alesans_entities/mappacks` is still the folder on a first start, before there's any `options.txt`.
+  * For anyone working with the settings code: `loadconfig` sets `mappackfolder` to `"mappacks"` and `savesfolder` to `"saves"` as soon as it has a file to read, and `modmappacks` changes them to the `alesans_entities` ones. `saveconfig` writes `modmappacks` before `mappack`, so the folder is right by the time the selected mappack is checked. `defaultconfig` still sets `alesans_entities/mappacks`, but that only stays when there's no file.
 
 ### For anyone working with the music code
 
