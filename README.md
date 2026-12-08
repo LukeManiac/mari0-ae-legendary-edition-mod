@@ -391,6 +391,7 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 - `automaticanimationreload`: The Course Maker reads every animation again whenever a map is loaded or tested, like before v1.4.0, so you don't have to press the **Animations** tab's arrow button.
 - `automaticmapreload`: The Course Maker reads every map and preview again whenever a map is loaded or tested, or the editor panel is opened, so you don't have to press **refresh data** in the **Maps** tab.
 - `unlockallworldspersistently`: Unlocks every world in every mappack when the game starts, for good, the same as typing the Konami code in a mappack whose worlds are all unlocked already. Only read from the global `nitpicks.json`.
+- `noliquidglass`: Opaque liquid glass. GUI elements and popup boxes are solid panes, black unless they have a colour of their own, with a flat outline instead of the blur, the shine and the shadow. They still lean, grow, squash and wobble. It's where **Reduce transparency** (accessibility) starts.
 
 ---
 
@@ -533,6 +534,37 @@ Both columns of the pause menu (everything but the buttons at the bottom) now mo
   * `pausemenu_offsety()` is gone. `pausemenu_boxoffsety()` is what it used to be (how far everything moves with the centred box), and the accessibility page goes by it alone. `pausemenu_leftoffsety()` and `pausemenu_rightoffsety()` are how far each column of the pause menu's own page moves: `pausemenu_boxoffsety()` plus that column's shift. In `game.lua`, put a left column position through `lefty(y)` and a right column one through `righty(y)` (they replace `pausey(y)`), so a new row moves with its column.
   * `pausemenu_columnshifts()` gives both shifts. It centres each column between the top of the box and `pausemenu_buttonstop()` in `accessibility.lua`, the top of the highest button that's on offer. A stacked button that hasn't been made yet counts as one line tall. The left column runs from its first option to its last line (`pausemenu_leftbottom`), and the right column from `PAUSERIGHT.controls.labely` to `PAUSERIGHT.bottom`, the bottom of its last widget.
   * The left column's layout is `PAUSELEFT` (`y`, `gap` and `linegap`). `pausemenu_optiony(i)` gives option `i`'s y, and `pausemenu_optionlines(i)` its lines: the label (**stop testing course**, **restart** or **suspend** in place of **save game**, the same as before) and its second line. The draw code and the measuring both use them.
+
+#### 🧊 No Liquid Glass
+
+A new nitpick, `noliquidglass`, turns the liquid glass opaque. **Generate Nitpicks File** adds it to an existing file.
+
+* Every glass panel (buttons, checkboxes, dropdowns, text inputs, sliders, scrollbars, right-click menus, popup boxes like the pause menu, notices, and the Course Maker's background) is drawn as a solid pane with the same rounded corners.
+* Nothing is blurred: not what's behind a panel, and not the screen behind the pause menu. The game never draws the frame on a canvas for the glass to read either, the same as flat glass quality.
+* The shine is gone: no lit rim along the edge, no highlight on its curve, no sheen from the top and no glow along the inside of the edge. The soft shadow under a panel is gone too.
+* A pane is black, fully opaque. An element with a colour of its own keeps it, fully opaque too, so the red **save** button stays red, the open mappack menu tab stays white and the colour swatches keep their colours.
+* Instead of the lit rim, each pane has a flat outline a game pixel wide, in the colour and strength the rim had, so a black button still shows on the black pane behind it. **Increase contrast** (accessibility) makes it stronger, the same as the rim.
+* Highlights and dividers drawn on a panel (a dropdown's hovered option, a slider's rim over its colours...) keep their own see-through colour, without an outline.
+* Everything still moves the same: elements lean towards the mouse, grow when hovered (or selected with the keys), squash when pressed and wobble back with a jelly. Dropdowns, right-click menus and popups still pop in and out. **Reduce motion** works as before.
+* What counts as hovering an element still goes by its shape as it's drawn.
+* It works from a mappack's own `nitpicks.json` too, while that mappack is open.
+* **Reduce transparency** (accessibility) is this nitpick as a setting now, and does exactly the same. Like **Smooth camera**, it starts as the nitpick the first time the game starts. From then on, the setting decides, and **Reset All Settings** takes it from the nitpick again. A mappack's own `nitpicks.json` with `noliquidglass` in it decides while that mappack is open. Before, reduce transparency only took the blur away and made panels nearly solid in their own see-through colour, keeping the rim and shine.
+* Toggling **Reduce transparency** or **Increase contrast** now eases the glass from how it was to how it is, with `ease_out_quad` over 0.25 seconds (`guiglass.fadetime` in `guiglass.lua`), instead of switching straight away.
+  * Reduce transparency fades the glass out while the opaque pane fades in over it (and back), and the blur behind the pause menu fades with it. The glass only stops reading what's behind it once the opaque pane is all the way in.
+  * Increase contrast eases every part of it together: the panels' tint and opacity, their rims' colour and strength, the highlights, and the brighter grey text.
+  * Toggling one again partway through eases back from wherever it got to, without jumping. The first time the glass is drawn, it shows as it is straight away. A mappack's `nitpicks.json` changing it eases the same way as the toggle.
+  * It's real time, so it eases while the game is paused too.
+* For anyone working with the GUI code: the nitpick and the setting both set `NoLiquidGlass` (`reducetransparency` is in `FROMNITPICKS` in `accessibility.lua`, with `noliquidglass` as its nitpick name). `guiglass.opaque()` and `guiglass.contrast()` give how far reduce transparency and increase contrast have eased in, from 0 to 1. `guiglass.mode()` gives `"flat"` once `guiglass.opaque()` is 1. `guiglass.panel` draws the glass at `1 - guiglass.opaque()` of its opacity, then `opaquepane` (the plain pane and its outline, with `love.graphics.rectangle`) at `guiglass.opaque()`, and leaves the glass out entirely once it's 1. Every glass element goes through `guiglass.panel`, so a new one is covered without anything else. `accessibility_contrasttext()` brightens grey text by `guiglass.contrast()`.
+
+#### 🔍 Selected Buttons Grow
+
+The title screen's buttons (**continue game**, **player game**, **level editor**, **select mappack**, **options** and **utils**) and the mappack frames in the mappack menu's **local**, **dlc** and **minigames** lists now grow when they're selected with the keys or a controller, the same as when the mouse is on them. Before, only the mouse made them grow: picking one with Up and Down only made it look hovered.
+
+* It grows by the same amount (1.03 times its size) and eases there the same way as under the mouse.
+* It doesn't lean, since there's no mouse to lean towards. With the mouse on it as well, it leans towards the mouse as before.
+* Moving the selection makes the last one shrink back as the new one grows.
+* With **Reduce motion** (accessibility), nothing grows, the same as with the mouse.
+* For anyone working with the GUI code: a button with `forcehoverscale` set grows while `forcehover` is on (and `nohover` is off), through `forcescale` in `guiglass.push`'s options, which grows an element to its `hoverscale` without the lean towards the mouse. `titlemenubuttons_layout()` sets it on the title screen's buttons, and `mappackgui_frame` on every mappack frame. Set it on any other button picked with the keys to make it grow too.
 
 ### 🐛 Bug Fixes
 

@@ -3968,6 +3968,7 @@ function loadnitpicks(localpath)
 	AutomaticMapReload = t.automaticmapreload
 	AutomaticAnimationReload = t.automaticanimationreload
 	UnlockAllWorldsPersistently = t.unlockallworldspersistently
+	NoLiquidGlass = t.noliquidglass --opaque glass: no blur, no shine, black panes (guiglass.panel)
 
 	if MarioMakerBlockPhysics then
 		mushroomtime = mmmushroomtime

@@ -21,6 +21,10 @@ guiglass.refraction = 1.6    --how far the edges bend the backdrop, in game pixe
 guiglass.tintstrength = 0.42 --how much of the element's fill colour is laid over the blurred backdrop
 guiglass.clarity = 0.6       --scales the tint of every element except bases (the editor's background pane): lower is clearer
 guiglass.shine = 1           --how strongly the curved edge catches the light (0: off)
+--Reduce transparency (accessibility, which starts as the noliquidglass nitpick and sets NoLiquidGlass) turns every
+--panel into opaque glass: see guiglass.panel. Once it's fully faded in it counts as "flat" (guiglass.mode), so nothing is
+--blurred and the frame is never drawn on a canvas for the glass to read
+guiglass.fadetime = 0.25     --how long the glass takes to change when reduce transparency or increase contrast is toggled
 
 local PRESS_STRETCH = 1.18 --scale x while held (scale y is 1/this, so the area stays the same)
 local PRESS_TIME = 0.2
@@ -308,9 +312,45 @@ function guiglass.wantscanvas()
 	return guiglass.mode() ~= "flat" and frame - lastbackdropframe < 30
 end
 
+--Toggling reduce transparency or increase contrast eases the glass from how it was to how it is now (ease_out_quad,
+--over guiglass.fadetime), instead of switching straight away. Each one is a number from 0 (off) to 1 (on). A toggle in
+--the middle of an ease starts a new one from wherever it got to, and the first look at one starts it where it is
+local fades = {opaque = {}, contrast = {}}
+
+local function fadeto(f, target)
+	local now = love.timer.getTime()
+	if f.target == nil then
+		f.from, f.target, f.start = target, target, now - guiglass.fadetime
+	end
+	local p = math.min(math.max((now - f.start)/math.max(guiglass.fadetime, 0.0001), 0), 1)
+	local value = f.from + (f.target - f.from)*ease_out_quad(p)
+	if target ~= f.target then
+		f.from, f.target, f.start = value, target, now
+	end
+	return value
+end
+
+--how opaque the glass is: 0 is liquid glass, 1 is opaque glass (reduce transparency, or the noliquidglass nitpick)
+function guiglass.opaque()
+	local target = 0
+	if NoLiquidGlass then
+		target = 1
+	end
+	return fadeto(fades.opaque, target)
+end
+
+--how much increase contrast (accessibility) shows: 0 is off, 1 is on
+function guiglass.contrast()
+	local target = 0
+	if accessibility and accessibility.increasecontrast then
+		target = 1
+	end
+	return fadeto(fades.contrast, target)
+end
+
 --the quality in use now
 function guiglass.mode()
-	if not guiglass.enabled then
+	if not guiglass.enabled or guiglass.opaque() >= 1 then
 		return "flat"
 	end
 	return guiglass.quality
@@ -432,16 +472,14 @@ end
 --blurs everything drawn so far on the current canvas, with the same blur the glass reads, over the whole canvas and faded
 --in by alpha (0-1). For the layer behind something that covers the screen, like the pause menu. Glass drawn after it
 --reads the blurred picture. Returns false when there's no blur to draw: flat quality, no canvas to read yet (its first
---frame without a resizable window), or reduce transparency (accessibility), which takes the blur away from glass too
+--frame without a resizable window), or reduce transparency (accessibility), which takes the blur away from glass too.
+--While reduce transparency eases in or out, the blur fades with it
 function guiglass.blurbehind(alpha)
 	if supported and not glassshader then
 		guiglass.load()
 	end
-	alpha = alpha or 1
+	alpha = (alpha or 1)*(1 - guiglass.opaque())
 	if alpha <= 0 or not supported or guiglass.mode() == "flat" then
-		return false
-	end
-	if accessibility and accessibility.reducetransparency then
 		return false
 	end
 	framebackdrop = true --(keeps the frame on a canvas, so there's something to read)
@@ -475,6 +513,34 @@ local function tocolor(c, fallback)
 	return (c[1] or 0)/255, (c[2] or 0)/255, (c[3] or 0)/255
 end
 
+--Opaque glass (reduce transparency, or the noliquidglass nitpick): a plain pane in the element's own colour (black
+--unless it has one), fully opaque, with none of the glass: no blur, no lit rim, shine or sheen along the edge, and no
+--shadow. Its edge is a flat line a game pixel wide in its rim colour instead, so a black element still shows on a black
+--pane behind it. Pills (highlights and dividers drawn on another panel) keep their own see-through colour and get no
+--line. It's drawn inside guiglass.push like glass, so it leans, grows, squashes and wobbles the same, and the element's
+--shape is still what the mouse is tested against. c holds the colours guiglass.panel worked out
+local function opaquepane(x, y, w, h, r, c, alpha)
+	if pushed[1] then
+		recordshape(x, y, w, h, r)
+	end
+	local opacity = 1
+	if c.pill then
+		opacity = c.glassalpha
+	end
+	local cr, cg, cb, ca = love.graphics.getColor()
+	love.graphics.setColor(c.tr*255, c.tg*255, c.tb*255, 255*alpha*opacity)
+	love.graphics.rectangle("fill", x, y, w, h, r)
+	if not c.pill and c.rimstrength > 0 then
+		local lw = math.min(scale, w/2, h/2)
+		local oldlw = love.graphics.getLineWidth()
+		love.graphics.setLineWidth(lw)
+		love.graphics.setColor(c.rr*255, c.rg*255, c.rb*255, 255*alpha*math.min(1, c.rimstrength))
+		love.graphics.rectangle("line", x+lw/2, y+lw/2, w-lw, h-lw, math.max(0, (r or 0)-lw/2))
+		love.graphics.setLineWidth(oldlw)
+	end
+	love.graphics.setColor(cr, cg, cb, ca)
+end
+
 --Draws a glass panel in the current coordinates (like love.graphics.rectangle("fill", x, y, w, h, r)).
 --o (all optional):
 --	tint = {r, g, b}       fill colour laid over the backdrop (0-255), black by default
@@ -500,28 +566,40 @@ function guiglass.panel(x, y, w, h, r, o)
 	local tr, tg, tb = tocolor(o.tint, {0, 0, 0})
 	local rr, rg, rb = tocolor(o.rim, {255, 255, 255})
 
-	--accessibility: reduce transparency takes the blur away from behind panels and makes them solid, and increase
-	--contrast makes panels darker and their rims and highlights stronger (like iOS). Pills (nobackdrop: highlights,
-	--dividers) keep their own see-through look, but get stronger with increase contrast
+	--accessibility: increase contrast makes panels darker and their rims and highlights stronger (like iOS), eased in and
+	--out with guiglass.contrast. Pills (nobackdrop: highlights, dividers) keep their own see-through look, but get
+	--stronger with it
 	local nobackdrop = o.nobackdrop
 	local glassalpha = o.glassalpha or 0.82
 	local tintstrength = o.tintstrength or guiglass.tintstrength
 	local rimstrength = o.rimstrength or 0.55
 	local pill = o.nobackdrop
-	if accessibility and accessibility.reducetransparency and not pill then
-		nobackdrop = true
-		glassalpha = math.max(glassalpha, 0.94)
-	end
-	if accessibility and accessibility.increasecontrast then
-		rimstrength = math.min(1, rimstrength*1.5 + 0.3)
-		rr, rg, rb = rr + (1-rr)*0.4, rg + (1-rg)*0.4, rb + (1-rb)*0.4
+	local contrast = guiglass.contrast()
+	if contrast > 0 then
+		rimstrength = lerp(rimstrength, math.min(1, rimstrength*1.5 + 0.3), contrast)
+		rr, rg, rb = rr + (1-rr)*0.4*contrast, rg + (1-rg)*0.4*contrast, rb + (1-rb)*0.4*contrast
 		if pill then
-			glassalpha = math.min(1, glassalpha*1.6)
+			glassalpha = lerp(glassalpha, math.min(1, glassalpha*1.6), contrast)
 		elseif not o.solid then
-			tintstrength = math.max(tintstrength, 0.75)
-			glassalpha = math.max(glassalpha, 0.92)
+			tintstrength = lerp(tintstrength, math.max(tintstrength, 0.75), contrast)
+			glassalpha = lerp(glassalpha, math.max(glassalpha, 0.92), contrast)
 		end
 	end
+
+	--accessibility: reduce transparency (or the noliquidglass nitpick) makes the glass opaque (see opaquepane). While it
+	--eases in or out, the glass fades out as the opaque pane fades in over it, and back
+	local opaque = guiglass.opaque()
+	local colours
+	if opaque > 0 then
+		colours = {tr = tr, tg = tg, tb = tb, rr = rr, rg = rg, rb = rb, rimstrength = rimstrength, glassalpha = glassalpha,
+			pill = pill}
+		if opaque >= 1 then
+			opaquepane(x, y, w, h, r, colours, alpha)
+			return
+		end
+	end
+	local glassfade = alpha
+	alpha = alpha*(1 - opaque)
 
 	if not supported then
 		local cr, cg, cb, ca = love.graphics.getColor()
@@ -530,6 +608,9 @@ function guiglass.panel(x, y, w, h, r, o)
 		love.graphics.setColor(tr*255, tg*255, tb*255, 255*alpha*glassalpha)
 		love.graphics.rectangle("fill", x+scale, y+scale, w-2*scale, h-2*scale, r*0.7)
 		love.graphics.setColor(cr, cg, cb, ca)
+		if colours then
+			opaquepane(x, y, w, h, r, colours, glassfade*opaque)
+		end
 		return
 	end
 
@@ -633,6 +714,9 @@ function guiglass.panel(x, y, w, h, r, o)
 	love.graphics.setShader(prevshader)
 	love.graphics.setBlendMode(bm, am)
 	love.graphics.setColor(cr, cg, cb, ca)
+	if colours then
+		opaquepane(x, y, w, h, r, colours, glassfade*opaque)
+	end
 end
 
 --a cheap pane for things that sit on top of another panel (a hovered option, a divider...)
@@ -709,8 +793,9 @@ function guiglass.motion(el, cx, cy, w, h, hovering, o)
 	local f = 1 - math.exp(-dt*MAGNET_SPEED)
 	st.ox = lerp(st.ox, tx, f)
 	st.oy = lerp(st.oy, ty, f)
+	--o.forcescale: grow as if hovered without the mouse there (selected with the keys), so no lean towards the mouse
 	local hovertarget = 1
-	if hovering and o and o.hoverscale then
+	if (hovering or (o and o.forcescale)) and o and o.hoverscale then
 		hovertarget = o.hoverscale
 	end
 	st.hs = lerp(st.hs, hovertarget, f)

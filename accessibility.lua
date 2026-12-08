@@ -97,7 +97,7 @@ local DEFAULTS = {
 	shakeintensity = 100, --percent, 25 to 100 in steps of 5
 	shakedirection = "both",
 	camerasmoothing = nil, --nil until the nitpicks are read: it starts as the camerasmoothing nitpick
-	reducetransparency = false,
+	reducetransparency = nil, --nil until the nitpicks are read: it starts as the noliquidglass nitpick
 	increasecontrast = false,
 	colourfilter = "none",
 	hudoutline = false,
@@ -143,6 +143,7 @@ local FROMNITPICKS = {
 	dontfreezeonsizechange = "DontFreezeOnSizeChange",
 	noairspeedcap = "NoAirSpeedCap",
 	inertiaphysics = "InertiaPhysics",
+	reducetransparency = "NoLiquidGlass", --opaque glass (guiglass.panel)
 }
 
 local nitpicksread = false
@@ -204,6 +205,7 @@ end
 local NITPICKNAMES = {
 	infinitelives = "alwaysinfinitelives",
 	infinitetime = "alwaysinfinitetime",
+	reducetransparency = "noliquidglass",
 }
 
 --after a mappack's nitpicks.json was loaded (or the global one put back, with loc nil): a nitpick the mappack has
@@ -354,14 +356,19 @@ function hudoutlined()
 	return false
 end
 
---increase contrast: grey text (unselected options, hints...) is drawn brighter. Returns what to put back afterwards
+--increase contrast: grey text (unselected options, hints...) is drawn brighter, eased in and out with the glass
+--(guiglass.contrast). Returns what to put back afterwards
 function accessibility_contrasttext()
-	if not accessibility.increasecontrast then
+	local contrast = 0
+	if guiglass and guiglass.contrast then
+		contrast = guiglass.contrast()
+	end
+	if contrast <= 0 then
 		return nil
 	end
 	local r, g, b, a = love.graphics.getColor()
 	if math.abs(r-g) < 4 and math.abs(g-b) < 4 and r >= 40 and r < 200 then
-		local v = r + (255-r)*0.55
+		local v = r + (255-r)*0.55*contrast
 		love.graphics.setColor(v, v, v, a)
 		return {r, g, b, a}
 	end

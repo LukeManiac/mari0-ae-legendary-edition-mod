@@ -965,7 +965,7 @@ end
 
 --x position and width of the two options, shared by drawing and mouse selection
 local function resetwarning_layout()
-	local resetlength = utf8.len(TEXT["reset"])
+	local resetlength = utf8.len(TEXT["reset warning reset"])
 	local backlength = utf8.len(TEXT["go back"])
 	local gap = 32
 	local resetx = 130 - ((resetlength + backlength)*8 + gap)/2
@@ -1068,7 +1068,7 @@ local function resetwarning_draw()
 		love.graphics.setColor(100, 100, 100, alpha)
 	end
 
-	properprintF(TEXT["reset"], (resetx+shakex)*scale, (130+shakey)*scale)
+	properprintF(TEXT["reset warning reset"], (resetx+shakex)*scale, (130+shakey)*scale)
 
 	if resetwarningcursor == 1 then
 		love.graphics.setColor(100, 100, 100, alpha)
@@ -1274,7 +1274,8 @@ local nitpickkeys = {
 	"automaticbackgroundreload",
 	"automaticmapreload",
 	"automaticanimationreload",
-	"unlockallworldspersistently"
+	"unlockallworldspersistently",
+	"noliquidglass"
 }
 
 function generatenitpicksfile()
@@ -3267,6 +3268,7 @@ local function mappackgui_frame(kind, i)
 			0, nil, (MAPPACKFRAME_HEIGHT-1)/10, MAPPACKFRAME_WIDTH-3)
 		frame.index = i
 		frame.forcehoveronly = true
+		frame.forcehoverscale = true --the selected frame grows as if the mouse were on it, picked with the keys too
 		frame.clickswithinyrange = MAPPACKFRAME_CLIP
 		if kind == "online" then
 			frame.drawcontent = mappackframe_drawonline
@@ -6073,6 +6075,7 @@ function titlemenubuttons_layout()
 		--nothing on the menu can be pointed at while a popup is over it
 		b.nohover = newgamewarning or selectworldopen or languagemenuopen or false
 		b.forcehover = (selection == i)
+		b.forcehoverscale = true --the selected one grows as if the mouse were on it, picked with the keys too
 		--with disablemouseinmainmenu, the mouse doesn't pick items, so only the selected one looks hovered
 		b.forcehoveronly = DisableMouseInMainMenu or nil
 	end

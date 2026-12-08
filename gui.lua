@@ -1069,12 +1069,17 @@ function guielement:draw(a, offx, offy)
 		local high = self:hovered()
 		local over = self:inhighlight(love.mouse.getPosition())
 		local mix = hovermix(self, "hovermix", high)
+		--forcehoverscale: selected with the keys (forcehover), it grows the same as under the mouse, without leaning
+		local keyscaled = false
+		if self.forcehoverscale and self.forcehover and not self.nohover then
+			keyscaled = true
+		end
 
 		local bw = (3+self.width+self.space*2)*scale
 		local bh = (1+self.height*10+self.space*2)*scale
 		local br = math.min(bw, bh)*0.3
 		local cx, cy = self.x*scale + bw/2, self.y*scale + bh/2
-		guiglass.push(self, cx, cy, bw, bh, over, {hoverscale = 1.03})
+		guiglass.push(self, cx, cy, bw, bh, over, {hoverscale = 1.03, forcescale = keyscaled})
 
 		guiglass.panel(self.x*scale, self.y*scale, bw, bh, br, {
 			tint = self.fillcolor,
