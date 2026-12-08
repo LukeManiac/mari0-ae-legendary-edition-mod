@@ -2636,7 +2636,7 @@ function game_draw()
 		for j, w in pairs(objects["player"]) do
 			if w.drawable and w.dkhammer then
 				local dir = 1
-				if w.animationdirection == "left" then
+				if w:facingdirection() == "left" then --the way the sprite faces, not the way the player moves
 					dir = -1
 				end
 				if w.dkhammerframe == 1 then
@@ -7705,30 +7705,55 @@ function getMouseTile(x, y)
 end
 
 function savemap(filename)
-	local s = ""
+	--a big map is saved in the background, behind a "saving map..." overlay (see overlaytask.lua), so the window keeps
+	--responding however long it takes
+	if mapwidth*mapheight >= savemapoverlaytiles then
+		renderoverlay("saving map...")
+	end
+	
+	--the tiles are put together as a list of pieces and joined once at the end. Adding each piece to one string copied
+	--the whole map so far every time, which on a big map took ages and used enough memory to close the game
+	local parts, count = {}, 0
 	local backgroundtile
 	for y = 1, mapheight do
 		for x = 1, mapwidth do
-			for i = 1, #map[x][y] do
-				s = s .. tostring(map[x][y][i])
+			overlayyield() --gives the frame back while this saves in the background
+			local tile = map[x][y]
+			for i = 1, #tile do
+				count = count + 1
+				parts[count] = tostring(tile[i])
 				--is the enemy offset horizontally?
-				if i == 2 and map[x][y]["argument"] then
-					s = s .. ":" .. tostring(map[x][y]["argument"])
+				if i == 2 and tile["argument"] then
+					count = count + 1
+					parts[count] = ":" .. tostring(tile["argument"])
 				end
 				--tack on a background tile
 				backgroundtile = bmapt(x, y, i)
 				if backgroundtile then
-					s = s .. "~" .. tostring(backgroundtile)
+					count = count + 1
+					parts[count] = "~" .. tostring(backgroundtile)
 				end
 				--seperator
-				if i ~= #map[x][y] then
-					s = s .. "-"
+				if i ~= #tile then
+					count = count + 1
+					parts[count] = "-"
 				end
 			end
 			if y ~= mapheight or x ~= mapwidth then
-				s = s .. ","
+				count = count + 1
+				parts[count] = ","
 			end
 		end
+	end
+	
+	overlayyield()
+	local joined, s = pcall(table.concat, parts)
+	parts = nil
+	if not joined then
+		--not enough memory to join them: the file on disk is left as it was
+		print("Map not saved: " .. tostring(s))
+		notice.new("Could not save map!\n" .. tostring(s), notice.red, 4)
+		return
 	end
 	
 	--options

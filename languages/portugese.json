@@ -665,6 +665,7 @@
 	"Press this button to\nreset animations cache": "Pressione este botão para\nredefinir o cache de\nanimações",
 	"resetting animations cache...": "redefinindo cache de animações...",
 	"refreshing map data...": "atualizando dados dos mapas...",
+	"saving map...": "salvando mapa...",
 	"refreshing enemy data...": "atualizando dados dos inimigos...",
 	"refreshing background data...": "atualizando dados dos fundos...",
 	"refreshing custom hud data...": "atualizando dados da hud própria...",

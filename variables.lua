@@ -214,6 +214,7 @@ iceblockkickminspeed = 2 --speed player needs to kick
 iceblockairtime = 4
 
 dkhammeranimspeed = 0.15
+savemapoverlaytiles = 20000 --maps with this many tiles or more are saved in the background, behind a "saving map..." overlay
 
 --yoshi
 yoshieggjumpforce = 30
@@ -730,12 +731,14 @@ warpfadetexts = {
 	["refreshing map data..."] = true,
 	["refreshing enemy data..."] = true,
 	["refreshing background data..."] = true,
+	["refreshing custom hud data..."] = true,
 	["resetting animations cache..."] = true,
 	["updating graphics..."] = true,
 	["updating tiles..."] = true,
 	["updating backgrounds..."] = true,
 	["updating sounds..."] = true,
-	["saving game..."] = true
+	["saving game..."] = true,
+	["saving map..."] = true
 }
 
 --tips shown under loading overlays (see overlaytask.lua), one picked at random each time an overlay shows

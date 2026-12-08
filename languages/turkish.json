@@ -444,6 +444,7 @@
 	"Press this button to\nreset animations cache": "Animasyon önbelleğini\nsıfırlamak için bu\ndüğmeye basın",
 	"resetting animations cache...": "animasyon önbelleği sıfırlanıyor...",
 	"refreshing map data...": "harita verileri yenileniyor...",
+	"saving map...": "harita kaydediliyor...",
 	"refreshing enemy data...": "düşman verileri yenileniyor...",
 	"refreshing background data...": "arka plan verileri yenileniyor...",
 	"refreshing custom hud data...": "özel hud verileri yenileniyor...",

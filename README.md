@@ -435,11 +435,19 @@ Holding the DK hammer now makes you invincible, the same way a Super Star does, 
 * It lasts until the hammer is gone, `mariostarrunout` seconds after its theme has handed over, the same as a star's invincibility lasts past the star theme.
 * Falling into a pit, running out of time and anything else a star doesn't protect you from still kills you.
 
-#### 💥 DK Hammer Sounds
+#### ↔️ DK Hammer Direction
 
-Every enemy killed with the DK hammer now plays `dkhammerhit.ogg` and `dkhammerpoint.ogg`, on top of the usual sound of the enemy being killed.
+The DK hammer now swings the way the player's sprite faces, not the way they're moving.
 
-* Both are sounds like any other: a mappack can replace them in its `sounds` folder, the Course Maker's custom sounds list them, and animations can play and stop them by name (`dkhammerhit` and `dkhammerpoint`).
+* With the portal gun, the sprite faces where the gun points, so the hammer comes down on that side, even while walking the other way. Without one, it's the way the player last moved, the same as before.
+* The hammer's picture, the part of it that hits enemies, and the way built-in enemies it hits are knocked all follow the same side. Before, they all went by the way the player was moving, so the hammer could come down behind a player who was walking backwards while aiming.
+* For anyone working with the player code: `mario:facingdirection()` gives `"left"` or `"right"`, the way the sprite faces, worked out the same way `drawplayer` works it out (`pointingangle` with a portal gun, `animationdirection` without).
+
+#### 💥 DK Hammer Sound
+
+Every enemy killed with the DK hammer now plays `dkhammerhit.ogg`, on top of the usual sound of the enemy being killed.
+
+* It's a sound like any other: a mappack can replace it in its `sounds` folder, the Course Maker's custom sounds list it, and animations can play and stop it by name (`dkhammerhit`).
 
 #### 👀 Bumper Blinking
 
@@ -450,6 +458,17 @@ Bumpers now blink by themselves every now and then, not only after a player boun
 * A blink by itself doesn't wiggle the bumper. Only bouncing off it does, the same as before.
 * Bouncing off a bumper while it's blinking by itself starts the usual wiggle and blink straight away. Its random wait starts again once the wiggle is over and its eyes open.
 * For anyone working with the enemy code: `grinder.idleblinkwait` is the time left before a bumper blinks by itself, and `grinder.idleblink` is the time its eyes have left shut while it does (`false` with its eyes open). The bounce's `blinktimer` works the same as before, and a blink by itself doesn't change what a bounce does.
+
+#### 🌐 New Languages
+
+The game has six new languages: **French** (Français), **German** (Deutsch), **Italian** (Italiano), **Finnish** (Suomi), **Polish** (Polski) and **Dutch** (Nederlands). Pick them in the language menu, the same as the others.
+
+* Each one has every string English has: the menus, the Course Maker, the pause menu, accessibility and its descriptions, the custom HUD tab, Utils and the loading overlays, including the new "saving map..." overlay.
+* They're written in lower case like English, and only the strings English writes in capitals use them.
+* Labels are kept short so they fit where the English ones do. Lines of text split over several lines are no wider than the English lines, apart from a few characters.
+* The game's font has no ż, so Polish writes it as z ("może" shows as "moze"). Every other letter these languages use is in the font.
+* The new files are `french.json`, `german.json`, `italian.json`, `finnish.json`, `polish.json` and `dutch.json` in `languages`, and `names.json` has their names.
+* The "Refreshed ... data" notices, "Could not save map!" and other notices that are in English in every language stay in English in these too.
 
 #### 🎶 Music Priority
 
@@ -474,6 +493,16 @@ The music priority (see the Initial Release and v1.4.0) has two new themes, and 
 ### 🐛 Bug Fixes
 
 * With **Continue subzone music** on, going into a subzone while the Mega Mushroom theme was playing no longer leaves the subzone silent. The theme stopped, since the Mega Mushroom doesn't carry over, but the course's music didn't start. The same goes for the new swimwing and DK hammer themes.
+* Saving a big map in the Course Maker no longer closes the game. Before, the game could stop responding for a long time while it saved, then close without an error, and the map wasn't saved.
+  * The map's tiles were put together by adding each one to the end of one long piece of text, which copied all the text so far every time. On a big map, that meant copying megabytes of text tens of thousands of times, which took a long time and used enough memory to close the game.
+  * Now each tile's text is kept in a list, and the list is joined once at the end. The file it writes is exactly the same as before.
+  * A map with 20,000 tiles or more (`savemapoverlaytiles` in `variables.lua`) is saved in the background, the same way the other loading work is (see **Background Loading** under v1.4.0). The screen fades to black and shows a "saving map..." overlay ("saving course..." in Better English) while it saves, so the window keeps responding however long it takes. Smaller maps save straight away, without the overlay, the same as before.
+  * Everything that saves the map waits for the save to finish before it carries on: **save level**, Ctrl+S, testing a course, going through a pipe into a sub-area or a warp zone in the Course Maker, and saving before going back to the menu or loading another map.
+  * If there still isn't enough memory to save the map, a red "Could not save map!" notice says so, and the map file that was already there stays as it was.
+  * The overlay is translated into every language the game has.
+  * For anyone working with the editor code: `savemap` builds the map's text in the table `parts` and joins it with `table.concat` in a `pcall`. It runs `overlayyield()` on every tile, which does nothing unless the overlay is showing.
+* **refresh data** in the Course Maker's **custom hud** tab now fades the screen to black before its "refreshing custom hud data..." overlay, the same as every other **refresh data** button. Before, the overlay showed straight away over the Course Maker, without the fade, even though v1.6.0 said it faded.
+  * For anyone working with the overlay code: `"refreshing custom hud data..."` is in `warpfadetexts` in `variables.lua` now. Any new overlay text that should fade first needs to go there too.
 * The mappack menu now lists the same mappacks as Mari0 AE. Before, mappacks in the `mappacks` folder could go missing from the **local** tab, even though Mari0 AE showed them fine.
   * `options.txt` only has `modmappacks` in it when the mappack folder (in the misc. tab) is set to `alesans_entities/mappacks`. Without it, Mari0 AE reads the folder as `mappacks`. Legendary Edition started on `alesans_entities/mappacks` and only changed it when `modmappacks` was there, so a file without it stayed on `alesans_entities/mappacks`. The mappacks in `mappacks` were never looked at.
   * This happened whenever Mari0 AE had saved `options.txt` with the `mappacks` folder picked, and every time Legendary Edition started after you picked `mappacks` yourself. Picking it in the misc. tab only lasted until the game was closed.

@@ -481,6 +481,7 @@
 	"assist mode": "assist mode",
 	"loading level...": "loading course...",
 	"refreshing map data...": "refreshing course data...",
+	"saving map...": "saving course...",
 	"^_Notices": "",
 	"Map saved!": "Course saved!",
 	"Press this button to\nreset animations cache": "Press this button to\nreset animations cache",

@@ -444,6 +444,7 @@
 	"Press this button to\nreset animations cache": "Нажмите эту кнопку,\nчтобы сбросить\nкэш анимаций",
 	"resetting animations cache...": "сброс кэша анимаций...",
 	"refreshing map data...": "обновление данных карт...",
+	"saving map...": "сохранение карты...",
 	"refreshing enemy data...": "обновление данных врагов...",
 	"refreshing background data...": "обновление данных фонов...",
 	"refreshing custom hud data...": "обновление данных своего hud...",

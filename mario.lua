@@ -1082,7 +1082,7 @@ function mario:update(dt)
 			local w, h = 1, 1
 			local x, y = self.x+(self.width/2)-.5, self.y-1
 			if self.dkhammerframe == 2 then
-				if self.animationdirection == "right" then
+				if self:facingdirection() == "right" then
 					x, y = self.x+self.width, self.y+self.height-1
 				else
 					x, y = self.x-1, self.y+self.height-1
@@ -1097,13 +1097,11 @@ function mario:update(dt)
 							if v:shotted("right", "dkhammer", false, false) ~= false then
 								addpoints(v.firepoints or 200, self.x, self.y)
 								playsound(dkhammerhitsound)
-								playsound(dkhammerpointsound)
 							end
 						else
 							addpoints(firepoints[obj], v.x, v.y)
-							v:shotted(self.animationdirection)
+							v:shotted(self:facingdirection())
 							playsound(dkhammerhitsound)
-							playsound(dkhammerpointsound)
 						end
 						local dobreak = true
 						break
@@ -5984,6 +5982,20 @@ function mario:combooneup()
 	end
 	table.insert(scrollingscores, scrollingscore:new("1up", self.x, self.y))
 	playsound(oneupsound)
+end
+
+--the way the player's sprite faces: where the portal gun points with one, the animation direction without (the same as drawplayer)
+function mario:facingdirection()
+	if self.portalgun then
+		if self.pointingangle > 0 then
+			return "left"
+		end
+		return "right"
+	end
+	if self.animationdirection == "left" then
+		return "left"
+	end
+	return "right"
 end
 
 --whether p has a star's power: a super star, or the dk hammer (which makes the player invincible the same way, for as long as it lasts)
