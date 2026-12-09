@@ -386,7 +386,7 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 - `noairspeedcap`: Holding run in the air speeds you up to full running speed, even if you jumped from below walking speed.
 - `inertiaphysics`: Jumping or falling off a moving platform keeps its speed, so you fly off in the direction it was going.
 - `mariomakerblockphysics`: Blocks grow as they bounce up and shrink back as they come down, like in Super Mario Maker. Items come out of blocks in 0.4 seconds instead of 0.7.
-- `mariomakerplayerphysics`: Without a portal gun, pressing left or right in the air doesn't turn you straight away, like in Super Mario Maker. The last direction you pressed is kept, and you turn that way once you stomp an enemy, tail attack, fire or land.
+- `mariomakerplayerphysics`: Without a portal gun, pressing left or right in the air doesn't turn you straight away, like in Super Mario Maker. The last direction you pressed is kept, and you turn that way once you stomp an enemy, bounce off a bumper, a vertical spring or a bouncy custom enemy, tail attack, fire or land.
 - `dontfreezeonsizechange`: Powering up and down only freezes the player it happens to, like in SMBX2. Everything else keeps moving, and that player can't be touched until the animation is done.
 - `camerasmoothing`: The camera eases after where it's going instead of moving rigidly, so it trails slightly behind.
 - `backwardsmoothing`: The camera leads ahead by as much as `camerasmoothing` would make it trail. Requires `camerasmoothing`.
@@ -414,6 +414,9 @@ A new nitpick, `mariomakerplayerphysics`. **Generate Nitpicks File** adds it to 
 Without a portal gun, pressing left or right in the air no longer has to wait for the ground to decide which way you face. The game keeps the last direction you pressed (the stored direction), and you turn that way as soon as you:
 
 * stomp an enemy (or bounce off one),
+* bounce off a bumper while coming down onto it (only when your vertical speed is above 0, so a bumper hit from below or while rising doesn't turn you),
+* bounce off a spring (vertical springs only: springs, green springs and vertical small springs),
+* bounce off the top of a custom enemy with `bouncy` or `bouncyontop`,
 * tail attack as Raccoon or Tanooki,
 * fire (fireballs, iceballs, superballs, hammers, boomerangs and custom powerup projectiles),
 * or land.
@@ -428,7 +431,7 @@ For example:
 
 The stored direction is dropped when you're no longer in the air and in control: swimming, climbing a vine or a fence, turning into a statue, riding a clear pipe, the flagpole, a pipe, a size change animation and so on. With `right` gravity, the presses are swapped the same way walking on the ground swaps them.
 
-For anyone working with the player code: `mario:mmstoredirection(key)` keeps a press (`leftkey` and `rightkey` run it), `mario:mmcanstoredirection()` says whether one can be kept right now, and `mario:mmturn()` turns the player to `mmstoreddirection` and clears it. `MarioMakerPlayerPhysics` is the nitpick's global.
+For anyone working with the player code: `mario:mmstoredirection(key)` keeps a press (`leftkey` and `rightkey` run it), `mario:mmcanstoredirection()` says whether one can be kept right now, and `mario:mmturn()` turns the player to `mmstoreddirection` and clears it. `hitspring`, `hitspringgreen`, the bouncy custom enemy bounce in `floorcollide` and the bumper bounce in `grinder:passivecollide` (`enemies/grinder.lua`) run it too. `MarioMakerPlayerPhysics` is the nitpick's global.
 
 ### ✨ Improvements
 
@@ -1406,7 +1409,7 @@ Every accessibility setting now has a description that says what it does.
   * If the head falls out of the course first, the rest of the body carries on falling by itself at the speed it had.
   * For anyone working with the enemy code: `goomba:wigglerstarttrail()` starts the path from where the body is, and `goomba:wigglerupdatetrail(dt)` adds where the head is to it and moves the body along it.
 * With `mariomakerblockphysics`, a ? block (or a brick with something in it) now only turns into a used block once its bounce is over: after it has grown and shrunk back to its normal size, the same moment the item comes out. Before, it turned into a used block as soon as it was hit, so it grew and shrank already used.
-  * While any block bounces, hitting it again is ignored completely, without even the bump sound, until its bounce is over. This goes for blocks that can be hit again and again too, like bricks, so a used block-to-be can't give a second item either.
+  * While any block bounces, hitting it again is ignored completely, without even the bump sound, until its bounce is over. This goes for blocks that can be hit again and again too, like bricks, so a used block-to-be can't give a second item either. (Since v1.8.0, a block with many coins left is the exception: see v1.8.0's bug fixes.)
   * Hidden blocks still show straight away when they're hit, and broken bricks still break straight away. Note blocks don't change, like before.
   * Without the nitpick, blocks change as soon as they're hit, like before.
 * The mappack menu's tabs (**local**, **dlc**, **daily challenge** and **minigames**) are now buttons, in the same places and the same sizes as before. They're liquid glass like every other button, lean towards the mouse, and squash and wobble with a jelly when clicked. The open tab is a white pane with black text and a lit rim, like the old selected tab. Clicking a tab still slides to its page, and Left and Right (or A and D) still switch tabs. Clicking the tab that's already open does nothing.

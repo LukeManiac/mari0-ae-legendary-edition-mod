@@ -5805,6 +5805,7 @@ function mario:floorcollide(a, b)
 		elseif b.removeonmariocontact and not b.removeonmariocontactcollide then
 			return false
 		elseif b.bouncy or b.bouncyontop then
+			self:mmturn() --mariomakerplayerphysics: faces the last way pressed in the air
 			self.speedy = -(b.bouncyforcey or b.bouncyforce)
 			self.falling = true
 			return true
@@ -7818,6 +7819,7 @@ function mario:starcollide(a, b)
 end
 
 function mario:hitspring(b)
+	self:mmturn() --mariomakerplayerphysics: faces the last way pressed in the air (every spring here is a vertical one)
 	b:hit()
 	self.springb = b
 	self.springx = self.x
@@ -7861,6 +7863,7 @@ function mario:leavespring()
 end
 
 function mario:hitspringgreen(b)
+	self:mmturn() --mariomakerplayerphysics: faces the last way pressed in the air
 	b:hit()
 	self.springgreenb = b
 	self.springgreenx = self.x
