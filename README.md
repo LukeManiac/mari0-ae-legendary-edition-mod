@@ -399,339 +399,6 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 
 All notable releases and updates to **Legendary Edition** are documented here.
 
-## v1.8.0
-
-### 🧩 New Features
-
-#### 🪽 Swimwing Theme
-
-Getting the swimwing now plays its own theme, `swimwing.ogg`.
-
-* It plays for as long as any player has the swimwing, apart from its last second. The swimwing now lasts as long as a Super Star (`mariostarduration` in `variables.lua`, 12 seconds), instead of 10 seconds.
-* Like the star theme, it hands over `mariostarrunout` seconds (1, in `variables.lua`) before the swimwing runs out: the music goes back to whatever should be playing then (see **Music Priority** below), while the swimwing itself keeps working until the end.
-* Like the star, P-Switch and Mega Mushroom themes, it takes all three extra versions: `swimwing-intro.ogg` plays once before it, `swimwing-fast.ogg` plays instead of it when the time is low, and `swimwing-fastintro.ogg` (or `swimwing-introfast.ogg`) plays once before the fast version. Without a `-fast` file, the normal version keeps playing, and it doesn't get a made-up sped-up version.
-* A mappack can have its own, with its own versions, in its `sounds` folder. A song's versions only come from its own folder, the same as the other themes.
-* Without `swimwing.ogg` (in the game or the mappack), nothing changes: picking up the swimwing leaves the music as it is.
-* Picking up another swimwing while the theme is playing doesn't start it over. Picking one up during the last `mariostarrunout` seconds, after the theme has handed over, brings it back from its intro. The same goes for the DK hammer.
-
-#### 🔨 DK Hammer Theme
-
-Getting the DK hammer now plays its own theme, `dkhammer.ogg`.
-
-* It plays for as long as any player has the DK hammer, apart from its last second. The DK hammer now lasts as long as a Super Star (`mariostarduration`, 12 seconds), instead of 16 seconds.
-* The same as the swimwing theme, it hands over `mariostarrunout` seconds before the DK hammer runs out, and the music goes back to whatever should be playing then. The hammer keeps swinging until the end.
-* It takes `-intro`, `-fast` and `-fastintro` the same way as the swimwing theme, and a mappack can have its own in its `sounds` folder.
-* Without `dkhammer.ogg`, picking up the DK hammer leaves the music as it is.
-* Picking up another DK hammer while the theme is playing doesn't start it over.
-* A player who dies doesn't count, for the swimwing either, so neither theme can come back during a death.
-
-#### 🛡️ DK Hammer Invincibility
-
-Holding the DK hammer now makes you invincible, the same way a Super Star does, for as long as you have it.
-
-* Nothing that a star protects you from can hurt you: enemies, spikes, munchers, lava with water or spikes on it, poison water, grinders, poison mushrooms and turret shots.
-* Touching an enemy kills it, the same as with a star, and it counts towards the star combo (see **Star Combo** under v1.5.0). Getting the DK hammer starts the combo over, unless you already have a star, and so does the hammer running out, unless you still have one.
-* Portal turrets you carry explode, Cheep Cheeps swim away from you and icicles break on you, the same as with a star.
-* Unlike a star, you don't flash through the star colours, the star theme doesn't play and dark courses don't light up. The hammer swinging over your head shows you have it.
-* It lasts until the hammer is gone, `mariostarrunout` seconds after its theme has handed over, the same as a star's invincibility lasts past the star theme.
-* Falling into a pit, running out of time and anything else a star doesn't protect you from still kills you.
-
-#### ↔️ DK Hammer Direction
-
-The DK hammer now swings the way the player's sprite faces, not the way they're moving.
-
-* With the portal gun, the sprite faces where the gun points, so the hammer comes down on that side, even while walking the other way. Without one, it's the way the player last moved, the same as before.
-* The hammer's picture, the part of it that hits enemies, and the way built-in enemies it hits are knocked all follow the same side. Before, they all went by the way the player was moving, so the hammer could come down behind a player who was walking backwards while aiming.
-* For anyone working with the player code: `mario:facingdirection()` gives `"left"` or `"right"`, the way the sprite faces, worked out the same way `drawplayer` works it out (`pointingangle` with a portal gun, `animationdirection` without).
-
-#### 💥 DK Hammer Sound
-
-Every enemy killed with the DK hammer now plays `dkhammerhit.ogg`, on top of the usual sound of the enemy being killed.
-
-* It's a sound like any other: a mappack can replace it in its `sounds` folder, the Course Maker's custom sounds list it, and animations can play and stop it by name (`dkhammerhit`).
-
-#### 👀 Bumper Blinking
-
-Bumpers now blink by themselves every now and then, not only after a player bounces off them.
-
-* After its eyes open, a bumper waits a random time between 1 and 5 seconds (`bumperblinkmin` and `bumperblinkmax` at the top of `enemies/grinder.lua`), then shuts its eyes for 0.15 seconds (`bumperblinklength`). So it never blinks again straight after opening its eyes.
-* That's 3 seconds on average, or about 20 blinks a minute, which is how often a person blinks. Before, it waited between 2 and 6 seconds, so its eyes stayed open longer than a person's do.
-* Every bumper picks its own random wait, and a new one after every blink, so bumpers next to each other don't blink in step.
-* A blink by itself doesn't wiggle the bumper. Only bouncing off it does, the same as before.
-* Bouncing off a bumper while it's blinking by itself starts the usual wiggle and blink straight away. Its random wait starts again once the wiggle is over and its eyes open.
-* For anyone working with the enemy code: `grinder.idleblinkwait` is the time left before a bumper blinks by itself, and `grinder.idleblink` is the time its eyes have left shut while it does (`false` with its eyes open). The bounce's `blinktimer` works the same as before, and a blink by itself doesn't change what a bounce does.
-
-#### 🌐 New Languages
-
-The game has six new languages: **French** (Français), **German** (Deutsch), **Italian** (Italiano), **Finnish** (Suomi), **Polish** (Polski) and **Dutch** (Nederlands). Pick them in the language menu, the same as the others.
-
-* Each one has every string English has: the menus, the Course Maker, the pause menu, accessibility and its descriptions, the custom HUD tab, Utils and the loading overlays, including the new "saving map..." overlay.
-* They're written in lower case like English, and only the strings English writes in capitals use them.
-* Labels are kept short so they fit where the English ones do. Lines of text split over several lines are no wider than the English lines, apart from a few characters.
-* The game's font has no ż, so Polish writes it as z ("może" shows as "moze"). Every other letter these languages use is in the font.
-* The new files are `french.json`, `german.json`, `italian.json`, `finnish.json`, `polish.json` and `dutch.json` in `languages`, and `names.json` has their names.
-* The "Refreshed ... data" notices, "Could not save map!" and other notices that are in English in every language stay in English in these too.
-
-#### 🎶 Music Priority
-
-The music priority (see the Initial Release and v1.4.0) has two new themes, and music changers are part of it now. From the top:
-
-1. Mega Mushroom
-2. Starman
-3. DK Hammer
-4. Swimwing
-5. P-Switch
-6. Music changers, while one is on
-7. The course's music
-
-* Only the highest one that's going plays. Once it's over, the next one down takes over, so a swimwing picked up during a star plays its theme once the star runs out, if it hasn't run out first.
-* A theme that's taken over by one above it starts again from its intro when it comes back.
-* Without its song, a theme is skipped, so the next one down plays instead.
-* **Music changers:** a music changer that's switched on no longer cuts off a powerup or P-Switch theme. It waits, and its song starts once every theme above it is over. Switching it off while a theme is playing leaves the theme alone. Before, switching a music changer on stopped whatever theme was playing, and the theme didn't come back until something else checked the music.
-* When every theme is over, the music changer that's on plays its song again, or the course's music if none is on. This also goes for the end of the low time sound: before, the course's music came back even while a music changer was on.
-* A theme starting stops a music changer's song too. Before, the star, P-Switch and Mega Mushroom themes played on top of it.
-* The in-game tip about the music priority lists the new order.
-
-### ✨ Improvements
-
-#### 🌐 Separate Language Keys
-
-A few words in the language files were used in more than one place, with a different meaning in each. Changing one changed all of them: setting `"custom"` to `"data"` renamed the Course Maker's **Custom** tab, but also the **custom** button in its **Tiles** tab. Each of those places now has a key of its own, so a language can word them differently.
-
-| New key | What it's for | The key it used to share | What still uses that key |
-|---|---|---|---|
-| `editor customtab tiles` | The **tiles** page in the Course Maker's **Custom** tab | `tiles` | The **Tiles** tab |
-| `editor tilestab custom` | The **custom** button in the Course Maker's **Tiles** tab | `custom` | The **Custom** tab |
-| `editor animations save` | **save** in the **Animations** tab | `save` | **save** at the bottom of the Course Maker, which saves the course |
-| `editor tools portal gun` | The **Tools** tab's **portal gun** tool, and its name at the bottom of the screen while it's picked | `portal gun` | The course's **portal gun** setting in the **Main** tab |
-| `reset warning reset` | **reset** in the **Reset All Settings** warning | `reset` | **reset** in the **Custom** tab, which resets a custom image |
-| `a11ycat physics` | The accessibility **physics:** category | `physics:` | The mappack's **physics:** setting |
-| `a11ycat camera` | The accessibility **camera:** category | `camera:` | The mappack's **camera:** setting |
-| `a11ycat controls` | The accessibility **controls:** category | `controls:` | **controls:** in the pause menu and the controls popup |
-| `a11y hud outline` | The accessibility **hud outline** setting | `hud outline` | The mappack's **hud outline**, in the **Custom** tab's **hud** text |
-| `customhud edit` | **edit** in the **custom hud** tab (what the formatting fields are for) | `edit` | **edit** under the time on the HUD in the Course Maker |
-| `customhud colour value` | The **value** row of the **custom hud** tab's colour, while **variable color** is ticked | `value` | The element's **value** |
-
-* Every language file has the new keys, with the same wording as the key they used to share, so nothing looks different until a language changes one of them.
-* A language file without one of the new keys (an older copy in the save folder, say) uses its own wording of the key it used to share, the same as before, instead of English. Once it has the new key, that place goes by it.
-* Words that mean the same thing everywhere still share one key: **open folder**, **refresh data**, **back**, **yes**, **no**, **cancel** and the rest.
-* Esperanto has no wording for **reset**, so the **Reset All Settings** warning shows it in English there, the same as before.
-
-### ✨ Improvements
-
-#### ⏸️ Pause Menu Layout
-
-Both columns of the pause menu (everything but the buttons at the bottom) now move up or down to sit in the middle of the room the buttons leave them, and the right column's middle is level with the left column's. Before, both always stayed at the top of the pause box, so with only **accessibility** under them there was a big gap at the bottom, and with **respawn at previous death** and **start over** stacked there was barely any room. The right column also started higher than the left one, since it's taller.
-
-* The room goes from the top of the pause box to the top of the highest button under the columns: the bottom row (**accessibility**, and **skip course** beside it), then **respawn at previous death** and **start over** when they're on offer. The more buttons are stacked there, the higher the columns go.
-* Each column is centred on the middle of that room on its own, so their middles are at the same height (to the nearest pixel), whichever one is taller.
-* With only the bottom row, the left column moves down by about 6 pixels and the right one by about 22. With both stacked buttons, the left column moves up by about 11 and the right one down by about 5.
-* Neither column goes closer than 4 pixels to the top of the pause box (`PAUSEMENU_TOPGAP` in `game.lua`). If the taller one would, the shared middle goes down until it fits, so the middles stay level.
-* Everything in a column moves together: the left column's options, their **>** and the volume slider, and the right column's labels, their **>**, slider, dropdowns and checkbox.
-* The buttons at the bottom stay where they are, and so does the accessibility page.
-* A greyed out button still counts, since it's still there. Only whether it's on offer matters, so the columns don't move while the pause menu slides to the accessibility page and back.
-* For anyone working with the pause menu code:
-  * `pausemenu_offsety()` is gone. `pausemenu_boxoffsety()` is what it used to be (how far everything moves with the centred box), and the accessibility page goes by it alone. `pausemenu_leftoffsety()` and `pausemenu_rightoffsety()` are how far each column of the pause menu's own page moves: `pausemenu_boxoffsety()` plus that column's shift. In `game.lua`, put a left column position through `lefty(y)` and a right column one through `righty(y)` (they replace `pausey(y)`), so a new row moves with its column.
-  * `pausemenu_columnshifts()` gives both shifts. It centres each column between the top of the box and `pausemenu_buttonstop()` in `accessibility.lua`, the top of the highest button that's on offer. A stacked button that hasn't been made yet counts as one line tall. The left column runs from its first option to its last line (`pausemenu_leftbottom`), and the right column from `PAUSERIGHT.controls.labely` to `PAUSERIGHT.bottom`, the bottom of its last widget.
-  * The left column's layout is `PAUSELEFT` (`y`, `gap` and `linegap`). `pausemenu_optiony(i)` gives option `i`'s y, and `pausemenu_optionlines(i)` its lines: the label (**stop testing course**, **restart** or **suspend** in place of **save game**, the same as before) and its second line. The draw code and the measuring both use them.
-
-#### 🧊 No Liquid Glass
-
-A new nitpick, `noliquidglass`, turns the liquid glass opaque. **Generate Nitpicks File** adds it to an existing file.
-
-* Every glass panel (buttons, checkboxes, dropdowns, text inputs, sliders, scrollbars, right-click menus, popup boxes like the pause menu, notices, and the Course Maker's background) is drawn as a solid pane with the same rounded corners.
-* Nothing is blurred: not what's behind a panel, and not the screen behind the pause menu. The game never draws the frame on a canvas for the glass to read either, the same as flat glass quality.
-* The shine is gone: no lit rim along the edge, no highlight on its curve, no sheen from the top and no glow along the inside of the edge. The soft shadow under a panel is gone too.
-* A pane is black, fully opaque. An element with a colour of its own keeps it, fully opaque too, so the red **save** button stays red, the open mappack menu tab stays white and the colour swatches keep their colours.
-* Instead of the lit rim, each pane has a flat outline a game pixel wide, in the colour and strength the rim had, so a black button still shows on the black pane behind it. **Increase contrast** (accessibility) makes it stronger, the same as the rim.
-* Highlights and dividers drawn on a panel (a dropdown's hovered option, a slider's rim over its colours...) keep their own see-through colour, without an outline.
-* Everything still moves the same: elements lean towards the mouse, grow when hovered (or selected with the keys), squash when pressed and wobble back with a jelly. Dropdowns, right-click menus and popups still pop in and out. **Reduce motion** works as before.
-* What counts as hovering an element still goes by its shape as it's drawn.
-* It works from a mappack's own `nitpicks.json` too, while that mappack is open.
-* **Reduce transparency** (accessibility) is this nitpick as a setting now, and does exactly the same. Like **Smooth camera**, it starts as the nitpick the first time the game starts. From then on, the setting decides, and **Reset All Settings** takes it from the nitpick again. A mappack's own `nitpicks.json` with `noliquidglass` in it decides while that mappack is open. Before, reduce transparency only took the blur away and made panels nearly solid in their own see-through colour, keeping the rim and shine.
-* Toggling **Reduce transparency** or **Increase contrast** now eases the glass from how it was to how it is, with `ease_out_quad` over 0.25 seconds (`guiglass.fadetime` in `guiglass.lua`), instead of switching straight away.
-  * Reduce transparency fades the glass out while the opaque pane fades in over it (and back), and the blur behind the pause menu fades with it. The glass only stops reading what's behind it once the opaque pane is all the way in.
-  * Increase contrast eases every part of it together: the panels' tint and opacity, their rims' colour and strength, the highlights, and the brighter grey text.
-  * Toggling one again partway through eases back from wherever it got to, without jumping. The first time the glass is drawn, it shows as it is straight away. A mappack's `nitpicks.json` changing it eases the same way as the toggle.
-  * It's real time, so it eases while the game is paused too.
-* For anyone working with the GUI code: the nitpick and the setting both set `NoLiquidGlass` (`reducetransparency` is in `FROMNITPICKS` in `accessibility.lua`, with `noliquidglass` as its nitpick name). `guiglass.opaque()` and `guiglass.contrast()` give how far reduce transparency and increase contrast have eased in, from 0 to 1. `guiglass.mode()` gives `"flat"` once `guiglass.opaque()` is 1. `guiglass.panel` draws the glass at `1 - guiglass.opaque()` of its opacity, then `opaquepane` (the plain pane and its outline, with `love.graphics.rectangle`) at `guiglass.opaque()`, and leaves the glass out entirely once it's 1. Every glass element goes through `guiglass.panel`, so a new one is covered without anything else. `accessibility_contrasttext()` brightens grey text by `guiglass.contrast()`.
-
-#### 🔍 Selected Buttons Grow
-
-The title screen's buttons (**continue game**, **player game**, **level editor**, **select mappack**, **options** and **utils**) and the mappack frames in the mappack menu's **local**, **dlc** and **minigames** lists now grow when they're selected with the keys or a controller, the same as when the mouse is on them. Before, only the mouse made them grow: picking one with Up and Down only made it look hovered.
-
-* It grows by the same amount (1.03 times its size) and eases there the same way as under the mouse.
-* It doesn't lean, since there's no mouse to lean towards. With the mouse on it as well, it leans towards the mouse as before.
-* Moving the selection makes the last one shrink back as the new one grows.
-* With **Reduce motion** (accessibility), nothing grows, the same as with the mouse.
-* For anyone working with the GUI code: a button with `forcehoverscale` set grows while `forcehover` is on (and `nohover` is off), through `forcescale` in `guiglass.push`'s options, which grows an element to its `hoverscale` without the lean towards the mouse. `titlemenubuttons_layout()` sets it on the title screen's buttons, and `mappackgui_frame` on every mappack frame. Set it on any other button picked with the keys to make it grow too.
-
-### 🐛 Bug Fixes
-
-* Changing a word in a language file now only changes it where it means that thing. Before, a few places looked up the same key for different things, so changing one changed the others too. For example, setting `"custom"` to `"data"` renamed the Course Maker's **Custom** tab, but also any custom enemy category called `custom` in the **Tiles** tab.
-  * Custom enemy categories (the mappack's enemy folders, or `editorcategory`) are now shown exactly as they're named, and never translated. Before, a category whose name was also a key (`custom`, `enemies`, `items`...) showed that key's translation.
-  * The **Tiles** tab's built-in entity categories have keys of their own: `"entity category level markers"`, `"entity category platforming elements"`, `"entity category items"`, `"entity category enemies"`, `"entity category i/o objects"`, `"entity category gates"`, `"entity category portal elements"` and `"entity category custom enemies"`. The **Custom** tab's **enemies** button keeps `"enemies"`.
-  * The Font Renderer's **align** dropdown uses `"align left"`, `"align center"` and `"align right"`. Before, it used `"left"` and `"right"`, the controls' names, so Better English's alignment read **← left** and **→ right**. It now reads **left**, **centre** and **right**, while its controls keep their arrows.
-  * The Mappack Creator's tabs use `"mappack creator general"`, `"mappack creator worlds"`, `"mappack creator hud"`, `"mappack creator text"`, `"mappack creator course"` and `"mappack creator create"`. Before, its **hud** and **text** tabs used the same keys as the Course Maker's **hud** and **text** tabs.
-  * The Mappack Creator's ending colour uses `"ending colour:"`. The skins tab keeps `"colour:"` for a player's colourable.
-  * The Mappack Creator's dropdown options have keys of their own: `"camera default"`, `"camera centered"` and `"camera forward only"` for the camera, and `"portal gun normal"`, `"portal gun none"`, `"portal gun 1 only"`, `"portal gun 2 only"` and `"portal gun gel"` for the portal gun. The colour names stay as they are, since they mean the same colour everywhere.
-  * The Mappack Creator's "none" under **subzones per course** (with **do not create subzones** ticked) uses `"no subzones"`.
-  * Jumping Juggle Jamboree's **wind mode** shows `"wind none"` for **none**. A minigame's dropdown entries are only translated through their own keys now, so a Rival Rumble Royale song whose name is also a key (a `custom.ogg`, say) shows its own name.
-  * Every language file has the new keys, worded the same way as the key each place used before, so nothing reads differently until a language changes them. The keys nothing uses any more are gone: `"level markers"`, `"platforming elements"`, `"items"`, `"i/o objects"`, `"gates"`, `"portal elements"`, `"custom enemies"`, `"general"`, `"worlds"`, `"course"`, `"create"`, `"center"`, `"centered"`, `"forward only"`, `"default"`, `"normal"`, `"none"`, `"1 only"`, `"2 only"` and `"gel"`.
-  * Places that show the same thing still share a key, like **open folder**, **refresh data**, **yes**, **no** and **cancel**, or the mappack's **author:**, **lives:**, **physics:** and **camera:** in both the Course Maker and the Mappack Creator.
-  * A language file without the new keys (an older copy in the save folder, say) shows them in English.
-  * For anyone working with the text code: in `main.lua`, each built-in entry of `entitiesform` has a `textkey`, and the **Tiles** tab draws `TEXT[form.textkey]`, or the category's name as it is without one. In `utilsmenu.lua`, `mpdropdown`'s `translate` can be a text that goes in front of every option to make its key (`"camera "`), `ui.mptabname(name)` gives a Mappack Creator tab's name and `ui.FR_ALIGNKEYS` holds the align keys. In `minigames.lua`, a dropdown option's `display` lists its entries' keys, and entries without one are shown as they are. Give a new place its own key whenever the word could mean something else somewhere else.
-* With **Continue subzone music** on, going into a subzone while the Mega Mushroom theme was playing no longer leaves the subzone silent. The theme stopped, since the Mega Mushroom doesn't carry over, but the course's music didn't start. The same goes for the new swimwing and DK hammer themes.
-* Saving a big map in the Course Maker no longer closes the game. Before, the game could stop responding for a long time while it saved, then close without an error, and the map wasn't saved.
-  * The map's tiles were put together by adding each one to the end of one long piece of text, which copied all the text so far every time. On a big map, that meant copying megabytes of text tens of thousands of times, which took a long time and used enough memory to close the game.
-  * Now each tile's text is kept in a list, and the list is joined once at the end. The file it writes is exactly the same as before.
-  * A map with 20,000 tiles or more (`savemapoverlaytiles` in `variables.lua`) is saved in the background, the same way the other loading work is (see **Background Loading** under v1.4.0). The screen fades to black and shows a "saving map..." overlay ("saving course..." in Better English) while it saves, so the window keeps responding however long it takes. Smaller maps save straight away, without the overlay, the same as before.
-  * Everything that saves the map waits for the save to finish before it carries on: **save level**, Ctrl+S, testing a course, going through a pipe into a sub-area or a warp zone in the Course Maker, and saving before going back to the menu or loading another map.
-  * If there still isn't enough memory to save the map, a red "Could not save map!" notice says so, and the map file that was already there stays as it was.
-  * The overlay is translated into every language the game has.
-  * For anyone working with the editor code: `savemap` builds the map's text in the table `parts` and joins it with `table.concat` in a `pcall`. It runs `overlayyield()` on every tile, which does nothing unless the overlay is showing.
-* **refresh data** in the Course Maker's **custom hud** tab now fades the screen to black before its "refreshing custom hud data..." overlay, the same as every other **refresh data** button. Before, the overlay showed straight away over the Course Maker, without the fade, even though v1.6.0 said it faded.
-  * For anyone working with the overlay code: `"refreshing custom hud data..."` is in `warpfadetexts` in `variables.lua` now. Any new overlay text that should fade first needs to go there too.
-* The mappack menu now lists the same mappacks as Mari0 AE. Before, mappacks in the `mappacks` folder could go missing from the **local** tab, even though Mari0 AE showed them fine.
-  * `options.txt` only has `modmappacks` in it when the mappack folder (in the misc. tab) is set to `alesans_entities/mappacks`. Without it, Mari0 AE reads the folder as `mappacks`. Legendary Edition started on `alesans_entities/mappacks` and only changed it when `modmappacks` was there, so a file without it stayed on `alesans_entities/mappacks`. The mappacks in `mappacks` were never looked at.
-  * This happened whenever Mari0 AE had saved `options.txt` with the `mappacks` folder picked, and every time Legendary Edition started after you picked `mappacks` yourself. Picking it in the misc. tab only lasted until the game was closed.
-  * Now an `options.txt` without `modmappacks` means the `mappacks` folder, the same as in Mari0 AE. The mappack it was on stays selected, and its saves are read from `saves` again.
-  * `alesans_entities/mappacks` is still the folder on a first start, before there's any `options.txt`.
-  * For anyone working with the settings code: `loadconfig` sets `mappackfolder` to `"mappacks"` and `savesfolder` to `"saves"` as soon as it has a file to read, and `modmappacks` changes them to the `alesans_entities` ones. `saveconfig` writes `modmappacks` before `mappack`, so the folder is right by the time the selected mappack is checked. `defaultconfig` still sets `alesans_entities/mappacks`, but that only stays when there's no file.
-
-### For anyone working with the music code
-
-* `music.special` has `swimwing` and `dkhammer`, with `-fast`, `-intro` and `-fastintro`. Unlike `pbutton` and `megamushroom`, they don't set a `<name>sound`, since they aren't sounds.
-* `music:loadspecial(name, file)` now does nothing when `file` isn't there, apart from taking away the last folder's versions. Before, a missing file crashed.
-* `swimwingactive()` and `dkhammeractive()` say whether a theme should be playing: a living player has the swimwing or DK hammer with more than `mariostarrunout` seconds of it left, and its song is loaded. Both are `false` in Rival Rumble Royale with **None** picked as the battle music, the same as `starmusicactive()`.
-* `prioritythemes` (local to `game.lua`) lists the themes in order, each with its name and the function that says whether it's going. `topprioritytheme()` gives the name of the one that should be playing, or `nil`. Add a theme to the list to give it a place in the priority.
-* `updatemusicpriority()` goes through `prioritythemes`: it stops every theme but the top one, then plays the top one with `playprioritytrack`. With none going, it plays the music changer that's on (`playmusictrack`), or the course's music (`playmusic`), when a theme was just stopped or nothing is playing.
-* `activemusicchanger()` gives the music changer that's switched on, or `nil`.
-* `stopmusic()` also stops the swimwing and DK hammer themes, and the song of every music changer that's on. The music changer stays on.
-* `musicchanger:play()` switches the music changer on, but only plays its song while `topprioritytheme()` is `nil`. `musicchanger:stop()` only plays the course's music then too.
-* The P-Switch checks `topprioritytheme()` when it's pressed, so every theme above it keeps playing.
-* The swimwing and DK hammer run `updatemusicpriority()` when they're picked up (in `smbsitem:action`), when they reach their last `mariostarrunout` seconds and when they run out (both in `mario:update`), unless the course is finished. `mario.swimwing` and `mario.dkhammer` count down from `mariostarduration`.
-
-### For anyone working with the player code
-
-* `hasstarpower(p)` says whether player `p` is invincible the way a star makes them: `p.starred`, or `p.dkhammer` is still counting down. Every check that used to look at `starred` for invincibility or star kills now uses it: the star logic in `mario:floorcollide`, `mario:rightcollide`, `mario:leftcollide` and `mario:ceilcollide`, the spike, muncher, lava and clear pipe checks, `mario:turretshot`, `mario:addstarcombo`, and `turret.lua`, `cheepcheep.lua`, `poisonmush.lua`, `icicle.lua`, `grinder.lua` and `risingwater.lua`. It's a global function, so enemy files can use it without a player method.
-* Checks that are about the star itself still use `starred`: its colours, the star theme, the reduce flashing glow, bunny ear colours and lighting up dark courses.
-
-### For anyone working with the language code
-
-* `TEXT_SPLITKEYS` (in `languages.lua`) lists every split key with the key it used to share, like `["editor tilestab custom"] = "custom"`. `set_language` gives a split key the language's wording of the old key when the language's file doesn't have the split key.
-* Give a word its own key when a new place uses it with a different meaning, and add it to `TEXT_SPLITKEYS` with the key it would otherwise share, so older language files keep their wording. Reuse a key only when it means the same thing in both places.
-
-## v1.7.1
-
-### 🐛 Bug Fixes
-
-* Fixed an issue with Glados's "Well, you found me. Congratulations. Was it worth it?" sound looping constantly.
-
-## v1.7.0
-
-### 🧩 New Features
-
-#### 🔘 Title Screen Buttons
-
-The title screen's menu items (**continue game**, **player game**, **level editor**, **select mappack**, **options** and **utils**) are now buttons, in the same places as before. They're liquid glass like every other button: they lean towards the mouse, and squash and wobble with a jelly when pressed.
-
-* The selected item looks hovered, whether it was picked with the keys or the mouse. It replaces the arrow that used to point at it.
-* **Player game**'s button shows the player count in front of its text (**1 player game**).
-* The arrows that used to sit either side of the number are now **←** and **→** buttons, 2 pixels either side of **player game**'s button, liquid glass like the rest.
-  * **←** takes a player away. At 1 player it opens online play, the same as Left.
-  * **→** adds a player, up to 4. At 4 players it shrinks into its middle and fades out, and it grows and fades back in once there's room for another player. Both ease out (`ease_out_quad`) over 0.25 seconds (`TITLEMENU_ARROWTIME`), and a change partway through turns around from where it is instead of jumping. While it's gone, it can't be pressed. With **Reduce motion** (accessibility), it only fades.
-  * Hovering either one selects **player game**, and clicking one keeps it selected.
-* Left and Right (or A and D) only change the player count while **player game** is selected. Before, they changed it whichever item was selected. Left on 1 player still opens online play, also only from **player game**. Left and Right do exactly what **←** and **→** do.
-* Hovering a button selects it. Pressing it runs it straight away, the same as the mappack menu's tabs, instead of when the mouse button comes up.
-* Pressing a button that opens something squashes it and wobbles it back straight away, while the screen fades out for the load, and it's back at rest once the load is done. This goes for the title screen's buttons and the mappack menu's mappack frames.
-  * It counts as let go as soon as it's pressed, since the mouse button coming up isn't seen while something loads.
-  * Once the menu has moved on (to the game, the Course Maker, the mappack menu, the title screen...), the button is put back to rest, so it doesn't wobble the next time that menu shows. A press that doesn't open anything (the new game warning, say) wobbles back as usual.
-  * Without a fade (`disabletransitions`, or a mappack with **Skip trans.**), there's nothing to see it on before the load, but it's still back at rest afterwards.
-* Clicking an item now does exactly what Enter does. Before, clicking **level editor** skipped the language prompt and didn't read the animations and maps again, and clicking **options** skipped the language prompt.
-* While the new game warning, the world selection popup or the language menu is open, the buttons can't be hovered.
-* With the `disablemouseinmainmenu` nitpick, only the selected button looks hovered, since the mouse doesn't pick items.
-
-For anyone working with the menu code:
-
-* `TITLEMENU_KEYS` holds each item's text key, by its place (0 continue game to 5 utils), and `titlemenubuttons` its button. `titlemenubuttons_layout()` makes the buttons the first time and keeps their text, size and place up to date every frame, since the language and the player count can change.
-* `titlemenubuttons_draw()`, `titlemenubuttons_click(x, y, button)` and `titlemenubuttons_unclick(x, y)` run the buttons. `titlemenu_shown(i)` says whether item `i` is on the menu (continue game is only there with a save to continue).
-* `titlemenu_activate(i)` is what pressing item `i` does, with Enter or a click.
-* `titlemenubuttons_click` and `mappackgui_mousepressed` press their buttons themselves, instead of with `button:click`, which only squashes a button after its function has run, and that's after the load. They run `guiglass.press` and `guiglass.release` first, then the button's action, then put the button's `guiglass.state` back to rest if the menu moved on.
-* `titlemenuarrows` holds the player count's buttons (`left` and `right`), placed by `titlemenubuttons_layout()` and drawn, clicked and let go with the other buttons. `titlemenu_playersleft()` and `titlemenu_playersright()` are what they do, and what Left and Right do on **player game**.
-* The menu no longer draws `playerselectarrowimg`, though it's still loaded with the other graphics.
-
-#### 🌐 Better English
-
-Better English (`betterenglish.json`) has been made again from scratch, starting from a copy of English, so every string it has now matches English's keys exactly. It reads less like English than before, in British English and with Super Mario Maker's names for things.
-
-* Every "level" is now a "course": **save course**, **new course**, **course markers**, **course screen**, "loading course...", **stop testing course**, **skip course after ... deaths**, and the descriptions of the skip settings.
-* Maps are courses too: the **courses** tab, "Course saved!", "refreshing course data..." and **reset included courses**.
-* Super Mario Maker's names:
-  * The level editor is the **course maker**, in the main menu, the DLC tip and the loading and returning notices.
-  * Subzones are **sub-areas**, in the Mappack Creator and **continue sub-area music**.
-  * The editor's palette uses **terrain** (tiles), **parts** (entities) and **gizmos** (platforming elements), and the selection hints say **part selection**.
-  * The spriteset is the course's **theme**.
-  * Testing a course is **test play**, **quick play** and "test playing...".
-  * A starman is a **super star**, in the reduce flashing description.
-* British spelling: colour (**co-op portal 1 colour:**, **background colour**, **variable colour**), centre, centred, grey, unzip and **high scores**. "config.json has no colors list" keeps `colors`, since it's the name of the key in that file.
-* Words that ran together are split up: **bullet time**, **player collision**, **time limit**, **scroll factor** and **warp zone text**. The new mappack description's "withthis" is fixed.
-* Many messages are worded in a more relaxed way, for example:
-  * The main menu's **continue**, **choose mappack**, **choose a world**, and "starting afresh will / wipe your existing save!".
-  * The reset warnings: "are you absolutely sure?", "final warning!", "really reset it all?" and "there's no going back!".
-  * The pause menu's **carry on**, "exit to the menu?", "exit to the desktop?", "save? this replaces / your last save." and "progress saved!".
-  * The Course Maker's "anything unsaved will be lost!", "don't forget to save / the course you're on!" and the tips in the **Custom** tabs.
-  * Utils' "all done!", "mappack made!", "hang on, it's not done yet!" and "utils ran into a problem".
-  * **Never skip automatically** is **never skip by itself**.
-* The controls have new names, with arrows:
-
-  | Control | English | Better English |
-  |---|---|---|
-  | left | left | ← left |
-  | right | right | → right |
-  | up | up | ↑ climb |
-  | down | down | ↓ duck |
-  | run | run | dash / throw |
-  | jump | jump | leap / paddle |
-  | reload | reload | close portals |
-  | use | use | carry / use |
-  | pause | pause | pause menu |
-  | aimx | aimx | aim ←→ |
-  | aimy | aimy | aim ↑↓ |
-  | portal1 | portal1 | portal 1 |
-  | portal2 | portal2 | portal 2 |
-
-  * The binding prompts say "press a key for '...'", "push stick →" and "push stick ↓".
-  * Left and right keep their words next to the arrows, since the Font Renderer's **align** dropdown uses the same two strings. It reads **← left**, **centre** and **→ right** in Better English.
-* English (`english.json`) hasn't changed, and neither has Better English's name in `names.json`.
-
-### ✨ Improvements
-
-* Raccoon Luigi's and Tanooki Luigi's tails now match Mario's. Before, Luigi had a longer, straight tail in brown and orange stripes. Now every frame has Mario's shorter, curled tail, with the same red fill, orange stripes and brown outline, in the same pose for each frame. It's coloured the same way as Mario's too, so it takes the first colourable's colour.
-  * The tail is placed against Luigi's own body, which is taller than Mario's, so it still joins up with his back in every frame.
-  * Frames where Mario's tail can't be seen (standing facing forwards, for example) don't show Luigi's either.
-* Tanooki Luigi's whole suit now matches Tanooki Mario's, in every frame and every gun pose. Before, Luigi's suit had no brown in it, orange hands and shoes, a plain front and his old striped tail.
-  * The hood has Mario's shape, ears and outline around the face, and Luigi's eyes and moustache stay brown, the same as Mario's.
-  * The body has Mario's brown lines down the front and orange belly, the shoes stay brown, and the tail is the same as Mario's.
-  * Each part of Luigi is matched to the same part of Mario, row by row, so the suit fits Luigi's own height: his longer chin and body get the suit from the matching part of Mario's.
-  * Luigi's arms, legs and body keep exactly the shape they have in his raccoon sprites. Only the hood is allowed to grow past his outline, the same way it does on Mario.
-* Raccoon, Tanooki and Cape Luigi's arms while running at full speed now match Mario's. Before, Luigi held his arms lower, by his chest, with his hands further out. Now they're spread out at his shoulders, the same as Mario's, in every gun pose.
-* Raccoon and Tanooki Luigi's arms while flying now match Mario's too. In those frames, everything under Luigi's collar (his arms, body, legs and tail) now matches Mario's, so the arms and tail sit the same way they do on Mario. His head is still his own.
-* Cape Luigi's flying frames already matched Mario's, so they haven't changed.
-* Raccoon, Tanooki and Cape Luigi now aim the portal gun during the spin attack, the same way Mario does. Before, Luigi's spin attack frames looked the same in every gun pose. Now, in the front, side and back frames, he holds the gun up, up and out, straight out or down, with his hand and sleeve in the same places as Mario's. The rest of Luigi's body in those frames hasn't changed.
-* Of Luigi's sprites, only `raccoonanimations.png`, `tanookianimations.png` and `capeanimations.png` in `alesans_entities/characters/luigi` changed. Their sizes and frame layout are the same as before, so Luigi's `config.json` doesn't need any changes.
-
-### 🐛 Bug Fixes
-
-* Spin attacking with the cape while wearing any hat but the standard one (hat 1) no longer draws the hat facing the wrong way. On the spin frame where the player turns to face the other way, only the standard hat was turned with them, so every other hat kept facing the way the player was walking, back to front on their head. Now every hat turns with the player on that frame.
-  * For anyone working with the player drawing code: in `game.lua`, the spin check that flips `dirscale` (`v.spinanimationtimer < raccoonspintime and v.spinframez == 2`) was inside the `currenthat == 1` branch of the hat loop. It now runs after that branch, for every hat. The raccoon hat's `raccoonhatspinoffsetX` is still only added for the standard hat, since that's the only hat drawn in raccoon form.
-
-## v1.6.1
-
-### ✨ Improvements
-
-* Fixed Tanooki Luigi's fire sprite.
-
 ## v1.6.0
 
 ### 🧩 New Features
@@ -742,8 +409,6 @@ A mappack can now have its own HUD. It's set up in `hudlayout.json`, in the mapp
 
 * Without `hudlayout.json` (or with one that has no elements), the default HUD shows, the same as before.
 * By default the custom HUD takes the place of **all** of the default HUD: the name, score, coins, world and time, the multiplayer HUD (every player's lives, health, keys and knockouts along the top), and the collectables, keys, health and neurotoxin timer down the left side. Nothing from the default HUD is drawn under it.
-  * Before this, the collectables, keys, health and the neurotoxin timer still showed under the custom HUD unless the layout also had `"hideextras": true`.
-  * Before this, the multiplayer HUD was still drawn under the custom HUD in multiplayer, on top of whatever the custom HUD put there.
 * The custom HUD follows everything the default HUD does: **hud visible**, **hud outline** (and **HUD outline** in accessibility), splitscreen and the levelscreen. It's also behind the main menu while the mappack is selected.
 * The daily challenge and the minigames always use their own HUD.
 * A `hudlayout.json` or `hud/quads.json` with an error in it shows a red notice instead of crashing. A broken `hudlayout.json` uses the default HUD, and a broken `quads.json` draws every picture whole.
@@ -794,7 +459,6 @@ It can be written in three ways:
   * An animation number, as `"<animnumber=name>"`: the number the mappack's animations keep under that name (with their **set number** action). The name can have anything in it except `<` and `>`, and `animnumber` can be in any capitals. A number that isn't set yet counts as not existing, so `default` shows.
   * In a text of its own (a `"string"` value that isn't a variable, or **auto** with a tag in it), everything is shown as it's written, except that every `<var=key>` in it is replaced by that variable's value, and every `<animnumber=name>` by that animation number, with the element's `mindigits`, `maxdigits` and `round` on their numbers. A variable that doesn't exist shows nothing, and an animation number that isn't set yet shows `0`. `"coins: <animnumber=coins>, lives: <var=mariolives[1]>"` shows `coins: 12, lives: 4`. Any other `<...=...>` is left as it is.
   * Variables are only read. Functions are never called, and a key that leads to one counts as not existing.
-  * Before this, a value was always a variable key unless the type was `"image"` (or the old `"text"`), so a plain `"chocolate"` looked for a variable called `chocolate`, found none, and showed nothing. Plain values in older layouts aren't turned into tags when they load: a layout with `"value": "marioscore"` now shows `marioscore`. Put it in a tag, `"<var=marioscore>"`, for the score. Keys written as a list (`["mariolives", 1]`) still work, since they can't be anything else.
 * `valueoffset`: changes a number before it's rounded and shown. It only works on numbers: in a table it's done to every number in it. With the `"string"` or `"image"` type, or `tostring`, it concats instead (see **Concat** below).
   * A number adds itself: `"valueoffset": 2.5` adds 2.5, and `-1` takes 1 away.
   * A method and an amount, in a list: `["add", 2.5]`, `["subtract", 1]`, `["multiply", 2]`, `["divide", 4]`, `["mod", 10]` (the remainder after dividing by 10), `["pow", 2]` (to the power of 2), `["min", 99]` (99 at most) and `["max", 0]` (0 at least). The amount can come first too: `[2, "multiply"]`.
@@ -809,7 +473,6 @@ It can be written in three ways:
     * A concat's text can have a colour of its own: `{"text": "...", "color": [255, 0, 0]}`, written the same way as the element's `color` (see **Colours** below). Without one, it's in the element's colour.
     * Concats are done one after another, the same as number offsets, so a later `"start"` goes in front of an earlier one.
     * In a concat's text, a tag's number gets the element's digits and rounding, the same as the value, a table the way the `"table"` type shows it, and text as it is. A variable that doesn't exist, or is `false`, puts in nothing, and an animation number that isn't set yet puts in `0`.
-    * Earlier v1.6.0 layouts could have a variable key in place of the text: `["concat", "playername", "end"]` or `["concat", ["mariolives", 1], "end"]`. Those still work, and the Course Maker shows them as `<var=...>` tags, so the next save writes them as text.
     * Unlike number offsets, concats are done to `default` too, when it shows and isn't empty: on `<var=playername>` with a `default` of `"none"`, `["concat", {"text": "<var=marioworld>"}, "start"]` shows `3none` while there's no player name. A number `default` gets its digits and rounding first, the same as the value. An empty `default` (`""`) stays empty.
     * `["concat", ...]` is always one offset, so a single concat can be written on its own.
     * Number offsets and concats can both be in the same list. Only the concats are used while the value is a string (the `"string"` type or `tostring`) or an image, and only the number offsets otherwise.
@@ -827,14 +490,8 @@ It can be written in three ways:
   * Any other value is a text of its own. A name that a picture has is `"image"`: a picture in the mappack's `hud` folder with `localasset`, or in the game's graphics without it. Anything else is `"string"`, shown as it's written (with any `<var=...>` and `<animnumber=...>` tags in it filled in: `"coins: <var=mariocoincount>"` shows `coins: 5`), with `mindigits` and `maxdigits` on it when it's a plain number and its offsets as concats: `"chocolate"` shows `chocolate`.
   * With a type picked, a text value works with it too: `"5"` with `"number"` is the number 5, so its offsets and rounding work, and `"chocolate"` with `"number"` isn't a number, so `default` shows. A text with `"table"` shows nothing.
   * It's worked out again every frame, so an element can change type as its value does: a value that's a text concats, the same as the string type, and one that's a picture is drawn as one.
-  * Before this, **auto** showed `true` for `true`, and a picture's name as text. Neither is recognised now.
   * `"table"` shows every key of a table with its value, as `key:value`, each on its own line (`separator` puts something else between them, and `keyseparator` changes the `:`). Lists and tables with names work the same way: `{"coins": 5, "lives": 3}` shows `coins:5` with `lives:3` on the line under it, and the list `mariolives` (3 lives for player 1 and 5 for player 2) shows `1:3` and `2:5` on two lines. With `"separator": " "`, they're all on one line again, `1:3 2:5`. Number keys come first, smallest first, then names in alphabetical order. Only numbers, text and `true` or `false` are shown: a value that's a table of its own is left out. Numbers in it follow `mindigits`, `maxdigits`, `round` and `valueoffset` one by one.
-  * Earlier v1.6.0 layouts could use `"array"` and `"dictionary"`. Those still work: they're turned into `"table"` when the layout loads, and the next save from the Course Maker writes `"table"`. An old `"array"` now shows its keys too, like any other table.
-  * Older layouts could use `"int"` (or `"integer"`) and `"float"`. Those still work: they're turned into `"number"` when the layout loads, and the next save from the Course Maker writes `"number"`. An `"int"` rounded down by itself, so one without a `round` of its own (or with `"round": false`) gets `"round": "floor"`.
-  * There's no `"text"` type any more, since a text is just a string: a `"string"` value that isn't a variable fills in its tags, the same as `"text"` did. Earlier v1.6.0 layouts with `"text"` still work: they're turned into `"string"` when the layout loads, and the next save from the Course Maker writes `"string"`. They show the same as before, except that a fallback that's a plain number now gets the element's `mindigits` and `maxdigits` too, and any offsets left in the file (which `"text"` ignored) now concat around the text.
-  * A string's own text with tags in it can have concats now, which the text type couldn't: `"score <var=marioscore>"` with `["concat", {"text": "!"}, "end"]` shows `score 1234!`.
-* `prefix` and `suffix` are gone. Text before or after a value is a concat now (see **Concat** above), or part of a `"string"` element's own text, like `"*<var=mariocoincount>"`.
-  * An older layout's `prefix` and `suffix` (and the even older `additionalchars` and `additionalcharsatend`) are dropped when it loads, so the next save from the Course Maker leaves them out. Nothing is put in their place, so add a concat to an element that needs its text back.
+  * A string's own text with tags in it can have concats too: `"score <var=marioscore>"` with `["concat", {"text": "!"}, "end"]` shows `score 1234!`.
 * `localasset`: `true` takes the image from the mappack's `hud` folder. Otherwise it comes from the game's graphics (`graphics/SMB/` first, then `graphics/`).
 * `position`: `[x, y]` in game pixels, where 400x224 is the whole screen. They can have decimals, which show at window scales above 1. A negative x or y counts from the right or bottom of the screen, so `[-16, 16]` is 16 pixels from the right edge whatever the screen's width.
 * `mindigits`: a number with fewer digits than this is filled with 0s at the start. `2` makes 7 into `07`.
@@ -842,7 +499,6 @@ It can be written in three ways:
   * Both only count the digits before the decimal point, and both leave a minus sign where it is.
   * They work on every number the element shows: the value, a number in the tags of a `"string"` element's own text or of a concat's text (so an image with `*<var=mariocoincount>` and a `mindigits` of `2` shows `*05`), and the `default`. A tag with digits of its own in `tags` uses those instead.
   * Text that's a plain number counts too, like a `"string"` value of `"5"` or a fallback of `"5"`: with `mindigits` at `2`, it shows `05`. Only the digits change, so text like `"3.25"` keeps its decimals (`03.25`), and anything that isn't a plain number (`"5 coins"`) is shown as it is.
-  * Before this, digits did nothing on the `"string"` type, on text that's a number, or on the numbers in a concat's text.
 * `default`: shown when the value doesn't exist. A key that isn't there, or is `false` (like `mariolives` with infinite lives), counts as not existing. For images, it's the name of another image to use when the first one isn't found.
 * `round`: only for numbers.
   * `false` (or left out): no rounding.
@@ -852,20 +508,17 @@ It can be written in three ways:
   * A list, like `[5, "floor"]`: the same, rounded down. `"ceil"` and `"round"` work there too.
 * `align`: whether `position` is the element's left edge (`"left"`, the default), its middle (`"center"`) or its right edge (`"right"`). With an `anchor` (below), it lines up each line inside the text instead.
   * **Images:** without an `anchor`, it places the picture sideways the same way, so `"right"` puts the picture's right edge on `position`'s x. Up and down still go by the picture's `quadanchor` (its top, without one). An image with concats is placed as one block, picture and texts together, the same as with `anchor`. An `anchor` always wins over `align`.
-  * Before this, `align` did nothing on images, even though the Course Maker's alignment dropdown showed for them. Picking **right** left the picture's left edge on x.
 
 A few more fields, which the Course Maker keeps but doesn't show:
 
 * `anchor`: which point of the element sits on `position`, the same values as `quadanchor` below (`"topleft"`, `"center"`, `"bottomright"` and so on).
   * **Images:** which point of the picture. It overrides `quads.json`.
   * It's worked out after the element's offsets: number offsets, concats, `mindigits`, `maxdigits` and `round` are all done first, and the anchor goes by what's left to show. A `5` with `["multiply", 100]` is anchored as `500`, and a `"string"` with a concat is anchored with its concat text included.
-  * **Images with concats:** the picture and its concat texts are anchored together, as one block from the left of the `"start"` text to the right of the `"end"` text. With `"anchor": "center"` at `[100, 50]`, a 16 pixel coin with `*05` after it runs from x 80 to 120, so the whole thing is centred on 100, not just the coin. A `quadanchor` from `quads.json` works the same way when there's no `anchor`. An image without concats is placed the same as before.
-  * Before this, an image's anchor only went by the picture, and its concat texts were added around it afterwards. An image with a `"start"` concat at the default top left now starts its text on `position` instead of the picture, so it sits further right by the width of that text.
+  * **Images with concats:** the picture and its concat texts are anchored together, as one block from the left of the `"start"` text to the right of the `"end"` text. With `"anchor": "center"` at `[100, 50]`, a 16 pixel coin with `*05` after it runs from x 80 to 120, so the whole thing is centred on 100, not just the coin. A `quadanchor` from `quads.json` works the same way when there's no `anchor`. An image without concats is placed by the picture alone.
   * **Text** (every type that shows text: numbers, strings, text and tables): which point of the whole text. It's worked out from the text as it's shown, after `mindigits`, `maxdigits` and `round`, so the anchor goes by the digits that are really there. `5` with a `mindigits` of `3` is anchored as `005`, 24 pixels wide: with `"anchor": "center"` at `[100, 50]`, it's drawn from x 88 to 112, and from y 46 to 54.
   * A text with more than one line is anchored as one block, as wide as its widest line and as tall as all its lines. `align` then lines up each line inside that block. Without `align`, each line goes by the anchor's own side: left for `"topleft"`, the middle for `"center"`, right for `"bottomright"`, and so on.
-  * Without an `anchor`, a text works the same as before: its top sits on `position`'s y, and `align` places it sideways.
+  * Without an `anchor`, a text's top sits on `position`'s y, and `align` places it sideways.
   * Its group's shape, and the Course Maker's red frame, go by where the anchored text really is.
-  * Before this, `anchor` did nothing on text.
 * `color`: the element's colour (see **Colours** below). Text uses the mappack's HUD colour without one, and images are drawn as they are.
 * `imagecolor`: images only, the picture's own colour, written the same way. Without one, the picture takes the element's `color`, and without that it's drawn as it is. The picture's concat texts never take it.
 * `size`: how big text is, or how much an image is scaled. 1 by default.
@@ -894,7 +547,6 @@ A few more fields, which the Course Maker keeps but doesn't show:
   * A tag is written in `tags` with `var` or `animnumber` in lowercase and no spaces around what's in it: `<Var= mariolives[1] >` in the text uses the settings under `"<var=mariolives[1]>"`. Every use of the same tag in the element shares them.
   * A tag with settings uses only its own digits and rounding, not the element's (or, in a concat, the value's).
   * A `default` shows when the tag's value doesn't exist: a variable that isn't there, or an animation number that isn't set. Without one, a variable shows nothing and an animation number shows `0`, the same as a tag without settings.
-  * Tags don't have a `prefix` or `suffix` any more: write the text around the tag instead. An older layout's tag `prefix` and `suffix` are moved into the text when it loads, around every use of that tag (in a string's own text and in every concat's text), and taken out of the tag's settings. `"coins <var=mariocoincount>"` with a tag `prefix` of `*` becomes `"coins *<var=mariocoincount>"`, so it still shows `coins *07`. The one difference is that the moved text now shows even when the tag has nothing to show. A tag with no settings left is taken out of `tags`.
   * A tag's offsets are always number offsets.
   * A tag's `color` (see **Colours** below) goes over the colour of the text it's in: the element's, or its concat's. A tag with only a `color` still gets the element's digits and rounding (or its concat's value's), the same as a tag without settings.
 
@@ -931,9 +583,8 @@ An element's `if` decides when it's drawn. It's a list of rows, with `"and"` or 
   * A side that doesn't exist, or holds a table, is never equal to, greater than or less than anything, so only `notequal` is true for it.
 * **and and or:** `and` goes before `or`, the same as in Lua. The rows are split into groups at every `or`, and the element shows when every row of any one group passes. So `a and b or c` is `(a and b) or c`, and `a or b and c` is `a or (b and c)`. `&&` and `||` work in place of `and` and `or`.
 * **Grouping:** `"("` and `")"` tokens group rows and override the and/or precedence. For example `["(", ["<var=a>", "equal", 1], "or", ["<var=b>", "equal", 2], ")", "and", ["<var=c>", "equal", 3]]` is `(a or b) and c`. In the Course Maker each if row has **(** and **)** buttons for an open or close count (left click steps up with no upper limit; right click steps down by 1 and does nothing when the count is already 0; Ctrl+right click clears it to 0). Multiple opens or closes on one row are written as repeated `"("` / `")"` tokens.
-  * A bracket button with a count grows to show it. The open bracket's count goes on its right, so two opens read `(2`, and the close bracket's count goes on its left, so two closes read `2)`. Without a count, it's just `(` or `)`, the same as before.
+  * A bracket button with a count grows to show it. The open bracket's count goes on its right, so two opens read `(2`, and the close bracket's count goes on its left, so two closes read `2)`. Without a count, it's just `(` or `)`.
   * The open brackets share a column as wide as the widest of them, and each sits at the right of it, against its row's value field. The close brackets share one too, and each sits at the left of it, against the compare field. So a bracket grows away from its expression, the value, operator, compare, **x**, **↑** and **↓** of every row move along to make room, and the rows stay lined up. Once the counts go back down, everything moves back.
-  * Before this, the count was written after both brackets (`)2` for two closes), and the button stayed one character wide, so the count ran out of it and over the field next to it.
 * Two rows with nothing between them are joined with `and`. A single row can be the whole of `if`: `"if": ["<var=hudkeys>", "greater", 0]`.
 * A row with an empty value, or with an operator that isn't one of the above, is left out. An element without any rows is always shown.
 * `{"value": ..., "operator": ..., "compare": ...}` works as a row too. The Course Maker saves it as a list.
@@ -946,7 +597,7 @@ Each part of an element can have a colour of its own: the element itself (`color
 * Its own numbers: `[r, g, b, a]`, each from 0 to 255. Every part that's left out (or isn't a number) is 255, so `[255, 0, 0]` is solid red and `[null, 128]` is a light pink. Numbers under 0 or over 255 are kept inside that range. A colour with no numbers at all counts as no colour.
 * A variable: a whole `<var=key>` tag, like `"<var=mariocolors[1][1]>"` (player 1's first colour), or a key written as a list, `["mariocolors", 1, 1]`. Its value has to be a list of 3 or 4 numbers, `[r, g, b]` or `[r, g, b, a]` (a left out `a` is 255), and it's read every frame, so the colour changes as the variable does. A variable that isn't there, or holds anything else (a number, a text, a list of 2), counts as no colour.
 
-Without a colour of its own, each part takes the colour of what it's in: a tag takes its concat's (or the element's), a concat takes the element's, and the element takes the HUD colour (text) or none (a picture, drawn as it is). The **Low time warning** on `<var=mariotime>` only replaces the element's colour, so a tag or concat with a colour of its own keeps it. Before this, only the element had a colour, and only as `[r, g, b]` (an `a` was already read, but nothing said so).
+Without a colour of its own, each part takes the colour of what it's in: a tag takes its concat's (or the element's), a concat takes the element's, and the element takes the HUD colour (text) or none (a picture, drawn as it is). The **Low time warning** on `<var=mariotime>` only replaces the element's colour, so a tag or concat with a colour of its own keeps it.
 
 
 A text showing `<var=mariotime>` (or `<var=hudtime>`) turns red and pulses with **Low time warning** (accessibility), the same as the default HUD's timer.
@@ -974,15 +625,15 @@ Elements with the same `group` are a group. A group can have a shape behind its 
   * `"left"` keeps the shape's left side on the elements and grows it to the right, `"right"` keeps its right side on them and grows it to the left, and `"center"` grows it the same amount both ways.
   * It never moves the elements. Every element is where its own `position`, `align` and `anchor` put it, in a group or not, and the shape goes around their red frames (the same frames the Course Maker shows).
   * Without a heading, or with one no wider than the elements, it does nothing: the shape fits the elements.
-  * Before this, a `"center"` or `"right"` group moved itself and all its elements sideways, so its middle or right edge sat on the x its elements' positions gave. Elements in such a group weren't where their positions said: with right-aligned elements at the same x in a `"right"` group, for example, they could all end up somewhere else. That's gone. To line elements up, give them the same x with the same `align` or `anchor` instead.
+  * To line elements up, give them the same x with the same `align` or `anchor`.
 * `heading`: a line of text at the top of the shape, above the group's elements. It uses the HUD's colour and outline, and `<var=...>` and `<animnumber=...>` tags work in it.
-  * A heading wider than the group's elements makes the group wider, so the shape always fits it. Before, a long heading ran out past the side of the shape.
+  * A heading wider than the group's elements makes the group wider, so the shape always fits it.
   * It's measured every frame, after its tags are filled in, so the group grows and shrinks with a heading whose numbers get more digits or fewer. A heading no wider than the elements leaves the group as wide as they make it.
   * The extra width goes on the side away from the group's `anchor` (above): on the right for `"left"`, on the left for `"right"`, and half on each side for `"center"`. The elements don't move: only the shape grows around them.
-* `headinganchor`: `"left"` (the default), `"center"` or `"right"`. Where the heading sits along the top of the group's shape, inside the padding: at its left edge, in its middle, or at its right edge. It only places the heading: which way a long heading widens the shape is the group's `anchor`. So a heading can sit on the right of a group that grows to the right (`"anchor": "left"` with `"headinganchor": "right"`), for example. A layout without it works the same as before.
+* `headinganchor`: `"left"` (the default), `"center"` or `"right"`. Where the heading sits along the top of the group's shape, inside the padding: at its left edge, in its middle, or at its right edge. It only places the heading: which way a long heading widens the shape is the group's `anchor`. So a heading can sit on the right of a group that grows to the right (`"anchor": "left"` with `"headinganchor": "right"`), for example.
 * `padding`: `[w, h]`, the game pixels of room between the elements and the shape's left and right sides (`w`) and its top and bottom (`h`). A single number is both.
 * `color`: `[r, g, b]` or `[r, g, b, a]`, from 0 to 255. It's the fill of a rectangle or a rounded one (black, half see-through, by default), or the tint of the glass.
-* `animated`: `true` (the default) or `false`. Whether the shape eases and fades when its elements start or stop showing (see **Easing** below). With `false`, the shape is always exactly where its elements put it: it jumps to its new size, and appears or disappears at once, heading and all. Only `false` is written to the file, so a layout without it is animated, the same as before.
+* `animated`: `true` (the default) or `false`. Whether the shape eases and fades when its elements start or stop showing (see **Easing** below). With `false`, the shape is always exactly where its elements put it: it jumps to its new size, and appears or disappears at once, heading and all. Only `false` is written to the file, so a layout without it is animated.
 * The shape goes around every element of the group that shows, from the left of the leftmost one to the right of the rightmost (or wider, for a long heading), and from the top of the highest to the bottom of the lowest, with the heading and padding added. Elements hidden by `showif`, or with nothing to show, are left out, and a group with none showing draws nothing.
 * Shapes are drawn behind every element. To know where the elements go first, the HUD works out every element's place without drawing it, draws the shapes, then draws the elements.
 * **Easing:** when one of a group's elements starts or stops showing (its `showif` or `if` changes, or its value appears or goes away), the shape eases from where it was drawn to its new size and place, with `ease_out_quad` over 0.25 seconds (`CUSTOMHUD_GROUPEASETIME`). A group with `"animated": false` skips all of this, fading included.
@@ -1041,7 +692,7 @@ Some things the default HUD shows aren't a single variable, so they can be used 
 
 The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen**.
 
-* The dropdown at the top picks an element. Each one is listed by its place in the list and its **name**: `1 coins`, or `2 element` for one without a name. Before this, it was listed by its value (`1 <var=mariocoincount>`), so its entry changed whenever the value did, and elements with the same value looked the same. Next to it, **+** adds a new one after it, **x** deletes it, and **↑** and **↓** move it up and down the list. Elements lower in the list are drawn on top.
+* The dropdown at the top picks an element. Each one is listed by its place in the list and its **name**: `1 coins`, or `2 element` for one without a name. Next to it, **+** adds a new one after it, **x** deletes it, and **↑** and **↓** move it up and down the list. Elements lower in the list are drawn on top.
 * Holding **Ctrl** while pressing **+** duplicates the selected element instead of adding an empty one. The copy has everything the element has (its value, type, offsets, position, digits, fallback, rounding, tags, group and the rest), goes right after it in the list, and is selected, with a notice saying which element was duplicated. Without an element selected, **Ctrl** and **+** adds an empty one, the same as **+**.
 * A new element starts empty: no name, no value, no offset, **auto** type, aligned left, at (0, 0), no digits, no fallback and no rounding. It doesn't show anything until it has a value.
 * **type** lists **auto**, **number**, **string**, **table** and **image**.
@@ -1053,20 +704,19 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
   * **Preview mode** replaces the element editor with the live preview, as big as fits in the frame and centred across it, with the hint under it on one line. **hide default hud** (`replacedefault`) sits above the preview, at the top left of the frame. On the bottom bar, **open folder** and **refresh data** take the place of **save hud** and **local asset**. The editor's fields are switched off while it's hidden, so nothing hidden can be clicked or typed into.
   * In a language whose **open folder** and **refresh data** are too long to fit beside the mode button, **refresh data** goes to the top right of the frame instead, across from **hide default hud**.
   * Switching modes keeps everything as it is: the selected element, unsaved changes and the editor's scroll. Changes made in preview mode (moving an element, or **hide default hud**) are unsaved changes too: a red `*` shows before **edit hud** while there are any, and **save hud** saves them once you're back in creator mode.
-  * Before this, preview mode drew a small preview in the right half, and its bottom bar ran into the mode button. Its hidden fields could still be clicked, since they were switched back on every frame.
-  * The labels are the `"preview hud"` and `"edit hud"` keys in the language files, translated into every language the game has. Russian's **edit hud** is now shorter, so its bottom bar fits, and its `"preview"` key is translated.
+  * The labels are the `"preview hud"` and `"edit hud"` keys in the language files, translated into every language the game has.
 * The fields scroll, so there's room for as many offsets as you like. The element picker above them and **save hud** under them stay where they are.
   * A scrollbar on the right of the fields shows where you are. Its handle is as tall as the part that shows, and at least 30 pixels, the same as a long dropdown's. Drag it to scroll.
   * The mouse wheel scrolls the fields while the mouse is over them, the same way a long dropdown's list scrolls: 100 screen pixels a notch (`DROPDOWN_WHEEL_PIXELS`), sliding there in up to 0.2 seconds. While a dropdown or the value field's suggestions are open, the wheel goes to them instead.
   * Fields scrolled out of view are cut off at the edges of the scrolling part, and can't be clicked there.
   * Sideways wheel turns (a touchpad, or a wheel that tilts) never count as a click anywhere in the tab, so they can't press a button or pick an option from an open dropdown.
-  * When something in the fields is wider than the column (a concat row, whose entry is as wide as the value field), a sideways scrollbar shows along the bottom of the fields, and the fields end just above it. It works the same as the one on the right, with its handle as wide as the part that shows (at least 30 pixels), easing to its new width when that changes. It's inside the editor's frame, along its bottom edge: it runs from where the labels start to just before the scrollbar on the right, and the fields are cut off just inside the panel's border, so neither goes over it. Switching to preview mode and back works its handle out again, so it never keeps an old size and runs out of the frame. Scroll sideways with a touchpad or a wheel that tilts, or hold **Shift** and use the mouse wheel, over the fields or over the scrollbar. Everything in the fields moves with it, labels included. Once nothing is wider than the column, it goes, and the fields scroll back to their left edge.
+  * When something in the fields is wider than the column (a concat row, whose entry is as wide as the value field), a sideways scrollbar shows along the bottom of the fields, and the fields end just above it. It works the same as the one on the right, with its handle as wide as the part that shows (at least 30 pixels), easing to its new width when that changes. It's inside the editor's frame, along its bottom edge: it runs from where the labels start to just before the scrollbar on the right, and the fields are cut off just inside the panel's border, so neither goes over it. Scroll sideways with a touchpad or a wheel that tilts, or hold **Shift** and use the mouse wheel, over the fields or over the scrollbar. Everything in the fields moves with it, labels included. Once nothing is wider than the column, it goes, and the fields scroll back to their left edge.
 * **edit**, at the top of the fields, picks what the formatting fields (**offset**, **digits**, **fallback** and **round**) are for: **element** (the element itself, the default), or one of the element's tags.
   * It lists every `<var=...>` and `<animnumber=...>` in the element's texts (the value with the string type, and every concat row's entry), in the order they're written, once each. After them come any tags that still have settings but aren't written anywhere now, so their settings can be seen and cleared.
   * Picking a tag fills the formatting fields with that tag's settings (or leaves them empty while it has none), and everything typed in them goes to the tag. The offset rows are number rows for a tag, whatever the element's type. **name**, **value**, **convert to string**, **type**, alignment, **pos** and **local asset** are the element's own, so they're greyed out, and can't be used, until **element** is picked again.
   * A tag with nothing set is left out of `tags` when it's saved, and an element whose tags have nothing set has no `tags` at all.
   * Picking another element goes back to **element**. So does taking the tag out of the text while it has no settings.
-  * Its label is the existing `"edit"` key, and **element** is the new `"element"` key in the language files, translated into every language the game has.
+  * Its label is the new `"customhud edit"` key, and **element** is the new `"element"` key in the language files, translated into every language the game has.
 * **name**, at the very top of the fields, is the element's `name`. It takes up to 30 characters. Leaving it empty (or only spaces) takes the name off, and the picker says **element** again. A duplicated element keeps its name, and the duplicate notice says it. Its label is the new `"name"` key in the language files, translated into every language the game has.
 * **convert to string**, under **value**, is the `tostring` checkbox. It sits at the left edge, under the labels, so its whole label fits in every language. It's greyed out, and can't be used, while the type is **string** (whose offsets always concat) or **image**. Its label is the `"stringify"` key in the language files, translated into every language the game has. A language file without it (an older copy in the save folder, say) shows it in English.
 * **offset** has a row for each offset, done one after another from the top. Each row is a dropdown of the methods (**none**, **add**, **subtract**, **multiply**, **divide**, **reverse**, **abs**, **sqrt**, **mod**, **pow**, **min** and **max**), the amount after it, and **x** to take the row out. The amount only shows for methods that use one.
@@ -1084,7 +734,6 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
 * The value field keeps exactly what's typed in it, as a text. Only a whole `<var=...>` or `<animnumber=...>` tag is a variable, and it's saved as the tag (spaces around it are taken off). `chocolate`, `marioscore`, `mariolives[1]` and `objects.player.1.key` are all saved as text, and shown as it.
   * Inside a tag, indexed keys are typed as `var[n1][n2][n3]`: `<var=mariolives[1]>` or `<var=objects[player][1][key]>`. A part is a number when it looks like one, and a name otherwise. Quotes make it a name whatever it looks like: `var["1"]` is the name `"1"`.
   * A key written as a list in the file (`["mariolives", 1]`) shows in the field as its tag, `<var=mariolives[1]>`, and stays a list in the file until the field is changed.
-  * Before this, typing `mariolives[1]`, `[mariolives, 1]`, `mariolives,1` or a plain name in the field saved a variable key. Now they're text: put them in a tag, or pick them from the suggestions.
 * The value field has **autocomplete**. While you type in it, a list of suggestions opens under it, with the same animation as a dropdown list: it pops out of the field with a jelly, each row pops in after the last, and it shrinks away the same way when it closes.
   * Typing a name suggests the game's variables, along with the extra values (`hudworld` and the rest), but only the ones whose value the selected **type** can show. Names that start with what you've typed come first, then, from 2 letters on, names that have it anywhere in them.
     * **number:** numbers, and text that's a number.
@@ -1094,15 +743,12 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
     * A concat row's entry: numbers, text, `true` or `false`, and tables.
     * A table the type can't show is still suggested when something it can show is inside it, up to 3 levels down, so `mariolives` is suggested for **number** on the way to `mariolives[1]`. The keys inside a table are filtered the same way.
     * Classes and libraries are never suggested.
-    * Empty tables are skipped while it looks inside a table, and don't count towards how much of it is looked at. So `objects` is suggested now: it has over 150 lists, most of them empty, and before this the search gave up after the first 64 before it reached `player` or the enemies, so `objects` never came up at all. After `objects[`, only the lists with something in them right now are suggested, since an empty one has nothing to show.
+    * Empty tables are skipped while it looks inside a table, and don't count towards how much of it is looked at, so `objects`, with over 150 lists (most of them empty), is still suggested. After `objects[`, only the lists with something in them right now are suggested, since an empty one has nothing to show.
   * After a `[`, it suggests the keys of the table so far: every index of a list first, then its names. `objects[player][1][` lists what player 1 has.
   * Each suggestion shows what it holds right now in grey on the right: a number, a text in quotes, `true` or `false`, `[4]` for a list of 4, or `{}` for a table.
-  * A suggestion too long for its row isn't cut short any more. It runs on past the row's edge and fades out there, with a gradient 8 game pixels wide (`CUSTOMHUD_FADEWIDTH`). It only fades at an edge it runs past, so a suggestion that fits has no fade, and one at its start only fades on the right.
-    * Hovered with the mouse for more than a second, it scrolls right at 8 game pixels a second (`CUSTOMHUD_MARQUEESPEED`) until its end shows.
-    * It waits there exactly 2 seconds (`CUSTOMHUD_MARQUEEWAIT`), scrolls back left at the same speed until its start shows, waits exactly 2 seconds again, then scrolls right again, and so on for as long as it's hovered.
-    * As it scrolls away from its start, the fade on the left grows in, and the one on the right goes as its end comes into view.
-    * Once it isn't hovered any more (the mouse moves off it, or the list scrolls it away from under the mouse), it eases back to its start (`ease_out_quad`) over 0.25 seconds (`CUSTOMHUD_MARQUEEREVERTTIME`). Hovering it again waits another second before it scrolls, then it carries on to the right from wherever it eased back to.
-    * A suggestion too long for its row doesn't show its value in grey, the same as before.
+  * A suggestion too long for its row runs past its edge and fades out there, over 8 game pixels (`CUSTOMHUD_FADEWIDTH`), only at an edge it runs past. It doesn't show its value in grey.
+    * Hovered for more than a second, it scrolls right at 8 game pixels a second (`CUSTOMHUD_MARQUEESPEED`) until its end shows, waits exactly 2 seconds (`CUSTOMHUD_MARQUEEWAIT`), scrolls back to its start, waits 2 seconds again, and so on while it's hovered. The left fade grows in as it leaves its start, and the right one goes as its end comes into view.
+    * Once it isn't hovered, it eases back to its start (`ease_out_quad`) over 0.25 seconds (`CUSTOMHUD_MARQUEEREVERTTIME`). Hovering it again waits a second, then carries on right from where it is.
   * With **local asset** ticked, it suggests the pictures in the mappack's `hud` folder, whatever the type, since a local asset is always a picture. With the image type and **local asset** unticked, it suggests the pictures in the game's graphics.
   * Typing `<` starts an animation number tag. While it's typed (`<`, `<anim`, `<animnumber=co`...), the list shows `<animnumber=name>` for every animation number the mappack's animations use: the names in their **set number** actions, **if number** conditions and **when number** triggers, along with any that's set right now. Names starting with what's typed after the `=` come first, then (from 2 letters on) names that have it anywhere in them. Each one shows its number right now in grey, when it's set.
     * In the value field, the tag is the whole field. With the string type and in a concat entry, it can come after any text: `coins: <anim` suggests tags, and putting one in keeps `coins: ` before it.
@@ -1117,16 +763,14 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
   * **Up** and **Down** go on from the highlighted suggestion and wrap around at the ends. With nothing highlighted, **Down** starts at the first suggestion and **Up** at the last. **Enter** then puts it in.
   * **Tab** puts in the highlighted suggestion, or the first one when nothing is highlighted. **Escape** closes the list until the text changes. Clicking a suggestion puts it in too, and the field keeps typing either way.
   * The list only opens while its entry is in view in the scrolling fields. A concat entry's list is as wide as the value field's, so it runs on past the narrower entry.
-  * In the value field too, picking a variable puts it in as a tag, `<var=mariocharacter>`, whether it was typed as a name, as a key (`mariolives[`) or in a tag. Go into it the same way, with `[` before its `>`. A value typed by hand without a tag (`mariolives[1]`) is just text now (see above), so a variable needs its tag, or picking from the suggestions.
+  * In the value field too, picking a variable puts it in as a tag, `<var=mariocharacter>`, whether it was typed as a name, as a key (`mariolives[`) or in a tag. Go into it the same way, with `[` before its `>`. A value typed by hand without a tag (`mariolives[1]`) is just text (see above), so a variable needs its tag, or picking from the suggestions.
   * The value field takes up to 100 characters, and a concat row's entry up to 200, so there's room for a few tags.
   * Up to 8 suggestions show at once. The rest scroll exactly like a long dropdown list's options:
-    * While the list is open and has more suggestions than it shows, the mouse wheel scrolls it wherever the mouse is, the same as an open dropdown. Every notch moves it 100 screen pixels (`DROPDOWN_WHEEL_PIXELS`), or less with a fine scrolling wheel or a touchpad, and it slides there on the same ease-in-out curve, in up to 0.2 seconds. A notch that comes in mid-slide moves the target further and carries on at the speed the list already has. A list that doesn't scroll leaves the wheel to the fields.
-    * The wheel lets go of the suggestion picked with the keys, so the one under the mouse is highlighted again.
-    * The list scrolls by the pixel, so a suggestion can be cut in half at the top or bottom.
-    * The scroll bar sits right of the list, along its whole height, the same liquid glass one as a dropdown's. Its handle is as tall as the part of the list that shows, at least 30 pixels. Drag the handle to scroll. Clicking anywhere else on the bar does nothing, like on a dropdown's.
-    * Up and Down jump straight to the next suggestion, scrolling the list just enough to show it.
-    * While the list scrolls under the mouse, the suggestion under it becomes the highlighted one.
-  * The highlight glides to where its suggestion is and fades in and out, the same as in a dropdown, so it trails a little behind while the list scrolls.
+    * While the list is open and can scroll, the mouse wheel scrolls it wherever the mouse is: 100 screen pixels a notch (`DROPDOWN_WHEEL_PIXELS`, less with a fine wheel or touchpad), sliding there on an ease-in-out curve in up to 0.2 seconds. A notch mid-slide moves the target further at the speed the list already has. A list that can't scroll leaves the wheel to the fields.
+    * The wheel lets go of the suggestion picked with the keys. The list scrolls by the pixel, so a suggestion can be cut in half at an edge.
+    * The liquid glass scroll bar on its right runs its whole height, with a handle as tall as the part that shows (at least 30 pixels). Drag the handle to scroll. Clicking elsewhere on the bar does nothing.
+    * Up and Down jump to the next suggestion, scrolling just enough to show it. While the list scrolls under the mouse, the suggestion under it is highlighted.
+  * The highlight glides and fades the same as in a dropdown, so it trails a little behind while the list scrolls.
 * Under **pos** are the element's **if** rows (see **Conditions** above):
   * Each row is `[value][operator][compare][x]`. The value and compare fields have **autocomplete**, the same as the value field: they suggest variables (numbers, text, and `true` or `false`, and the tables that lead to them) and animation numbers, and picking one puts it in as a tag.
   * The operator dropdown shows `=`, `!=`, `>`, `<`, `>=` and `<=`, then **exists** and **not exists**. With **exists** or **not exists** picked, the compare field goes away.
@@ -1142,7 +786,7 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
   * **color** picks which part the colour fields are for: **element** (the default), **picture** for an image, **concat 1**, **concat 2** and so on for every concat row with something in it (with the **string** or **image** type, or **convert to string**), and every tag of the element, the same ones the **edit** dropdown lists. Picking another element goes back to **element**, and so does taking away the part the fields were for (deleting its concat row, say). Its labels are the existing `"element"` key and the new `"picture"` and `"concat"` keys in the language files, translated into every language the game has.
   * **variable color**, under it at the left edge, picks how the colour is written. Its label is the new `"variable color"` key, translated into every language the game has.
   * Unticked, the row under it is **rgba**: four fields for red, green, blue and alpha, from 0 to 255. A field left empty is 255 (once any of them has a number), and with all four empty the part has no colour.
-  * Ticked, the row is **value**: one field for the variable, with **autocomplete** that only suggests lists of 3 or 4 numbers (and the tables that lead to them, like `mariocolors`). Picking one puts it in as a `<var=...>` tag, and a key typed without a tag gets one when it's saved.
+  * Ticked, the row is **value** (the new `"customhud colour value"` key): one field for the variable, with **autocomplete** that only suggests lists of 3 or 4 numbers (and the tables that lead to them, like `mariocolors`). Picking one puts it in as a `<var=...>` tag, and a key typed without a tag gets one when it's saved.
   * Switching between the two keeps what's in the other kind's fields until the next part or element is picked.
   * A colour that's only looked at isn't rewritten: an `[r, g, b]` from the file stays `[r, g, b]` until one of the fields is changed. Then it's saved as `[r, g, b, a]`.
   * A concat row's colour stays with its row: taking out a row above it moves the colour up with it.
@@ -1163,88 +807,311 @@ The **Text** tab in **Custom** has a new **custom hud** tab, after **levelscreen
 * The preview, in preview mode, shows the whole screen exactly as the Course Maker shows the course behind its panel, where the camera is. The game draws it the same way it draws the course itself, so everything that's on the editor's map is in it: the custom background and foreground, background tiles, tiles, coin blocks, coins, animated tiles and foreground tiles, every entity's icon and every custom enemy's preview (with its red fill), tracks, players, enemies and every other object, and the HUD.
   * The HUD sits where the game puts it, so the objects the game draws over the HUD (platforms, springs, vines and the rest) go over it in the preview too.
   * The course is drawn at full size first and then shrunk into the preview, so it's smoothed instead of losing pixels.
-  * Before this, the preview only showed the custom background, background tiles, tiles, coin blocks, coins and animated tiles. Players, enemies, entity icons and everything else weren't drawn.
   * If the course can't be drawn, a red notice shows and the preview goes back to the tiles alone, with the HUD over them. If those can't be drawn either, the HUD is still drawn over the sky colour.
 * The selected element blinks a red frame around itself. Clicking the preview moves the selected element there, and dragging keeps moving it. A position counted from the right or bottom stays that way.
 * Dropping a `.png` onto the tab copies it into the `hud` folder. It replaces the picture of the selected element if that's an image, and otherwise becomes a new image element.
 * Saving with no elements left removes `hudlayout.json`, so the default HUD comes back.
 * **save text** on the other text tabs doesn't touch the custom HUD, and doesn't drop unsaved changes to it.
-* Every label is translated into every language the game has. The **prefix** and **suffix** fields are gone, along with their `"prefix"` and `"suffix"` keys in every language file.
+* Every label is translated into every language the game has.
 
 #### 🎚️ Scrollbar Handles
 
 Every scrollbar's handle (in the game, the menus and the Course Maker) now eases to its new size when its scroll range changes, instead of jumping. This covers the height of a vertical scrollbar's handle and the width of a horizontal one's.
 
-* The handle eases out (`ease_out_quad`) from the size it's drawn at to the new one, over 0.25 seconds. A change in the middle of that starts again from where it got to.
-* It stays at the same place along its track while it eases, so a list scrolled to the bottom keeps its handle at the bottom.
-* A scrollbar's first draw shows it at its size straight away.
-* For example, the custom HUD tab's scrollbar eases when an offset row is added or taken out, and the value field's suggestions' scroll bar eases when the list of suggestions changes.
+* The handle eases out (`ease_out_quad`) to its new size over 0.25 seconds, restarting from where it got to if it changes again, and keeps its place along the track (a list at the bottom keeps its handle at the bottom). Its first draw shows it at its size straight away.
+* For example, the custom HUD tab's scrollbar eases when an offset row is added or removed, and the suggestions' scroll bar when the list changes.
 
 For anyone working with the GUI code: `guielement:handlesize()` gives a scrollbar's handle size as it's drawn, and how far the handle can move along its track at that size. The draw code uses it, and the real `height` (or `width`), `yrange` (or `xrange`) and `value` are never changed by it. Clicking the handle goes by its drawn shape, the same as before.
 
-For anyone working with the HUD code:
+For anyone working with the HUD code (everything is in the new `customhud.lua`):
 
-* Everything is in the new `customhud.lua`. `customhud_load(force)` reads the open mappack's files, and `loadcustomtext()` runs it. While the Course Maker is open, it keeps unsaved changes unless `force` is `true`.
-* `customhud_draw()` draws the elements. `drawHUD()` runs it after the default HUD and its extras. `customhud_replacesdefault()` and `customhud_hidesextras()` say which parts of the default HUD `drawHUD()` leaves out. `customhud_hidesextras()` is `true` whenever `customhud_replacesdefault()` is, and with `hideextras` on its own otherwise.
-* `customhud_active()` says whether there's a custom HUD to draw right now (never in the daily challenge or minigames).
-* `customhud_update(dt)` moves the image animations along. `game_update` and the menu run it next to the coin animation.
-* `customhud_lookup(key)` reads a variable key, `customhud_text(element)` gives the text an element shows, and `customhud_numbertostring(n, mindigits, maxdigits)` formats a number. `customhud_applydigits(intpart, mindigits, maxdigits)` puts the digits on the part before a decimal point (as text), and `customhud_textdigits(s, mindigits, maxdigits)` does the same to a text that's a plain number, leaving any other text as it is.
-* `customhud_migratechars(element)` drops an element's `prefix`, `suffix`, `additionalchars` and `additionalcharsatend`, and moves its tags' `prefix` and `suffix` into the text around those tags. `customhud_migratetype(element)` turns `"int"`, `"integer"` and `"float"` into `"number"`, and `"array"`, `"dictionary"` and `"dict"` into `"table"`. `customhud_load` runs both on every element.
-* `CUSTOMHUD_TYPES` lists the types in the order the Course Maker shows them.
-* `customhud_notice(text)` shows a red notice, wrapped to at most `CUSTOMHUD_ERRORWIDTH` (40) characters a line. `customhud.errors` keeps when each notice last happened: one that happened within the last `CUSTOMHUD_ERRORGAP` (0.5) seconds, plus the last frame's length, isn't shown again. It returns whether the notice showed. `customhud_load` empties `customhud.errors`.
-* `customhud_error(err)` is `customhud_notice` with `custom hud error: ` in front of the error. `getframes` uses `customhud_notice` for its quadsize check. `customhud_draw()` draws every element on its own, so one that errors doesn't stop the rest. Every `customhud_` function the rest of the game calls (loading, saving, updating, drawing and the whole Course Maker tab) is wrapped the same way at the end of `customhud.lua`. A draw that errors pops everything it pushed and clears the scissor, so the rest of the frame draws as usual.
-* `customhud_concats(element)` says whether an element's offsets concat (the `"string"` or `"image"` type, or `tostring`). An image's concats go through `customhud_applyconcat` around a marker character, and the text on either side of it is drawn left and right of the picture by `drawimageelement`. `drawtextline` and `textlines` draw and measure text for both text and image elements. `customhud_applyconcat(element, s, valueoffset)` does every concat in a valueoffset to the text `s`, and `customhud_applyoffset` leaves concats out. In `customhud_offsetlist`, a concat is `{"concat", key, where}`.
-* The Course Maker's concat rows are the GUI elements `customhudconcat<i>` (the entry) and `customhudconcatat<i>` (start, end or both), next to each row's number elements. A row shows one kind or the other, and its **x** moves to the end of the kind that shows. `customhud_editor.offsetmode` is `"number"` or `"concat"`. `customhud_tostringavailable()` says whether **convert to string** can be used. The autocomplete's entry is `customhud_editor.ac.target`.
-* `customhud_applyoffset(n, valueoffset)` does every offset in a valueoffset to a number, one after another. `customhud_offsetlist(valueoffset)` gives them as a list of `{method, amount}`, and `customhud_makeoffset(list)` turns such a list back into a valueoffset, the shortest way. `customhud_offsetspec(offset)` gives one offset's method and amount, and `customhud_offsetunary(method)` says whether a method works without an amount. `CUSTOMHUD_OFFSETS` lists the methods in the order the Course Maker shows them.
-* The Course Maker's offset rows are the GUI elements `customhudoffsetmethod<i>`, `customhudoffset<i>` and `customhudoffsetx<i>`, made and removed as rows come and go. `customhud_addoffset()` adds a row, `customhud_removeoffset(i)` takes row `i` out, and `customhud_offsetamountused(i)` says whether row `i`'s amount is used.
-* `customhud_concatisliteral(key)` says whether a concat's key is a text of its own (`{text = "..."}`, with a `color` or not). In the Course Maker, `concatkey(text)` turns an entry into one, always as text, and `concatentrytext(key)` turns it back (an older variable key comes back as a `<var=...>` tag).
-* `customhud_tagcanon(tag, inner)` gives a tag the way it's kept in `tags`, `customhud_tagsettings(element, canon)` gives a tag's settings (or `nil`), and `customhud_tagsin(element)` lists every tag of an element, the way the **edit** dropdown does. `CUSTOMHUD_TAGFIELDS` lists the fields a tag's settings can have. In the Course Maker, `customhud_editor.editing` is the tag being edited (`nil` for the element), and the formatting fields go through `fillformatting(t)` and `readformatting(t, textdefault)`, with `t` the element or the tag's settings.
-* `customhud_template(element, s, digits)` puts the `<var=key>` and `<animnumber=name>` tags in a text, with the element's digits and rounding on their numbers when `digits` is `true` (a string's own text) and as they are otherwise (a concat's text). `customhud_animtext(element, s)` is `customhud_template(element, s, true)`. `customhud_varkey(s)` gives the key in a whole `<var=key>` tag (or `nil`), and `customhud_tagkey(text)` turns a tag's key text into a key. `customhud_lookup` reads a whole `<var=key>` too.
-* In the suggestions, `templatesuggestions(text)` works out what to suggest for a text of its own. Every variable suggestion (there and in the value field) has `template` set, so `applysuggestion` puts it in as a closed `<var=...>` tag after its `before`, and its `strip` is what's taken off the text after the cursor (the rest of a tag, word or key). `customhud_editor.ac.cursor` is where the cursor was when the suggestions were worked out.
-* The fields scroll sideways with the `customhudhscroll` scrollbar, while `customhud_editor.hscroll` is more than 0. Each scrolled element keeps its unscrolled x in `basex` (an offset row's **x** has its `basex` set for the kind of row that shows), and `placeall` puts every one in place every frame.
-* The fields scroll with the `customhudscroll` scrollbar. `customhud_editor.pos` holds where each scrolled element is when the fields aren't scrolled, and everything between `customhud_editor.viewtop` and `customhud_editor.viewbottom` shows. Scrolled elements get `nohover` while the mouse is outside that part, so they can't be clicked where they're cut off.
-* The element picker's entries come from `elementlabels()`, which uses `elementname(el)` (the element's `name`, or `nil` when it's missing or only spaces) and falls back to the `"element"` key. The name field is the GUI element `customhudname`, one of `INPUTS`, `FIELDS` and `ELEMENTONLY`, filled by `fillfields` and read by `readfields`.
-* `customhud_save()` writes `hudlayout.json` with its fields in a fixed order, starting with `name`. Fields starting with `_` (like the `_bounds` the preview uses) are never written.
-* `customhud_editorload()`, `customhud_editoractivate()`, `customhud_editorupdate(dt)`, `customhud_editordraw()`, `customhud_editormousepressed(x, y, button)` and `customhud_filedropped(file)` run the Course Maker tab.
-* The tab's mode is `customhud_editor.previewmode` (`false` for creator mode). `customhud_togglepreview()` is what the mode button runs: it switches the mode, stops any drag, closes the suggestions, then runs `customhud_applypreviewlayout()` and `customhud_editoractivate()`. `customhud_applypreviewlayout()` places and switches on the mode's controls (the button is `customhudtogglepreview`, and the others are `customhudsave`, `customhudlocal`, `customhudopenfolder`, `customhudrefresh` and `customhudreplace`), and makes both scrollbars work their handles out again. `customhud_previewgeometry()` fits the preview (`px`, `py`, `pw`, `ph` and `ps`) into the editor's frame.
-* The editor's frame is `frameleft`, `frameright`, `frametop` and `framebottom` in `customhud_editor`, with the bottom bar at `barbottomy`. The column (`right`, `barx`, `viewright` and `hbarright`) always uses the frame's full width now, so the old `creator...` and `preview...` widths are gone. In preview mode, `customhud_editorupdate` only moves a dragged element, and `customhud_editoractivate` switches every field off, so nothing switches the hidden editor back on. The mode's helpers are in the local table `MODE` (`MODE.buttonwidth`, `MODE.placeat` and `MODE.previewhint`), like `COND`.
-* `drawmultiHUD()` in `game.lua` does nothing while `customhud_replacesdefault()` is `true`. That covers the shared screen and splitscreen, which both draw it through `drawmultiHUD()`. `splitscreen_drawlives(i, view)` in `splitscreen.lua` (a viewport's own lives, health and keys) does nothing then too, apart from running `splitscreenviewhud`.
-* `customhud_colour(spec)` turns a colour setting into `{r, g, b, a}`, or `nil` without one, and `customhud_colourisvariable(spec)` says whether it's a variable's (a text, or a list whose first part is a name). `colour(el, fallback)` and `picturecolour(el)` give an element's text and picture colours.
-* While an element is drawn, `runcolours` holds the colours of its parts, and the text `customhud_text` gives carries marks for them: `COLOURON` (`\1`), the colour's place in `runcolours`, `COLOURMID` (`\2`), the text, then `COLOUROFF` (`\3`). `colourwrap(c, s)` puts them around a concat's or tag's text. They nest, and `COLOUROFF` goes back to the colour before it. Outside `customhud_drawelement`, `runcolours` is `nil` and no marks are put in, so everything else gets plain text.
-* `textlines(s, size)` takes the marks out and gives every line as `{runs = {{text, colour}, ...}, len = characters}`, with the colour carried from one line to the next. `drawtextline(line, lx, ly, size, base, outlined)` draws each run in its colour (`base` for one without), only the characters that can be on the screen, with every run's outline drawn before any of their text.
-* `tagformats(set)` says whether a tag's settings change how its value is shown. `customhud_template` gives a tag with only a `color` the element's digits, the same as one without settings.
-* In the Course Maker, `colourtargets(el)` lists the parts the colour fields can be for, as `{id, label}`: `"element"`, `"picture"`, `"concat:<row>"` and each tag's canon. `customhud_editor.colourof` is the one they're for, `getcolourspec` and `setcolourspec` read and write its colour, and `fillcolour(el)`, `readcolour(el)` and `updatecolour(el)` keep the fields and the part in step. `updatecolour` runs before `readfields`, so a concat row's colour is in `customhud_editor.concatcolours[row]` by the time `readoffsets` builds the row's concat. `filloffsets` fills it and `customhud_removeoffset` moves it up with the rows.
-* The colour fields are the GUI elements `customhudcolourof` (the part), `customhudcolourvar` (variable color), `customhudcolr`, `customhudcolg`, `customhudcolb` and `customhudcola` (`COLOURINPUTS`) and `customhudcolvar` (the variable, with the suggestions' `"colour"` type in `accepts`).
-* `drawpreviewworld(bg)` draws the course behind the preview. It runs `game_draw()` itself on a canvas of its own (`previewcanvas`, the size of the screen, cleared to the sky colour `bg`) and gives the canvas back, which `customhud_editordraw()` then draws shrunk into the preview.
-  * While it runs, `editor_draw` is swapped for an empty function, so the Course Maker's panel (and this tab with it) isn't drawn into its own preview, and `graphicsalphamult` is 1, so the panel's fades are only put on the finished canvas.
-  * On a canvas of its own, the scissors the course sets for itself (offset entity icons, for example) stay on the course instead of cutting the panel.
-  * It puts everything back when it's done, even when the course errors: `editor_draw`, the canvas, the scissor, the shader, the stencil test and everything pushed. The error is then passed on, so the guard shows its notice. `previewdrawing` is `true` while it runs, so it never runs inside itself.
-  * Drawing the course twice a frame (once for the screen and once for the preview) only happens while the **custom hud** tab is open.
-* `drawpreviewmap()` is the fallback when `drawpreviewworld` errors: it draws the course's tiles alone, from `xscroll` and `yscroll`, with `rendercustombackground` and `map`, and `customhud_editordraw()` draws `drawHUD()` over it. `customhud_editordraw()` runs both guarded, then sets the preview's scissor again.
-* `customhud_removeoffset(i)` takes row `i`'s elements out and gives the rows under it the numbers one smaller, so their elements (and what's typed in them) stay as they are. While they glide up, `customhud_editor.slides` holds the slides going on: everything from a slide's `cut` down is drawn `dy` pixels lower, less and less as it eases out.
-* `customhud_animnumbername(s)` gives the name in an animation number tag (or `nil`), `customhud_animnumber(name)` gives that animation number (from `animationnumbers`, or `nil` when it isn't set), and `customhud_animtext(element, s)` puts the animation numbers into a text. `customhud_lookup` reads tags too, so they work wherever a variable key does. `customhud_animnumbernames()` lists the names for the suggestions, from the loaded `animations` and `animationnumbers`.
-* The suggestions only offer what the type can show: `accepts(v, vt)` says whether a type can show a value, and `offers(v, vt, depth, budget)` whether a value is worth suggesting (it can be shown, or leads to something that can, up to `OFFERDEPTH` (3) levels down, looking at no more than `OFFERBUDGET` (400) values). The root names are worked out once a second for each type. `offers` steps over empty tables without spending its budget or counting them towards the 64 entries it looks at in each table, so a table full of empty lists, like `objects`, is still searched.
-* `customhud_detecttype(element)` works out an auto element's type (or `nil` while it's unrecognised), and `customhud_elementtype(element)` gives the type an element is shown as: its `valuetype`, or the detected one. Drawing, `customhud_text` and `customhud_concats` all go by `customhud_elementtype`, and the Course Maker's fields by `editortype()`.
-* `customhud.groups` holds the groups' settings by name, and `customhud_groupnames()` lists every group name there is, with how many elements are in each. `customhud_draw()` measures every element first (with `measuring` on, its draw functions work out `_bounds` without drawing), then draws the groups' shapes, then the elements. `customhud.groupbounds` holds where each group's shape was last drawn (while it eases, where it's drawn on that frame), and isn't set for a group that's faded away. `CUSTOMHUD_SHAPES` lists the shapes in the order the Course Maker shows them, and `CUSTOMHUD_GROUPANCHORS` the anchors.
-* A group never moves its elements: `elementposition(el)` is the same in a group or not, and `drawgroups()` draws each shape around its elements' measured `_bounds`. The `groupshift` table that used to move anchored groups is gone. `groupanchor(g)` gives a group's `anchor` as `"left"`, `"center"` or `"right"`, and only `fitheading` uses it. The anchor's dropdown in the Course Maker is the GUI element `customhudgroupanchor`, one of `GROUPFIELDS`.
-* A group's shape is worked out by `customhud_grouprect(g, l, t, r, b)`, which gives `{x, y, w, h}` for elements that show from `l`, `t` to `r`, `b`, with the padding and the heading's line added. `drawgroup(name, g, rect, alpha)` draws the shape and heading in that rect, `alpha` (0 to 1) times as opaque. `customhud_groupradius(g, w, h)` gives the rounded shape's corner radius, kept between 0 and half of `w` and `h`. The radius field in the Course Maker is the GUI element `customhudradius`, one of `GROUPFIELDS` and `INPUTS`, active only while **shape** is **rounded**.
-* `customhud_groupanimated(g)` says whether a group's shape eases: `true` unless it has `"animated": false`. It's a global function rather than a file-level local, to stay clear of LuaJIT's 200 locals. `drawgroups()` drops a group's `anim` every frame while it's off, so the shape is drawn at its target with no ease or fade. In the Course Maker, the checkbox is the GUI element `customhudgroupanimated` (one of `GROUPFIELDS`, run by `customhud_togglegroupanimated`), filled by `fillgroup` and read by `readgroup`, which writes `animated` only when it's `false`. `animated` is in `CUSTOMHUD_GROUPFIELDS`.
-* The easing is in `drawgroups()`. `customhud.groupstate` holds each group's shape as it was last drawn, by name: `key` (which of its elements were showing, as their places in the list), `rect`, `alpha`, and `anim` (`{from, fromalpha, start}`) while it eases. A new `key` starts an `anim` from the last `rect` and `alpha`. `customhud_load` empties it, so a layout that's just loaded doesn't ease. A label row with a 6th field set (like **radius**) is greyed out while the shape isn't **rounded**.
-* A group's heading is handled by `groupheading(g)`, which gives the heading's text with its tags filled in and its width in game pixels (or `nil` and `0` without one), and `groupheadinganchor(g)`, which gives its `headinganchor` as `"left"`, `"center"` or `"right"`. `drawgroups()` runs `fitheading(g, l, r, width)` on a group's bounds, which widens them to fit the heading from the side the group's `anchor` keeps on the elements. `drawgroup` then draws the heading at its `headinganchor` inside the shape, so it moves with the shape while it eases. `CUSTOMHUD_HEADINGANCHORS` lists the heading anchors, and `headinganchor` is in `CUSTOMHUD_GROUPFIELDS`. Its dropdown in the Course Maker is the GUI element `customhudheadinganchor`, one of `GROUPFIELDS`, filled by `fillgroup` and read by `readgroup`.
-* An image's anchor is worked out in `drawimageelement`: it measures the picture and its concat texts first, with the picture's top left at 0, 0, places that whole block by the anchor, then draws the picture and the texts where that puts them. The picture is drawn from its top left, without an origin offset. Without an `anchor`, an image's `align` sets the anchor's sideways part (`ALIGNAT`, which now sits just above `drawimageelement` so both draw functions can use it), and the `quadanchor` (or the top) sets the rest.
-* A text element's `anchor` is worked out in `drawtextelement`, from the text `customhud_text` gives (so its offsets, concats, digits and rounding are already on it). `textanchor(el)` gives the anchor as `{ax, ay}` (or `nil` without one), and `ALIGNAT` turns `align` into how far along a line its x is (0, 0.5 or 1). The `_bounds` it gives, for the groups and the preview, are where the anchored text really is.
-* `customhud_valueisvariable(value)` says whether a value is a variable (a whole `<var=...>` or `<animnumber=...>` tag, or a list key), and `customhud_value(element)` gives an element's value: what its variable holds, or the value as it's written. `customhud_text` and `customhud_detecttype` both go by them. `customhud_lookup` still reads any key, for `showif`, tags and the suggestions. In the Course Maker, `parsevalue` keeps a typed value as text unless it's a whole tag, and `readfields` leaves `el.value` alone while the field still shows `valuetext(el)`, so a list key isn't rewritten just by selecting its element.
-* Conditions: `customhud_conditionsmet(spec)` says whether an element's `if` passes (`true` without rows), and the element's `shown` check runs it after `showif`. `customhud_conditionrows(spec)` turns an `if` into a list of `{value, op, compare, join}` rows (`join` is `nil` on the first row), `customhud_testcondition(row)` tests one row, `customhud_conditionop(s)` turns an operator as it's written into its name (or `nil`), and `customhud_conditionunary(op)` says whether it has no compare. `CUSTOMHUD_CONDITIONOPS` lists the operators in the order the Course Maker shows them, `CUSTOMHUD_CONDITIONSYMBOLS` gives the symbols it shows for them, and `CUSTOMHUD_CONDITIONJOINS` is `{"and", "or"}`.
-* The helpers for the if rows are in one local table, `COND`, instead of separate local functions: `customhud.lua` was already close to the 200 local variables LuaJIT allows in one chunk. Put new file-level helpers in a table like it too.
-* The Course Maker's if rows are the GUI elements `customhudifjoin<i>`, `customhudifvalue<i>`, `customhudifop<i>`, `customhudifcompare<i>`, `customhudifx<i>`, `customhudifup<i>`, `customhudifdown<i>`, `customhudifopen<i>` and `customhudifclose<i>` (`COND.ifnames(i)`), with `customhudifand` and `customhudifor` under them. The value and compare inputs are as wide as the main value field. `COND.setconditionrows(n, join)` makes or removes rows, `COND.fillconditions(el)` and `COND.readconditions()` fill and read them (including `"("` / `")"` tokens from each row's open/close counts), `customhud_addcondition(join)` is what **+ and** and **+ or** run, `customhud_removecondition(i)` is a row's **x**, `customhud_movecondition(i, dir)` is **↑** / **↓**, `customhud_togglegroup(i, "open"|"close"[, dir])` steps the paren buttons (left click steps up with no upper limit; pass `dir` as `-1` for a right-click step down that does nothing at 0, or `0` to clear the count for Ctrl+right click), and `customhud_conditioncompareused(i)` says whether row `i` has a compare. `COND.setparen(e, which, n)` sets a bracket button's count, text (`COND.parentext(which, n)`: `(n` or `n)`) and width, and `COND.placeifrows()` works out every if row's x positions (`ED.ifvaluex`, `ED.ifclosex`, `ED.ifxx` and the rest) from the widest open and close brackets, and sets each part's `basex`. `customhud_togglegroup`, `COND.fillconditions`, `COND.setconditionrows` and moving or removing a row all run it. `customhud_editor.ifrows` is how many rows there are.
-* Offset rows have **↑** and **↓** as well (`customhud_moveoffset(i, dir)`), next to each row's **x**.
-* `customhud_scankey(text)` reads `var[n1][n2]` text: it gives the root, the finished parts, the text of a bracket that isn't closed yet (or `nil`), and whether it's written right. `customhud_keytext(path)` turns `{"var", n1, n2}` back into `var[n1][n2]`.
-* `customhud_autocompletekeypressed(key)` gives the value field's suggestions the first go at Up, Down, Tab, Enter and Escape. `love.keypressed` runs it before the GUI elements get the key. `CUSTOMHUD_AUTOCOMPLETE_ROWS` (8) is how many suggestions show at once.
-* `customhud_editor.ac.marquee` holds the suggestions that are scrolling or easing back, by their place in the list, each with how far it's scrolled (`offset`), what it's doing (`phase`: `"right"`, `"waitright"`, `"left"` or `"waitleft"`) and how long it has waited. It's emptied whenever the list of suggestions changes. The text is cut to its row and faded by a small shader that works the same way as `guiglass.beginround`, from screen coordinates, so it follows the list's pop and jelly. Without shader support, long suggestions are cut short with a `.` like before.
-* The suggestions scroll by the pixel, with the same wheel slide as a dropdown (`gui_wheelanimposition` and `gui_wheelduration` in `gui.lua`). Their scroll bar is a GUI `scrollbar` element of their own, and its value is where the list is scrolled to. `customhud_editor.ac.keycursor` is the suggestion picked with the keys, like a dropdown's `keycursor`, and it's `nil` while the mouse decides.
+* **Loading and drawing:** `customhud_load(force)` reads the open mappack's files (`loadcustomtext()` runs it), and keeps unsaved Course Maker changes unless `force` is `true`. `customhud_draw()` draws the elements, run by `drawHUD()` after the default HUD and its extras. `customhud_replacesdefault()` and `customhud_hidesextras()` say which default parts `drawHUD()` leaves out (`hidesextras` is `true` whenever `replacesdefault` is, or with `hideextras` alone). `customhud_active()` says whether there's a custom HUD to draw now (never in the daily challenge or minigames). `customhud_update(dt)` moves image animations along, run by `game_update` and the menu next to the coin animation.
+* **Values and text:** `customhud_lookup(key)` reads a variable key (a whole `<var=key>` too), `customhud_text(element)` gives an element's text, and `customhud_numbertostring(n, mindigits, maxdigits)` formats a number. `customhud_applydigits(intpart, mindigits, maxdigits)` puts the digits on the part before a decimal point, and `customhud_textdigits(s, mindigits, maxdigits)` does it to text that's a plain number. `customhud_valueisvariable(value)` says whether a value is a variable (a whole tag or a list key), and `customhud_value(element)` gives what it holds, or the value as written. In the Course Maker, `parsevalue` keeps typed values as text unless they're a whole tag, and `readfields` leaves `el.value` alone while the field still shows `valuetext(el)`, so a list key isn't rewritten by selecting it.
+* **Migration:** `customhud_migratechars(element)` drops `prefix`, `suffix`, `additionalchars` and `additionalcharsatend`, and moves its tags' `prefix` and `suffix` into the text around them. `customhud_migratetype(element)` turns `"int"`, `"integer"` and `"float"` into `"number"`, and `"array"`, `"dictionary"` and `"dict"` into `"table"`. `customhud_load` runs both on every element.
+* **Types:** `CUSTOMHUD_TYPES` lists the types in the Course Maker's order. `customhud_detecttype(element)` works out an auto element's type (`nil` while unrecognised), and `customhud_elementtype(element)` gives the type it's shown as. Drawing, `customhud_text` and `customhud_concats` go by it, and the Course Maker's fields by `editortype()`.
+* **Errors:** `customhud_notice(text)` shows a red notice wrapped at `CUSTOMHUD_ERRORWIDTH` (40) characters, and returns whether it showed. `customhud.errors` keeps when each notice last happened, so one seen within `CUSTOMHUD_ERRORGAP` (0.5) seconds plus the last frame's length isn't shown again. `customhud_load` empties it. `customhud_error(err)` adds `custom hud error: ` in front, and `getframes` uses `customhud_notice` for its quadsize check. Every element is drawn on its own, and every `customhud_` function the game calls is wrapped the same way at the end of `customhud.lua`. A draw that errors pops what it pushed and clears the scissor.
+* **Offsets:** `customhud_applyoffset(n, valueoffset)` does every number offset in turn, leaving concats out. `customhud_offsetlist(valueoffset)` gives them as `{method, amount}` (a concat is `{"concat", key, where}`), `customhud_makeoffset(list)` turns that back the shortest way, `customhud_offsetspec(offset)` gives one offset's method and amount, and `customhud_offsetunary(method)` says whether it needs no amount. `CUSTOMHUD_OFFSETS` lists the methods in the Course Maker's order.
+* **Concats:** `customhud_concats(element)` says whether an element's offsets concat. `customhud_applyconcat(element, s, valueoffset)` does every concat to `s`. An image's concats go around a marker character, and `drawimageelement` draws the text either side of the picture. `drawtextline` and `textlines` draw and measure text for both kinds. `customhud_concatisliteral(key)` says whether a concat's key is a text of its own (`{text = "..."}`). In the Course Maker, `concatkey(text)` turns an entry into one and `concatentrytext(key)` turns it back (an older variable key comes back as a `<var=...>` tag).
+* **Tags:** `customhud_template(element, s, digits)` fills in a text's tags, with the element's digits and rounding when `digits` is `true` (a string's own text). `customhud_animtext(element, s)` is `customhud_template(element, s, true)`. `customhud_varkey(s)` gives the key in a whole `<var=key>` (or `nil`), and `customhud_tagkey(text)` turns a tag's key text into a key. `customhud_tagcanon(tag, inner)` gives a tag as it's kept in `tags`, `customhud_tagsettings(element, canon)` its settings, and `customhud_tagsin(element)` lists an element's tags like the **edit** dropdown. `CUSTOMHUD_TAGFIELDS` lists a tag's fields, and `tagformats(set)` says whether its settings change how it's shown (a tag with only a `color` gets the element's digits). In the Course Maker, `customhud_editor.editing` is the tag being edited (`nil` for the element), and the formatting fields go through `fillformatting(t)` and `readformatting(t, textdefault)`.
+* **Animation numbers:** `customhud_animnumbername(s)` gives the name in a tag (or `nil`), `customhud_animnumber(name)` its number from `animationnumbers` (or `nil`), and `customhud_animnumbernames()` lists the names for the suggestions, from `animations` and `animationnumbers`.
+* **Keys:** `customhud_scankey(text)` reads `var[n1][n2]` text, giving the root, the finished parts, an unclosed bracket's text (or `nil`) and whether it's written right. `customhud_keytext(path)` turns `{"var", n1, n2}` back into text.
+* **Colours:** `customhud_colour(spec)` turns a colour into `{r, g, b, a}` (or `nil`), and `customhud_colourisvariable(spec)` says whether it's a variable's. `colour(el, fallback)` and `picturecolour(el)` give an element's text and picture colours. While an element is drawn, `runcolours` holds its parts' colours and `customhud_text` marks them in the text: `COLOURON` (`\1`), the colour's index, `COLOURMID` (`\2`), the text, `COLOUROFF` (`\3`). `colourwrap(c, s)` adds them, and they nest. Outside `customhud_drawelement`, `runcolours` is `nil` and the text is plain. `textlines(s, size)` takes the marks out and gives each line as `{runs = {{text, colour}, ...}, len = characters}`, carrying the colour across lines. `drawtextline(line, lx, ly, size, base, outlined)` draws each run in its colour, only the characters that can be on screen, outlines first.
+* **Colour fields:** `colourtargets(el)` lists the parts as `{id, label}` (`"element"`, `"picture"`, `"concat:<row>"` and each tag's canon). `customhud_editor.colourof` is the current one, read and written by `getcolourspec` and `setcolourspec`, and kept in step by `fillcolour(el)`, `readcolour(el)` and `updatecolour(el)`. `updatecolour` runs before `readfields`, so a concat row's colour is in `customhud_editor.concatcolours[row]` when `readoffsets` builds it. `filloffsets` fills it and `customhud_removeoffset` moves it with the rows. The GUI elements are `customhudcolourof`, `customhudcolourvar`, `customhudcolr`, `customhudcolg`, `customhudcolb`, `customhudcola` (`COLOURINPUTS`) and `customhudcolvar` (the suggestions' `"colour"` type in `accepts`).
+* **Anchors:** `drawimageelement` measures the picture and its concat texts with the picture at 0, 0, places the block by the anchor, and draws the picture from its top left. Without an `anchor`, `align` sets the sideways part (`ALIGNAT`, just above `drawimageelement`) and the `quadanchor` (or the top) the rest. `drawtextelement` anchors text from what `customhud_text` gives. `textanchor(el)` gives the anchor as `{ax, ay}` (or `nil`), and `ALIGNAT` turns `align` into 0, 0.5 or 1. The `_bounds` they give are where the anchored element really is.
+* **Groups:** `customhud.groups` holds the groups' settings by name, and `customhud_groupnames()` lists every name with its element count. `customhud_draw()` measures every element first (with `measuring` on, draw functions only work out `_bounds`), then draws shapes, then elements. `CUSTOMHUD_SHAPES` and `CUSTOMHUD_GROUPANCHORS` list the shapes and anchors. Groups never move elements: `elementposition(el)` is the same either way, and `drawgroups()` draws each shape around the measured `_bounds`. `groupanchor(g)` is only used by `fitheading`. `customhud_grouprect(g, l, t, r, b)` gives `{x, y, w, h}` with padding and heading, `drawgroup(name, g, rect, alpha)` draws a shape and heading, and `customhud_groupradius(g, w, h)` gives the rounded radius, kept between 0 and half of `w` and `h`. `customhud.groupbounds` holds where each shape was last drawn (unset once faded away).
+* **Headings:** `groupheading(g)` gives a heading's filled-in text and width (or `nil` and `0`), and `groupheadinganchor(g)` its `headinganchor`. `fitheading(g, l, r, width)` widens a group's bounds from the side its `anchor` keeps, and `drawgroup` places the heading inside the shape, so it moves while it eases. `CUSTOMHUD_HEADINGANCHORS` lists them, and `headinganchor` is in `CUSTOMHUD_GROUPFIELDS`.
+* **Easing:** `customhud_groupanimated(g)` is `true` unless `"animated": false`. It's global rather than a file local, to stay clear of LuaJIT's 200 locals. `drawgroups()` drops a group's `anim` every frame while it's off. `customhud.groupstate` holds each shape as last drawn: `key` (which elements showed, by index), `rect`, `alpha`, and `anim` (`{from, fromalpha, start}`) while easing. A new `key` starts an `anim` from the last `rect` and `alpha`. `customhud_load` empties it, so a fresh layout doesn't ease. `animated` is in `CUSTOMHUD_GROUPFIELDS`.
+* **Group fields:** `customhudgroupanchor`, `customhudheadinganchor`, `customhudradius` (also in `INPUTS`, active only while **shape** is **rounded**) and `customhudgroupanimated` (run by `customhud_togglegroupanimated`) are in `GROUPFIELDS`, filled by `fillgroup` and read by `readgroup`, which writes `animated` only when it's `false`. A label row with a 6th field set (like **radius**) is greyed out while the shape isn't **rounded**.
+* **Conditions:** `customhud_conditionsmet(spec)` says whether an `if` passes (`true` without rows), run by the element's `shown` check after `showif`. `customhud_conditionrows(spec)` gives `{value, op, compare, join}` rows (`join` is `nil` on the first), `customhud_testcondition(row)` tests one, `customhud_conditionop(s)` turns a written operator into its name (or `nil`) and `customhud_conditionunary(op)` says whether it has no compare. `CUSTOMHUD_CONDITIONOPS`, `CUSTOMHUD_CONDITIONSYMBOLS` and `CUSTOMHUD_CONDITIONJOINS` (`{"and", "or"}`) list them. The if row helpers live in one local table, `COND`, since `customhud.lua` was close to LuaJIT's 200 locals: put new file-level helpers in a table like it.
+* **If rows:** the GUI elements are `customhudifjoin<i>`, `customhudifvalue<i>`, `customhudifop<i>`, `customhudifcompare<i>`, `customhudifx<i>`, `customhudifup<i>`, `customhudifdown<i>`, `customhudifopen<i>` and `customhudifclose<i>` (`COND.ifnames(i)`), with `customhudifand` and `customhudifor` under them. `COND.setconditionrows(n, join)` makes or removes rows, and `COND.fillconditions(el)` and `COND.readconditions()` fill and read them (with `"("` / `")"` tokens). `customhud_addcondition(join)`, `customhud_removecondition(i)` and `customhud_movecondition(i, dir)` are **+ and**/**+ or**, **x** and **↑**/**↓**. `customhud_togglegroup(i, "open"|"close"[, dir])` steps the bracket buttons (`dir` `-1` steps down, stopping at 0, and `0` clears). `customhud_conditioncompareused(i)` says whether row `i` has a compare. `COND.setparen(e, which, n)` sets a bracket's count, text (`COND.parentext(which, n)`) and width, and `COND.placeifrows()` works out every row's x positions (`ED.ifvaluex`, `ED.ifclosex`, `ED.ifxx` and the rest) from the widest brackets and sets each part's `basex`. `customhud_editor.ifrows` is the row count.
+* **Offset rows:** `customhudoffsetmethod<i>`, `customhudoffset<i>` and `customhudoffsetx<i>`, with the concat kind's `customhudconcat<i>` and `customhudconcatat<i>`. A row shows one kind, and its **x** moves to its end. `customhud_editor.offsetmode` is `"number"` or `"concat"`, and `customhud_tostringavailable()` says whether **convert to string** works. `customhud_addoffset()` adds a row, `customhud_removeoffset(i)` takes one out and renumbers the rows under it so their contents stay, `customhud_moveoffset(i, dir)` moves one, and `customhud_offsetamountused(i)` says whether its amount is used. While rows glide up, `customhud_editor.slides` holds each slide: everything from its `cut` down is drawn `dy` lower, easing out.
+* **Suggestions:** `customhud_editor.ac.target` is the entry they're for, and `customhud_editor.ac.cursor` where the cursor was when they were worked out. `accepts(v, vt)` says whether a type can show a value, and `offers(v, vt, depth, budget)` whether it's worth suggesting, up to `OFFERDEPTH` (3) levels and `OFFERBUDGET` (400) values. Root names are worked out once a second per type. `offers` steps over empty tables without spending budget or counting them towards the 64 entries it looks at per table, so `objects` is still searched. `templatesuggestions(text)` works out suggestions for a text of its own. Every variable suggestion has `template` set, so `applysuggestion` puts in a closed `<var=...>` tag after its `before`, and `strip` is what's taken off after the cursor. `customhud_autocompletekeypressed(key)` gets Up, Down, Tab, Enter and Escape first (from `love.keypressed`). `CUSTOMHUD_AUTOCOMPLETE_ROWS` (8) is how many show.
+* **Suggestion scrolling:** they scroll by the pixel with a dropdown's wheel slide (`gui_wheelanimposition` and `gui_wheelduration` in `gui.lua`), with a GUI `scrollbar` of their own. `customhud_editor.ac.keycursor` is the one picked with the keys (`nil` while the mouse decides). `customhud_editor.ac.marquee` holds the scrolling ones by index, each with `offset`, `phase` (`"right"`, `"waitright"`, `"left"` or `"waitleft"`) and its wait, emptied whenever the list changes. Text is cut and faded by a small shader that works like `guiglass.beginround`, so it follows the list's pop and jelly. Without shaders, long suggestions are cut with a `.`.
+* **Field scrolling:** `customhudscroll` scrolls the fields. `customhud_editor.pos` holds each element's unscrolled place, and what's between `viewtop` and `viewbottom` shows. Scrolled elements get `nohover` outside that part. `customhudhscroll` scrolls sideways while `customhud_editor.hscroll` is above 0: each element keeps its unscrolled x in `basex`, and `placeall` places everything every frame.
+* **Element picker and name:** `elementlabels()` uses `elementname(el)` (`nil` when missing or only spaces), falling back to the `"element"` key. The name field `customhudname` is one of `INPUTS`, `FIELDS` and `ELEMENTONLY`, filled by `fillfields` and read by `readfields`.
+* **Saving:** `customhud_save()` writes `hudlayout.json` with its fields in a fixed order, starting with `name`. Fields starting with `_` (like the preview's `_bounds`) are never written.
+* **The tab:** `customhud_editorload()`, `customhud_editoractivate()`, `customhud_editorupdate(dt)`, `customhud_editordraw()`, `customhud_editormousepressed(x, y, button)` and `customhud_filedropped(file)` run it. The mode is `customhud_editor.previewmode` (`false` for creator mode). `customhud_togglepreview()` switches it, stops any drag, closes the suggestions, then runs `customhud_applypreviewlayout()` (which places the mode's controls, `customhudtogglepreview`, `customhudsave`, `customhudlocal`, `customhudopenfolder`, `customhudrefresh` and `customhudreplace`, and makes both scrollbars measure their handles again) and `customhud_editoractivate()`. `customhud_previewgeometry()` fits the preview (`px`, `py`, `pw`, `ph`, `ps`) into the frame: `frameleft`, `frameright`, `frametop` and `framebottom`, with the bottom bar at `barbottomy`. The column (`right`, `barx`, `viewright`, `hbarright`) always uses the full width. In preview mode, `customhud_editorupdate` only moves a dragged element, and `customhud_editoractivate` switches every field off. The mode's helpers are in the local table `MODE` (`MODE.buttonwidth`, `MODE.placeat`, `MODE.previewhint`).
+* **The default HUD:** `drawmultiHUD()` in `game.lua` does nothing while `customhud_replacesdefault()` is `true`, covering the shared screen and splitscreen. So does `splitscreen_drawlives(i, view)` in `splitscreen.lua`, apart from running `splitscreenviewhud`.
+* **Preview:** `drawpreviewworld(bg)` runs `game_draw()` on its own screen-sized canvas (`previewcanvas`, cleared to the sky colour `bg`), which `customhud_editordraw()` draws shrunk. While it runs, `editor_draw` is an empty function (so the panel isn't drawn into its own preview) and `graphicsalphamult` is 1. The course's own scissors stay on the canvas. It puts back `editor_draw`, the canvas, scissor, shader, stencil test and everything pushed, even on an error, then passes the error on. `previewdrawing` stops it running inside itself, and it only runs while the tab is open. If it errors, `drawpreviewmap()` draws the tiles alone (from `xscroll` and `yscroll`, with `rendercustombackground` and `map`) with `drawHUD()` over them. Both are guarded, then the preview's scissor is set again.
+* **Inputs:** every field is made with `COND.input(...)`, a text input with `allowsymbols` and `bypassspecialcharacters` on, so commas and hyphens aren't swapped for the old font's `A` and `B`, and `:`, `;`, `|` and `` ` `` can be typed (`|` and `` ` `` show as a gap, since the font has no picture for them).
+* `"refreshing custom hud data..."` is in `warpfadetexts` in `variables.lua`, so its overlay fades in first. New overlay texts that should fade first go there too.
+
+#### 🔘 Title Screen Buttons
+
+The title screen's menu items (**continue game**, **player game**, **level editor**, **select mappack**, **options** and **utils**) are now buttons, in the same places as before. They're liquid glass like every other button: they lean towards the mouse, and squash and wobble with a jelly when pressed.
+
+* The selected item looks hovered, whether it was picked with the keys or the mouse. It replaces the arrow that used to point at it.
+* **Player game**'s button shows the player count in front of its text (**1 player game**).
+* The arrows that used to sit either side of the number are now **←** and **→** buttons, 2 pixels either side of **player game**'s button, liquid glass like the rest.
+  * **←** takes a player away. At 1 player it opens online play, the same as Left.
+  * **→** adds a player, up to 4. At 4 players it shrinks into its middle and fades out, and it grows and fades back in once there's room for another player. Both ease out (`ease_out_quad`) over 0.25 seconds (`TITLEMENU_ARROWTIME`), and a change partway through turns around from where it is instead of jumping. While it's gone, it can't be pressed. With **Reduce motion** (accessibility), it only fades.
+  * Hovering either one selects **player game**, and clicking one keeps it selected.
+* Left and Right (or A and D) only change the player count while **player game** is selected. Before, they changed it whichever item was selected. Left on 1 player still opens online play, also only from **player game**. Left and Right do exactly what **←** and **→** do.
+* Hovering a button selects it. Pressing it runs it straight away, the same as the mappack menu's tabs, instead of when the mouse button comes up.
+* Pressing a button that opens something (a title screen button, or a mappack frame in the mappack menu) squashes it and wobbles it back straight away while the screen fades out, and it's at rest once the load is done. It counts as let go when pressed, since the mouse button coming up isn't seen during a load. Once the menu has moved on, the button is put back to rest, so it doesn't wobble next time. A press that opens nothing (the new game warning, say) wobbles back as usual. Without a fade (`disabletransitions`, or **Skip trans.**), it's still at rest afterwards.
+* Clicking an item now does exactly what Enter does. Before, clicking **level editor** skipped the language prompt and didn't read the animations and maps again, and clicking **options** skipped the language prompt.
+* While the new game warning, the world selection popup or the language menu is open, the buttons can't be hovered.
+* With the `disablemouseinmainmenu` nitpick, only the selected button looks hovered, since the mouse doesn't pick items.
+
+For anyone working with the menu code:
+
+* `TITLEMENU_KEYS` holds each item's text key, by its place (0 continue game to 5 utils), and `titlemenubuttons` its button. `titlemenubuttons_layout()` makes the buttons the first time and keeps their text, size and place up to date every frame, since the language and the player count can change.
+* `titlemenubuttons_draw()`, `titlemenubuttons_click(x, y, button)` and `titlemenubuttons_unclick(x, y)` run the buttons. `titlemenu_shown(i)` says whether item `i` is on the menu (continue game is only there with a save to continue).
+* `titlemenu_activate(i)` is what pressing item `i` does, with Enter or a click.
+* `titlemenubuttons_click` and `mappackgui_mousepressed` press their buttons themselves, instead of with `button:click`, which only squashes a button after its function has run, and that's after the load. They run `guiglass.press` and `guiglass.release` first, then the button's action, then put the button's `guiglass.state` back to rest if the menu moved on.
+* `titlemenuarrows` holds the player count's buttons (`left` and `right`), placed by `titlemenubuttons_layout()` and drawn, clicked and let go with the other buttons. `titlemenu_playersleft()` and `titlemenu_playersright()` are what they do, and what Left and Right do on **player game**.
+* The menu no longer draws `playerselectarrowimg`, though it's still loaded with the other graphics.
+
+#### 🌐 Better English
+
+Better English (`betterenglish.json`) has been made again from scratch, starting from a copy of English, so every string it has now matches English's keys exactly. It reads less like English than before, in British English and with Super Mario Maker's names for things.
+
+* Every "level" is now a "course": **save course**, **new course**, **course markers**, **course screen**, "loading course...", **stop testing course**, **skip course after ... deaths**, and the descriptions of the skip settings.
+* Maps are courses too: the **courses** tab, "Course saved!", "refreshing course data..." and **reset included courses**.
+* Super Mario Maker's names:
+  * The level editor is the **course maker**, in the main menu, the DLC tip and the loading and returning notices.
+  * Subzones are **sub-areas**, in the Mappack Creator and **continue sub-area music**.
+  * The editor's palette uses **terrain** (tiles), **parts** (entities) and **gizmos** (platforming elements), and the selection hints say **part selection**.
+  * The spriteset is the course's **theme**.
+  * Testing a course is **test play**, **quick play** and "test playing...".
+  * A starman is a **super star**, in the reduce flashing description.
+* British spelling: colour (**co-op portal 1 colour:**, **background colour**, **variable colour**), centre, centred, grey, unzip and **high scores**. "config.json has no colors list" keeps `colors`, since it's the name of the key in that file.
+* Words that ran together are split up: **bullet time**, **player collision**, **time limit**, **scroll factor** and **warp zone text**. The new mappack description's "withthis" is fixed.
+* Many messages are worded in a more relaxed way, for example:
+  * The main menu's **continue**, **choose mappack**, **choose a world**, and "starting afresh will / wipe your existing save!".
+  * The reset warnings: "are you absolutely sure?", "final warning!", "really reset it all?" and "there's no going back!".
+  * The pause menu's **carry on**, "exit to the menu?", "exit to the desktop?", "save? this replaces / your last save." and "progress saved!".
+  * The Course Maker's "anything unsaved will be lost!", "don't forget to save / the course you're on!" and the tips in the **Custom** tabs.
+  * Utils' "all done!", "mappack made!", "hang on, it's not done yet!" and "utils ran into a problem".
+  * **Never skip automatically** is **never skip by itself**.
+* The controls have new names, with arrows:
+
+  | Control | English | Better English |
+  |---|---|---|
+  | left | left | ← left |
+  | right | right | → right |
+  | up | up | ↑ climb |
+  | down | down | ↓ duck |
+  | run | run | dash / throw |
+  | jump | jump | leap / paddle |
+  | reload | reload | close portals |
+  | use | use | carry / use |
+  | pause | pause | pause menu |
+  | aimx | aimx | aim ←→ |
+  | aimy | aimy | aim ↑↓ |
+  | portal1 | portal1 | portal 1 |
+  | portal2 | portal2 | portal 2 |
+
+  * The binding prompts say "press a key for '...'", "push stick →" and "push stick ↓".
+  * The Font Renderer's **align** dropdown has keys of its own, so it reads **left**, **centre** and **right**.
+* English (`english.json`) hasn't changed, and neither has Better English's name in `names.json`.
+
+#### 🪽 Swimwing Theme
+
+Getting the swimwing now plays its own theme, `swimwing.ogg`.
+
+* It plays for as long as any player has the swimwing, apart from its last second. The swimwing now lasts as long as a Super Star (`mariostarduration` in `variables.lua`, 12 seconds), instead of 10 seconds.
+* Like the star theme, it hands over `mariostarrunout` seconds (1, in `variables.lua`) before the swimwing runs out: the music goes back to whatever should be playing then (see **Music Priority** below), while the swimwing itself keeps working until the end.
+* Like the star, P-Switch and Mega Mushroom themes, it takes all three extra versions: `swimwing-intro.ogg` plays once before it, `swimwing-fast.ogg` plays instead of it when the time is low, and `swimwing-fastintro.ogg` (or `swimwing-introfast.ogg`) plays once before the fast version. Without a `-fast` file, the normal version keeps playing, and it doesn't get a made-up sped-up version.
+* A mappack can have its own, with its own versions, in its `sounds` folder. A song's versions only come from its own folder, the same as the other themes.
+* Without `swimwing.ogg` (in the game or the mappack), nothing changes: picking up the swimwing leaves the music as it is.
+* Picking up another swimwing while the theme is playing doesn't start it over. Picking one up during the last `mariostarrunout` seconds, after the theme has handed over, brings it back from its intro. The same goes for the DK hammer.
+
+#### 🔨 DK Hammer Theme
+
+Getting the DK hammer now plays its own theme, `dkhammer.ogg`.
+
+* It plays for as long as any player has the DK hammer, apart from its last second. The DK hammer now lasts as long as a Super Star (`mariostarduration`, 12 seconds), instead of 16 seconds.
+* The same as the swimwing theme, it hands over `mariostarrunout` seconds before the DK hammer runs out, and the music goes back to whatever should be playing then. The hammer keeps swinging until the end.
+* It takes `-intro`, `-fast` and `-fastintro` the same way as the swimwing theme, and a mappack can have its own in its `sounds` folder.
+* Without `dkhammer.ogg`, picking up the DK hammer leaves the music as it is.
+* Picking up another DK hammer while the theme is playing doesn't start it over.
+* A player who dies doesn't count, for the swimwing either, so neither theme can come back during a death.
+
+#### 🛡️ DK Hammer Invincibility
+
+Holding the DK hammer now makes you invincible, the same way a Super Star does, for as long as you have it.
+
+* Nothing that a star protects you from can hurt you: enemies, spikes, munchers, lava with water or spikes on it, poison water, grinders, poison mushrooms and turret shots.
+* Touching an enemy kills it, the same as with a star, and it counts towards the star combo (see **Star Combo** under v1.5.0). Getting the DK hammer starts the combo over, unless you already have a star, and so does the hammer running out, unless you still have one.
+* Portal turrets you carry explode, Cheep Cheeps swim away from you and icicles break on you, the same as with a star.
+* Unlike a star, you don't flash through the star colours, the star theme doesn't play and dark courses don't light up. The hammer swinging over your head shows you have it.
+* It lasts until the hammer is gone, `mariostarrunout` seconds after its theme has handed over, the same as a star's invincibility lasts past the star theme.
+* Falling into a pit, running out of time and anything else a star doesn't protect you from still kills you.
+
+#### ↔️ DK Hammer Direction
+
+The DK hammer now swings the way the player's sprite faces, not the way they're moving.
+
+* With the portal gun, the sprite faces where the gun points, so the hammer comes down on that side, even while walking the other way. Without one, it's the way the player last moved, the same as before.
+* The hammer's picture, the part of it that hits enemies, and the way built-in enemies it hits are knocked all follow the same side. Before, they all went by the way the player was moving, so the hammer could come down behind a player who was walking backwards while aiming.
+* For anyone working with the player code: `mario:facingdirection()` gives `"left"` or `"right"`, the way the sprite faces, worked out the same way `drawplayer` works it out (`pointingangle` with a portal gun, `animationdirection` without).
+
+#### 💥 DK Hammer Sound
+
+Every enemy killed with the DK hammer now plays `dkhammerhit.ogg`, on top of the usual sound of the enemy being killed.
+
+* It's a sound like any other: a mappack can replace it in its `sounds` folder, the Course Maker's custom sounds list it, and animations can play and stop it by name (`dkhammerhit`).
+
+#### 👀 Bumper Blinking
+
+Bumpers now blink by themselves every now and then, not only after a player bounces off them.
+
+* After its eyes open, a bumper waits a random 1 to 5 seconds (`bumperblinkmin` and `bumperblinkmax` at the top of `enemies/grinder.lua`), then shuts its eyes for 0.15 seconds (`bumperblinklength`), so it never blinks straight after opening its eyes. That's 3 seconds on average, about 20 blinks a minute, like a person. Before, it waited 2 to 6 seconds.
+* Every bumper picks its own wait, and a new one after every blink, so neighbours don't blink in step. A blink by itself doesn't wiggle the bumper: only bouncing off it does.
+* Bouncing off a bumper mid-blink starts the usual wiggle and blink straight away, and its random wait starts again once its eyes open.
+* For anyone working with the enemy code: `grinder.idleblinkwait` is the time left before a bumper blinks by itself, and `grinder.idleblink` is the time its eyes have left shut while it does (`false` with its eyes open). The bounce's `blinktimer` works the same as before, and a blink by itself doesn't change what a bounce does.
+
+#### 🌐 New Languages
+
+The game has six new languages: **French** (Français), **German** (Deutsch), **Italian** (Italiano), **Finnish** (Suomi), **Polish** (Polski) and **Dutch** (Nederlands). Pick them in the language menu, the same as the others.
+
+* Each one has every string English has: the menus, the Course Maker, the pause menu, accessibility and its descriptions, the custom HUD tab, Utils and the loading overlays, including the new "saving map..." overlay.
+* They're written in lower case like English, and only the strings English writes in capitals use them.
+* Labels are kept short so they fit where the English ones do. Lines of text split over several lines are no wider than the English lines, apart from a few characters.
+* The game's font has no ż, so Polish writes it as z ("może" shows as "moze"). Every other letter these languages use is in the font.
+* The new files are `french.json`, `german.json`, `italian.json`, `finnish.json`, `polish.json` and `dutch.json` in `languages`, and `names.json` has their names.
+* The "Refreshed ... data" notices, "Could not save map!" and other notices that are in English in every language stay in English in these too.
+
+#### 🎶 Music Priority
+
+The music priority (see the Initial Release and v1.4.0) has two new themes, and music changers are part of it now. From the top:
+
+1. Mega Mushroom
+2. Starman
+3. DK Hammer
+4. Swimwing
+5. P-Switch
+6. Music changers, while one is on
+7. The course's music
+
+* Only the highest one that's going plays. Once it's over, the next one down takes over, so a swimwing picked up during a star plays its theme once the star runs out, if it hasn't run out first.
+* A theme that's taken over by one above it starts again from its intro when it comes back.
+* Without its song, a theme is skipped, so the next one down plays instead.
+* **Music changers:** a music changer that's switched on no longer cuts off a powerup or P-Switch theme. It waits, and its song starts once every theme above it is over. Switching it off while a theme is playing leaves the theme alone. Before, switching a music changer on stopped whatever theme was playing, and the theme didn't come back until something else checked the music.
+* When every theme is over, the music changer that's on plays its song again, or the course's music if none is on. This also goes for the end of the low time sound: before, the course's music came back even while a music changer was on.
+* A theme starting stops a music changer's song too. Before, the star, P-Switch and Mega Mushroom themes played on top of it.
+* The in-game tip about the music priority lists the new order.
+
+### ✨ Improvements
+
+#### 🌐 Separate Language Keys
+
+A few words in the language files were used in more than one place, with a different meaning in each. Changing one changed all of them: setting `"custom"` to `"data"` renamed the Course Maker's **Custom** tab, but also the **custom** button in its **Tiles** tab. Each of those places now has a key of its own, so a language can word them differently.
+
+| New key | What it's for | The key it used to share | What still uses that key |
+|---|---|---|---|
+| `editor customtab tiles` | The **tiles** page in the Course Maker's **Custom** tab | `tiles` | The **Tiles** tab |
+| `editor tilestab custom` | The **custom** button in the Course Maker's **Tiles** tab | `custom` | The **Custom** tab |
+| `editor animations save` | **save** in the **Animations** tab | `save` | **save** at the bottom of the Course Maker, which saves the course |
+| `editor tools portal gun` | The **Tools** tab's **portal gun** tool, and its name at the bottom of the screen while it's picked | `portal gun` | The course's **portal gun** setting in the **Main** tab |
+| `reset warning reset` | **reset** in the **Reset All Settings** warning | `reset` | **reset** in the **Custom** tab, which resets a custom image |
+| `a11ycat physics` | The accessibility **physics:** category | `physics:` | The mappack's **physics:** setting |
+| `a11ycat camera` | The accessibility **camera:** category | `camera:` | The mappack's **camera:** setting |
+| `a11ycat controls` | The accessibility **controls:** category | `controls:` | **controls:** in the pause menu and the controls popup |
+| `a11y hud outline` | The accessibility **hud outline** setting | `hud outline` | The mappack's **hud outline**, in the **Custom** tab's **hud** text |
+
+* Every language file has the new keys, worded like the key they used to share, so nothing changes until a language rewords one. An older language file without a new key uses its own wording of the old key (not English).
+* Words that mean the same everywhere still share a key: **open folder**, **refresh data**, **back**, **yes**, **no**, **cancel** and the rest. Esperanto has no wording for **reset**, so the **Reset All Settings** warning shows it in English there, as before.
+
+#### ⏸️ Pause Menu Layout
+
+Both columns of the pause menu (everything but the buttons at the bottom) now sit in the middle of the room the buttons leave them, with their middles level. Before, both stayed at the top of the pause box, leaving a big gap with only **accessibility** under them and barely any room with **respawn at previous death** and **start over** stacked. The right column also started higher, since it's taller.
+
+* The room runs from the top of the pause box to the top of the highest button under the columns: the bottom row (**accessibility** and **skip course**), then **respawn at previous death** and **start over** when they're on offer.
+* Each column is centred in that room on its own, so their middles match to the nearest pixel. With only the bottom row, the left column moves down about 6 pixels and the right about 22. With both stacked buttons, the left moves up about 11 and the right down about 5.
+* Neither column goes within 4 pixels of the top of the box (`PAUSEMENU_TOPGAP` in `game.lua`). If the taller one would, the shared middle moves down until it fits.
+* Everything in a column moves together (options, their **>**, sliders, dropdowns and the checkbox). The buttons and the accessibility page stay put.
+* A greyed out button still counts. Only whether it's on offer matters, so the columns don't move while the menu slides to the accessibility page and back.
+* For anyone working with the pause menu code:
+  * `pausemenu_offsety()` is gone. `pausemenu_boxoffsety()` is what it used to be, and the accessibility page goes by it alone. `pausemenu_leftoffsety()` and `pausemenu_rightoffsety()` add each column's shift. In `game.lua`, put positions through `lefty(y)` and `righty(y)` (replacing `pausey(y)`), so new rows move with their column.
+  * `pausemenu_columnshifts()` gives both shifts, centring each column between the box top and `pausemenu_buttonstop()` in `accessibility.lua` (the highest button on offer; one not made yet counts as one line tall). The left column runs from its first option to `pausemenu_leftbottom`, the right from `PAUSERIGHT.controls.labely` to `PAUSERIGHT.bottom`.
+  * The left column's layout is `PAUSELEFT` (`y`, `gap` and `linegap`). `pausemenu_optiony(i)` gives option `i`'s y, and `pausemenu_optionlines(i)` its lines (the label, with **stop testing course**, **restart** or **suspend** in place of **save game** as before, and its second line). Drawing and measuring both use them.
+
+#### 🧊 No Liquid Glass
+
+A new nitpick, `noliquidglass`, turns the liquid glass opaque. **Generate Nitpicks File** adds it to an existing file.
+
+* Every glass panel (buttons, checkboxes, dropdowns, text inputs, sliders, scrollbars, right-click menus, popup boxes like the pause menu, notices and the Course Maker's background) becomes a solid pane with the same rounded corners.
+* Nothing is blurred, behind a panel or behind the pause menu, and the frame is never drawn to a canvas for the glass to read, as with flat glass quality. The shine (lit rim, curve highlight, top sheen, inner glow) and the soft shadow are gone.
+* A pane is fully opaque black, or its own colour, fully opaque: the red **save** button stays red, the open mappack menu tab white, and the colour swatches keep their colours.
+* In place of the rim, each pane has a flat outline a game pixel wide, in the rim's colour and strength, so a black button still shows on a black pane. **Increase contrast** strengthens it. Highlights and dividers on a panel keep their own see-through colour, without an outline.
+* Everything still moves the same (lean, hover growth, squash and jelly, pop-ins), **Reduce motion** works as before, and hovering still goes by the shape as drawn.
+* It works from a mappack's own `nitpicks.json` too, while that mappack is open.
+* **Reduce transparency** (accessibility) is now this nitpick as a setting, and does exactly the same. Like **Smooth camera**, it starts as the nitpick on first start, then the setting decides, and **Reset All Settings** takes it from the nitpick again. A mappack's `nitpicks.json` with `noliquidglass` decides while it's open. Before, reduce transparency only removed the blur and made panels nearly solid, keeping the rim and shine.
+* Toggling **Reduce transparency** or **Increase contrast** now eases the change with `ease_out_quad` over 0.25 seconds (`guiglass.fadetime` in `guiglass.lua`), in real time, so also while paused.
+  * Reduce transparency fades the glass out as the opaque pane fades in (and back), with the pause menu's blur. The glass only stops reading what's behind it once the pane is fully in.
+  * Increase contrast eases everything together: tint and opacity, rim colour and strength, highlights and the brighter grey text.
+  * Toggling again partway eases back from where it got to. The first draw shows the glass as it is. A mappack's `nitpicks.json` changing it eases the same way.
+
+#### 🔍 Selected Buttons Grow
+
+The title screen's buttons (**continue game**, **player game**, **level editor**, **select mappack**, **options** and **utils**) and the mappack frames in the mappack menu's **local**, **dlc** and **minigames** lists now grow when they're selected with the keys or a controller, the same as when the mouse is on them.
+
+* It grows by the same amount (1.03 times) and eases the same way, without leaning (unless the mouse is on it too). The last selection shrinks back as the new one grows.
+* With **Reduce motion** (accessibility), nothing grows, the same as with the mouse.
+* For anyone working with the GUI code: a button with `forcehoverscale` set grows while `forcehover` is on (and `nohover` is off), through `forcescale` in `guiglass.push`'s options, which grows an element to its `hoverscale` without the lean towards the mouse. `titlemenubuttons_layout()` sets it on the title screen's buttons, and `mappackgui_frame` on every mappack frame. Set it on any other button picked with the keys to make it grow too.
+
+#### 🟢 Luigi's Suits
+
+* Raccoon Luigi's and Tanooki Luigi's tails now match Mario's. Before, Luigi had a longer, straight tail in brown and orange stripes. Now every frame has Mario's shorter, curled tail, with the same red fill, orange stripes and brown outline, in the same pose for each frame. It's coloured the same way as Mario's too, so it takes the first colourable's colour.
+  * The tail is placed against Luigi's own body, which is taller than Mario's, so it still joins up with his back in every frame.
+  * Frames where Mario's tail can't be seen (standing facing forwards, for example) don't show Luigi's either.
+* Tanooki Luigi's whole suit now matches Tanooki Mario's, in every frame and every gun pose. Before, Luigi's suit had no brown in it, orange hands and shoes, a plain front and his old striped tail.
+  * The hood has Mario's shape, ears and outline around the face, and Luigi's eyes and moustache stay brown, the same as Mario's.
+  * The body has Mario's brown lines down the front and orange belly, the shoes stay brown, and the tail is the same as Mario's.
+  * Each part of Luigi is matched to the same part of Mario, row by row, so the suit fits his height. His arms, legs and body keep their raccoon shape: only the hood can grow past his outline, as it does on Mario.
+* Raccoon, Tanooki and Cape Luigi's arms while running at full speed now match Mario's. Before, Luigi held his arms lower, by his chest, with his hands further out. Now they're spread out at his shoulders, the same as Mario's, in every gun pose.
+* Raccoon and Tanooki Luigi's arms while flying now match Mario's too. In those frames, everything under Luigi's collar (his arms, body, legs and tail) now matches Mario's, so the arms and tail sit the same way they do on Mario. His head is still his own.
+* Cape Luigi's flying frames already matched Mario's, so they haven't changed.
+* Raccoon, Tanooki and Cape Luigi now aim the portal gun during the spin attack, the same way Mario does. Before, Luigi's spin attack frames looked the same in every gun pose. Now, in the front, side and back frames, he holds the gun up, up and out, straight out or down, with his hand and sleeve in the same places as Mario's. The rest of Luigi's body in those frames hasn't changed.
+* Of Luigi's sprites, only `raccoonanimations.png`, `tanookianimations.png` and `capeanimations.png` in `alesans_entities/characters/luigi` changed. Their sizes and frame layout are the same as before, so Luigi's `config.json` doesn't need any changes.
+* Fixed Tanooki Luigi's fire sprite.
 
 ### 🐛 Bug Fixes
 
+* Changing a word in a language file now only changes it where it means that thing (see also **Separate Language Keys** above). Before, setting `"custom"` to `"data"` also renamed any custom enemy category called `custom` in the **Tiles** tab.
+  * Custom enemy categories (enemy folders, or `editorcategory`) are shown exactly as named, never translated.
+  * New keys: the **Tiles** tab's built-in categories (`"entity category level markers"`, `"entity category platforming elements"`, `"entity category items"`, `"entity category enemies"`, `"entity category i/o objects"`, `"entity category gates"`, `"entity category portal elements"` and `"entity category custom enemies"`; the **Custom** tab's **enemies** keeps `"enemies"`), the Font Renderer's `"align left"`, `"align center"` and `"align right"` (it used the controls' `"left"` and `"right"`), the Mappack Creator's tabs (`"mappack creator general"`, `"mappack creator worlds"`, `"mappack creator hud"`, `"mappack creator text"`, `"mappack creator course"` and `"mappack creator create"`), its `"ending colour:"` (the skins tab keeps `"colour:"`), its camera (`"camera default"`, `"camera centered"`, `"camera forward only"`) and portal gun options (`"portal gun normal"`, `"portal gun none"`, `"portal gun 1 only"`, `"portal gun 2 only"`, `"portal gun gel"`), its `"no subzones"`, and Jumping Juggle Jamboree's `"wind none"`. Colour names stay shared. A minigame's dropdown entries are only translated through their own keys, so a Rival Rumble Royale song called `custom.ogg` shows its own name.
+  * Every language file has the new keys, worded like the key used before. Keys nothing uses any more are gone: `"level markers"`, `"platforming elements"`, `"items"`, `"i/o objects"`, `"gates"`, `"portal elements"`, `"custom enemies"`, `"general"`, `"worlds"`, `"course"`, `"create"`, `"center"`, `"centered"`, `"forward only"`, `"default"`, `"normal"`, `"none"`, `"1 only"`, `"2 only"` and `"gel"`. Places that show the same thing still share a key. An older language file without the new keys shows them in English.
+  * For anyone working with the text code: in `main.lua`, each built-in entry of `entitiesform` has a `textkey`, and the **Tiles** tab draws `TEXT[form.textkey]`, or the category's name without one. In `utilsmenu.lua`, `mpdropdown`'s `translate` can be a prefix that makes each option's key (`"camera "`), `ui.mptabname(name)` gives a Mappack Creator tab's name and `ui.FR_ALIGNKEYS` holds the align keys. In `minigames.lua`, a dropdown option's `display` lists its entries' keys. Give a new place its own key whenever the word could mean something else elsewhere.
+* With **Continue subzone music** on, going into a subzone while the Mega Mushroom theme was playing no longer leaves the subzone silent. The theme stopped, since the Mega Mushroom doesn't carry over, but the course's music didn't start. The same goes for the new swimwing and DK hammer themes.
+* Saving a big map in the Course Maker no longer closes the game. Before, it could stop responding for a long time, then close without an error, and the map wasn't saved.
+  * Each tile's text used to be added to the end of one long string, copying everything so far every time: megabytes, tens of thousands of times on a big map. Now the tiles go in a list that's joined once at the end. The file written is exactly the same.
+  * A map with 20,000 tiles or more (`savemapoverlaytiles` in `variables.lua`) saves in the background (see **Background Loading** under v1.4.0), with the screen faded to black and a "saving map..." overlay ("saving course..." in Better English, translated into every language), so the window keeps responding. Smaller maps save straight away, as before.
+  * Everything that saves the map waits for it: **save level**, Ctrl+S, testing a course, going through a pipe into a sub-area or warp zone in the Course Maker, and saving before going to the menu or another map.
+  * If there still isn't enough memory, a red "Could not save map!" notice shows, and the existing map file stays as it was.
+  * For anyone working with the editor code: `savemap` builds the map's text in the table `parts` and joins it with `table.concat` in a `pcall`. It runs `overlayyield()` on every tile, which does nothing unless the overlay is showing.
+* The mappack menu now lists the same mappacks as Mari0 AE. Before, mappacks in the `mappacks` folder could go missing from the **local** tab.
+  * `options.txt` only has `modmappacks` in it when the mappack folder (misc. tab) is `alesans_entities/mappacks`, and Mari0 AE reads a file without it as `mappacks`. Legendary Edition stayed on `alesans_entities/mappacks` unless `modmappacks` was there, so the `mappacks` folder was never looked at. This happened whenever Mari0 AE had saved `options.txt` with `mappacks` picked, and every restart after picking `mappacks` yourself.
+  * Now a file without `modmappacks` means `mappacks`, as in Mari0 AE. The selected mappack stays selected, and its saves are read from `saves` again. A first start, with no `options.txt`, still uses `alesans_entities/mappacks`.
+  * For anyone working with the settings code: `loadconfig` sets `mappackfolder` to `"mappacks"` and `savesfolder` to `"saves"` as soon as it has a file, and `modmappacks` changes them to the `alesans_entities` ones. `saveconfig` writes `modmappacks` before `mappack`, so the folder is right when the mappack is checked. `defaultconfig` still sets `alesans_entities/mappacks`, which only stays without a file.
+* Hitting a block with an item in it no longer crashes the game (`mushroom.lua:133: attempt to compare number with nil`) when there's no `nitpicks.json`. Without the file, the nitpicks are never read, so the time an item takes to come out of a block (0.7 seconds, or 0.4 with `mariomakerblockphysics`) was never set. Mushrooms, flowers, stars, Yoshi eggs and everything else that comes out of a block used it.
+  * Items now take 0.7 seconds to come out, the same as with `mariomakerblockphysics` off in a `nitpicks.json`. Nothing changes with the nitpick on.
+  * For anyone working with the nitpicks code: `mushroomtime` now starts as `classicmushroomtime` in `variables.lua`, and `loadnitpicks` still switches it to `mmmushroomtime` with the nitpick on. `loadnitpicks` returns before setting anything when there's no global or local `nitpicks.json` at startup, so any nitpick that sets a value other than `true` or `false` needs a starting value of its own.
+* Spin attacking with the cape while wearing any hat but the standard one (hat 1) no longer draws the hat facing the wrong way. On the spin frame where the player turns to face the other way, only the standard hat was turned with them, so every other hat kept facing the way the player was walking, back to front on their head. Now every hat turns with the player on that frame.
+  * For anyone working with the player drawing code: in `game.lua`, the spin check that flips `dirscale` (`v.spinanimationtimer < raccoonspintime and v.spinframez == 2`) now runs after the `currenthat == 1` branch, for every hat. `raccoonhatspinoffsetX` is still only for the standard hat, the only one drawn in raccoon form.
+* Fixed an issue with Glados's "Well, you found me. Congratulations. Was it worth it?" sound looping constantly.
 * With `mariomakerblockphysics`, a block with many coins can be hit again while it's still bouncing, as long as it has coins left. The hit starts its bounce over from the beginning, so its scale goes back to normal size and it grows again, and another coin pops out of it with the coin sound, the same as any other hit. Before, every hit while it bounced was ignored, so hitting it quickly (from below in a tight space, say) lost coins.
   * This goes for ? blocks and bricks with many coins.
   * Once it gives out its last coin (it's on its way to becoming a used block), hits are ignored again until its bounce is over, so it can't give a coin it doesn't have.
@@ -1254,13 +1121,30 @@ For anyone working with the HUD code:
 * **Respawn where you died** (accessibility) and **respawn at previous death** now keep the spot where you land on the ground. Before, no spot was ever kept, because the game thought every one of them was inside a solid tile. The check expected "nothing there" to come back as `nil`, but it comes back as `false`, so every spot looked like it was inside a wall and was thrown away. You came back at the start or a checkpoint instead.
   * A spot where you really are inside a solid tile still isn't kept, the same as before. Semisolid tiles still don't count.
   * For anyone working with the accessibility code: `checkintile` gives back what a hitbox is in, or `false` (never `nil`) when it isn't in anything. `insidesolidtile(p)` in `accessibility.lua` now goes by whether it found something, instead of comparing it with `nil`.
-* Every text field in the Course Maker's **custom hud** tab now keeps what's typed exactly as it's typed. Before, a comma came out as `A` and a hyphen as `B`, and `:`, `;`, `"`, `|`, `` ` ``, `~`, `<` and `>` couldn't be typed at all.
-  * The comma and hyphen were swapped for the old font's `A` and `B`, which every text input does unless it's told not to. The custom HUD's fields never were, so `-1` in an offset was saved as `B1`.
-  * `:` and `;` were thrown away before Shift was looked at, so neither could be typed.
-  * Shift now gives `"` on `'`, `<` on `,`, `>` on `.`, `|` on `\` and `~` on `` ` ``, in every text input. Shift+4 now gives `$` instead of `^`, and Shift+6 gives `^`.
-  * `|` and `` ` `` can be typed in the custom HUD's fields, but the game's font has no picture for them, so they show as a gap there and in the HUD.
-  * Layouts saved before this keep any `A` or `B` that was typed in place of a comma or hyphen. Fix those by hand.
-  * For anyone working with the GUI code: a text input with `allowsymbols` set takes `:` and `;` (like `allowanycharacters`, but still drawn with the game's font) and `|` and `` ` ``. In `customhud.lua`, `COND.input(...)` makes a text input with `allowsymbols` and `bypassspecialcharacters` on, and every field in the tab is made with it.
+* Shift now gives `"` on `'`, `<` on `,`, `>` on `.`, `|` on `\` and `~` on `` ` ``, in every text input. Shift+4 now gives `$` instead of `^`, and Shift+6 gives `^`.
+
+### For anyone working with the music code
+
+* `music.special` has `swimwing` and `dkhammer`, with `-fast`, `-intro` and `-fastintro`. Unlike `pbutton` and `megamushroom`, they don't set a `<name>sound`, since they aren't sounds.
+* `music:loadspecial(name, file)` now does nothing when `file` isn't there, apart from taking away the last folder's versions. Before, a missing file crashed.
+* `swimwingactive()` and `dkhammeractive()` say whether a theme should be playing: a living player has the swimwing or DK hammer with more than `mariostarrunout` seconds of it left, and its song is loaded. Both are `false` in Rival Rumble Royale with **None** picked as the battle music, the same as `starmusicactive()`.
+* `prioritythemes` (local to `game.lua`) lists the themes in order, each with its name and the function that says whether it's going. `topprioritytheme()` gives the name of the one that should be playing, or `nil`. Add a theme to the list to give it a place in the priority.
+* `updatemusicpriority()` goes through `prioritythemes`: it stops every theme but the top one, then plays the top one with `playprioritytrack`. With none going, it plays the music changer that's on (`playmusictrack`), or the course's music (`playmusic`), when a theme was just stopped or nothing is playing.
+* `activemusicchanger()` gives the music changer that's switched on, or `nil`.
+* `stopmusic()` also stops the swimwing and DK hammer themes, and the song of every music changer that's on. The music changer stays on.
+* `musicchanger:play()` switches the music changer on, but only plays its song while `topprioritytheme()` is `nil`. `musicchanger:stop()` only plays the course's music then too.
+* The P-Switch checks `topprioritytheme()` when it's pressed, so every theme above it keeps playing.
+* The swimwing and DK hammer run `updatemusicpriority()` when they're picked up (in `smbsitem:action`), when they reach their last `mariostarrunout` seconds and when they run out (both in `mario:update`), unless the course is finished. `mario.swimwing` and `mario.dkhammer` count down from `mariostarduration`.
+
+### For anyone working with the player code
+
+* `hasstarpower(p)` says whether player `p` is invincible the way a star makes them: `p.starred`, or `p.dkhammer` is still counting down. Every check that used to look at `starred` for invincibility or star kills now uses it: the star logic in `mario:floorcollide`, `mario:rightcollide`, `mario:leftcollide` and `mario:ceilcollide`, the spike, muncher, lava and clear pipe checks, `mario:turretshot`, `mario:addstarcombo`, and `turret.lua`, `cheepcheep.lua`, `poisonmush.lua`, `icicle.lua`, `grinder.lua` and `risingwater.lua`. It's a global function, so enemy files can use it without a player method.
+* Checks that are about the star itself still use `starred`: its colours, the star theme, the reduce flashing glow, bunny ear colours and lighting up dark courses.
+
+### For anyone working with the language code
+
+* `TEXT_SPLITKEYS` (in `languages.lua`) lists every split key with the key it used to share, like `["editor tilestab custom"] = "custom"`. `set_language` gives a split key the language's wording of the old key when the language's file doesn't have the split key.
+* Give a word its own key when a new place uses it with a different meaning, and add it to `TEXT_SPLITKEYS` with the key it would otherwise share, so older language files keep their wording. Reuse a key only when it means the same thing in both places.
 
 ## v1.5.0
 
@@ -1411,7 +1295,7 @@ Every accessibility setting now has a description that says what it does.
   * If the head falls out of the course first, the rest of the body carries on falling by itself at the speed it had.
   * For anyone working with the enemy code: `goomba:wigglerstarttrail()` starts the path from where the body is, and `goomba:wigglerupdatetrail(dt)` adds where the head is to it and moves the body along it.
 * With `mariomakerblockphysics`, a ? block (or a brick with something in it) now only turns into a used block once its bounce is over: after it has grown and shrunk back to its normal size, the same moment the item comes out. Before, it turned into a used block as soon as it was hit, so it grew and shrank already used.
-  * While any block bounces, hitting it again is ignored completely, without even the bump sound, until its bounce is over. This goes for blocks that can be hit again and again too, like bricks, so a used block-to-be can't give a second item either. (Since v1.6.0, a block with many coins left is the exception: see v1.6.0's bug fixes.)
+  * While any block bounces, hitting it again is ignored completely, without even the bump sound, until its bounce is over. This goes for blocks that can be hit again and again too, like bricks, so a used block-to-be can't give a second item either. (Since v1.8.0, a block with many coins left is the exception: see v1.8.0's bug fixes.)
   * Hidden blocks still show straight away when they're hit, and broken bricks still break straight away. Note blocks don't change, like before.
   * Without the nitpick, blocks change as soon as they're hit, like before.
 * The mappack menu's tabs (**local**, **dlc**, **daily challenge** and **minigames**) are now buttons, in the same places and the same sizes as before. They're liquid glass like every other button, lean towards the mouse, and squash and wobble with a jelly when clicked. The open tab is a white pane with black text and a lit rim, like the old selected tab. Clicking a tab still slides to its page, and Left and Right (or A and D) still switch tabs. Clicking the tab that's already open does nothing.

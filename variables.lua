@@ -233,6 +233,7 @@ yoshiswallowtime = 0.3
 mushroomspeed = 3.6
 classicmushroomtime = 0.7 --time until it fully emerged out the block
 mmmushroomtime = 0.4 --mariomakerblockphysics: time until an item fully emerged out the block
+mushroomtime = classicmushroomtime --the time in use. loadnitpicks switches it, but returns before that without a nitpicks.json
 mushroomjumpforce = 13
 poisonmushspeed = 3.6
 poisonmushtime = 0.7 --time until it fully emerged out the block
