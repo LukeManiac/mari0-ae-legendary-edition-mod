@@ -2110,6 +2110,12 @@ function game_update(dt)
 	
 	--PHYSICS
 	physicsupdate(dt)
+	--a gravity that changed during the collisions turns the players' hitboxes now, before they're drawn
+	for _, p in pairs(objects["player"] or {}) do
+		if p.updategravityhitbox then
+			p:updategravityhitbox()
+		end
+	end
 
 	if queuespritebatchupdate then
 		updatespritebatch()
@@ -4168,10 +4174,12 @@ function drawplayer_draw(i, x, y, r, pad, drop)
 	end
 
 	--gravity offsets
-	if v.gravitydir == "left" then
-		offsetX = (offsetX - v.quadcenterY -v.offsetX) + v.height*16 - 8 + v.offsetY + v.quadcenterY--offsetX + (v.offsetX - v.quadcenterX) + (v.offsetY + v.quadcenterY)
-	elseif v.gravitydir == "right" then
-		offsetX = (offsetX + v.width*16 + v.quadcenterY -v.offsetX) - v.height*16 + 8 - v.offsetY -v.quadcenterY--offsetX + (v.offsetX - v.quadcenterX) + (v.offsetY + v.quadcenterY)
+	--on a wall the sprite is turned a quarter round its draw point, and the hitbox is on its side (see mario:swaphitbox).
+	--The draw point is turned with it, so the sprite sits on the hitbox the same way it does the normal way up
+	if v.gravitydir == "left" and v.hitboxhorizontal then --(turned clockwise: the feet point left)
+		offsetX, offsetY = v.width*16 + offsetY, -offsetX
+	elseif v.gravitydir == "right" and v.hitboxhorizontal then --(turned anticlockwise: the feet point right)
+		offsetX, offsetY = -offsetY, offsetX - v.height*16
 	elseif v.gravitydir == "up" then
 		local qx, qy, qw, qh = v.quad:getViewport()
 		offsetY = (offsetY - (qh-v.quadcenterY) -v.offsetY + 8 + qh) - v.height*16 - (v.quadcenterY) + 8 -v.offsetY

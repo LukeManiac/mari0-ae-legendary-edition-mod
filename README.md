@@ -493,6 +493,16 @@ With `noliquidglass` (or **Reduce transparency** in accessibility), panes are no
 * Toggling it still eases over 0.25 seconds, fading the glass out as the pane fades in to its 150.
 * For anyone working with the GUI code: the opacity is `guiglass.opaquealpha` (0 to 255) at the top of `guiglass.lua`. Set it to 255 for fully opaque panes again.
 
+#### 🦆 Turning While Ducking
+
+A ducking player on the ground can now turn around. Hold left or right while ducking to face that way, without standing up or moving. Before, ducking locked the way you faced until you stood up again.
+
+* It only works on the ground. Ducking in the air (a duck jump, say) still keeps the way you faced.
+* Holding both left and right at once doesn't turn you.
+* It doesn't need any nitpick, `mariomakerplayerphysics` included. A player with a portal gun still faces where the gun points, as before.
+* It doesn't work as a tanooki statue. Blue Shell Mario still can't turn while in his shell, since left and right don't do anything then.
+* With `right` gravity, left and right are swapped the same way they are when walking on the ground.
+
 ### 🐛 Bug Fixes
 
 * Notices now show their rounded corners. Before, a notice looked like a full rectangle: it was cut exactly to its own edges, which cut off the glass's soft shadow along every side but kept it in the four corners, outside the rounded shape, where it filled them in.
@@ -512,6 +522,11 @@ With `noliquidglass` (or **Reduce transparency** in accessibility), panes are no
   * Each frame, a player at P-speed or flying starts the sound again if it isn't playing. It doesn't come back while the flagpole, a pipe, a size change animation or the end of the level has the player, or once they're dead.
   * For anyone working with the player code: `mario:raccoonplanesoundneeded()` says whether a player should have the sound going. `playraccoonplanesound` is gone.
 * Holding down while flying as Raccoon or Tanooki no longer makes the player duck. Ducking was checked whenever the player was on the ground or flying, so holding down during a flight ducked them mid-air. You can only start ducking on the ground now. A player who was already ducking still stands back up during a flight when down is let go.
+* Walking on walls (purple gel's left and right gravity) now turns the player's hitbox on its side along with the sprite. A hitbox that's `[w, h]` the normal way up is `[h, w]` on a wall. Before, it stayed upright, so a big player on a wall stuck 1.5 tiles out from it sideways and only reached 0.75 tiles along it.
+  * The hitbox turns when the gravity changes, keeping the edges the player stands on before and after where they were. Walking from the floor onto a right wall keeps its bottom on the floor and its right side on the wall.
+  * Ducking on a wall no longer moves the hitbox down. It shrinks towards the wall instead: its feet stay on the wall, and it stays centred along it. Growing, shrinking and every other size change keep the feet on the wall the same way.
+  * The sprite is drawn on the turned hitbox the same way it sits on the hitbox the normal way up, hats, capes and the rest included. Upside-down gravity hasn't changed.
+  * For anyone working with the player code: `hitboxhorizontal` says whether `width` and `height` are on their side. `mario:updategravityhitbox()` turns the hitbox to match `gravitydir`, and runs at the start of `mario:update` and again after the physics each frame, so it's turned before the player is drawn. `mario:swaphitbox(hdir, vdir)` turns it, keeping `hdir`'s and `vdir`'s edges in place. `mario:setsize` and `mario:duck` still size the hitbox the normal way up: on a wall they're given it the normal way up, then it's turned back.
 
 ## v1.6.0
 

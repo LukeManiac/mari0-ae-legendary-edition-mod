@@ -490,6 +490,7 @@ function mario:init(x, y, i, animation, size, t, properties)
 end
 
 function mario:update(dt)
+	self:updategravityhitbox() --on a wall, the hitbox is on its side (see swaphitbox)
 	if self.sizefx then
 		--dontfreezeonsizechange: only this player stands still for the animation (everything else goes on, like
 		--SMBX2), and can't be touched or hurt until it's done
@@ -3262,6 +3263,23 @@ function mario:movement(dt)
 	if self.groundpounding then
 		marioleftkey = false
 		mariorightkey = false
+	end
+
+	--a ducking player on the ground turns to face left or right when it's held, without moving or standing up
+	if self.controlsenabled and self.ducking and self.falling == false and self.jumping == false and not self.statue
+		and ((mariorightkey and not marioleftkey) or (marioleftkey and not mariorightkey)) then
+		local dir = "left"
+		if mariorightkey then
+			dir = "right"
+		end
+		if self.gravitydir == "right" then --(the same as walking on the ground)
+			if dir == "right" then
+				dir = "left"
+			else
+				dir = "right"
+			end
+		end
+		self.animationdirection = dir
 	end
 
 	--propeller box
@@ -11210,3 +11228,66 @@ function mario:setbasecolors(color)
 		self.basecolors = _G[color]
 	end
 end
+--HORIZONTAL GRAVITY HITBOX
+--on a wall (gravitydir "left" or "right") the player is turned on its side, so a [w, h] hitbox becomes [h, w].
+--hitboxhorizontal says which way self.width and self.height are right now. The side the player stands on (the feet)
+--is the hitbox's left edge for "left" gravity and its right edge for "right" gravity
+
+--turns the hitbox on its side or back, keeping hdir's edge ("left" or "right") and vdir's edge ("up" or "down") where
+--they are: the edges the player stands on before and after
+function mario:swaphitbox(hdir, vdir)
+	local right, bottom = self.x + self.width, self.y + self.height
+	self.width, self.height = self.height, self.width
+	if hdir == "right" then
+		self.x = right - self.width
+	end
+	if vdir == "down" then
+		self.y = bottom - self.height
+	end
+	self.hitboxhorizontal = not self.hitboxhorizontal
+end
+
+--puts the hitbox the right way round for the player's gravity, after the gravity changed (runs every frame)
+function mario:updategravityhitbox()
+	local horizontal = self.gravitydir == "left" or self.gravitydir == "right"
+	local old = self.hitboxgravity or "down"
+	if horizontal ~= (self.hitboxhorizontal == true) then
+		if horizontal then
+			self:swaphitbox(self.gravitydir, old)
+		else
+			self:swaphitbox(old, self.gravitydir)
+		end
+	end
+	self.hitboxgravity = self.gravitydir
+end
+
+--runs f (setsize or duck, which size the hitbox the normal way up) on a hitbox that's on its side: f gets the hitbox the
+--normal way up, then it's turned back with its feet where they were, centred the same way across the wall
+local function onsidehitbox(f)
+	return function(self, ...)
+		if not self.hitboxhorizontal then
+			return f(self, ...)
+		end
+		local dir = self.hitboxgravity
+		local feet = self.x
+		if dir == "right" then
+			feet = self.x + self.width
+		end
+		local centre = self.y + self.height/2
+		self.width, self.height = self.height, self.width
+		self.hitboxhorizontal = false
+		local r = {f(self, ...)}
+		self.width, self.height = self.height, self.width
+		self.hitboxhorizontal = true
+		if dir == "right" then
+			self.x = feet - self.width
+		else
+			self.x = feet
+		end
+		self.y = centre - self.height/2
+		return unpack(r)
+	end
+end
+
+mario.setsize = onsidehitbox(mario.setsize)
+mario.duck = onsidehitbox(mario.duck)
