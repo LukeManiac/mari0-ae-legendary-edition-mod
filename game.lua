@@ -4175,11 +4175,12 @@ function drawplayer_draw(i, x, y, r, pad, drop)
 
 	--gravity offsets
 	--on a wall the sprite is turned a quarter round its draw point, and the hitbox is on its side (see mario:swaphitbox).
-	--The draw point is turned with it, so the sprite sits on the hitbox the same way it does the normal way up
+	--The draw point is turned with it, so the sprite sits on the hitbox the same way it does the normal way up.
+	--(The hitbox itself is drawn half a tile up, like every object: its top left corner is at x*16, y*16 - 8)
 	if v.gravitydir == "left" and v.hitboxhorizontal then --(turned clockwise: the feet point left)
-		offsetX, offsetY = v.width*16 + offsetY, -offsetX
+		offsetX, offsetY = v.width*16 - 8 + offsetY, 8 - offsetX
 	elseif v.gravitydir == "right" and v.hitboxhorizontal then --(turned anticlockwise: the feet point right)
-		offsetX, offsetY = -offsetY, offsetX - v.height*16
+		offsetX, offsetY = 8 - offsetY, offsetX + 8 - v.height*16
 	elseif v.gravitydir == "up" then
 		local qx, qy, qw, qh = v.quad:getViewport()
 		offsetY = (offsetY - (qh-v.quadcenterY) -v.offsetY + 8 + qh) - v.height*16 - (v.quadcenterY) + 8 -v.offsetY
