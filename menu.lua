@@ -1267,6 +1267,7 @@ local nitpickkeys = {
 	"noairspeedcap",
 	"inertiaphysics",
 	"mariomakerblockphysics",
+	"mariomakerplayerphysics",
 	"dontfreezeonsizechange",
 	"camerasmoothing",
 	"backwardsmoothing",

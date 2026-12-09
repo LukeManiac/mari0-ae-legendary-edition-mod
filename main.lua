@@ -3960,6 +3960,7 @@ function loadnitpicks(localpath)
 	NoAirSpeedCap = t.noairspeedcap
 	InertiaPhysics = t.inertiaphysics
 	MarioMakerBlockPhysics = t.mariomakerblockphysics
+	MarioMakerPlayerPhysics = t.mariomakerplayerphysics
 	DontFreezeOnSizeChange = t.dontfreezeonsizechange
 	CameraSmoothing = t.camerasmoothing
 	BackwardSmoothing = t.backwardsmoothing

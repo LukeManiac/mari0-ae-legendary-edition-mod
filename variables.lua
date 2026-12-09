@@ -839,6 +839,7 @@ loadingtips = {
 	"with smwwaterphysics, hold down for weaker swim strokes and up for stronger ones.",
 	"noairspeedcap lets you reach full running speed in the air.",
 	"mariomakerblockphysics makes blocks grow as they bounce, and items come out faster.",
+	"with mariomakerplayerphysics, you turn around in the air when you land, stomp, fire or swing your tail.",
 	"infinitefireballs removes the limit on fireballs, hammers and other projectiles.",
 	"skipintro skips the intro and goes straight to the menu.",
 	"noliquidglass makes the menus opaque, without the blur and the shine.",

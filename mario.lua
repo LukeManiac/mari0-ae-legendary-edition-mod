@@ -338,7 +338,6 @@ function mario:init(x, y, i, animation, size, t, properties)
 	self.ignoregravity = false
 	self.planemode = false
 	self.planetimer = 0
-	self.playraccoonplanesound = true
 	self.raccoonflyingtimer = 0
 	self.raccoonfly = false
 	self.raccoonflaptimer = 0
@@ -563,13 +562,7 @@ function mario:update(dt)
 			if math.abs(self.speedx) >= 8.9 then
 				self.planetimer = math.min(self.planetimer + dt, raccoonplanefull)
 				if self.planetimer >= raccoonplanefull then
-					if self.playraccoonplanesound and self.size ~= 10 then
-						if not raccoonplanesound:isPlaying() then --(still going: landing at p-speed, or someone else)
-							playsound(raccoonplanesound)
-						end
-						self.playraccoonplanesound = false
-					end
-					self.planemode = true
+					self.planemode = true --(the p-speed sound starts below, see raccoonplanesoundneeded)
 				end
 			end
 		else
@@ -579,7 +572,6 @@ function mario:update(dt)
 				end
 				self.planemode = false
 			end
-			self.playraccoonplanesound = true
 			self.planetimer = math.max(0, self.planetimer - dt * 1.5)
 		end
 	else
@@ -662,7 +654,14 @@ function mario:update(dt)
 	if raccoonplanesound:isPlaying() and not raccoonplaning() then
 		raccoonplanesound:stop() --stops raccoon flying sound (once nobody is at p-speed or flying any more)
 	end
-	
+	if self:raccoonplanesoundneeded() and not raccoonplanesound:isPlaying() then
+		playsound(raccoonplanesound) --(started, or back after something else stopped it)
+	end
+	--mariomakerplayerphysics: a turn kept from the air is dropped once it can't be used any more (see mmstoredirection)
+	if self.mmstoreddirection and not self:mmcanstoredirection() then
+		self.mmstoreddirection = nil
+	end
+
 	--falling state
 	if (not self.falling) and (not self.jumping) then
 		self.landed = true
@@ -2791,7 +2790,8 @@ function mario:update(dt)
 			end
 		end
 		
-		if (self.falling == false and self.jumping == false and self.groundpounding == false) or self.raccoonfly then
+		local onground = self.falling == false and self.jumping == false and self.groundpounding == false
+		if onground or self.raccoonfly then
 			if self.shoe == "drybonesshell" then
 				if downkey(self.playernumber) then
 					if self.ducking == false and (not self.lavasurfing) and (not self.risingwater) then
@@ -2802,7 +2802,9 @@ function mario:update(dt)
 				end
 			elseif (self.size > 1 or self.characterdata.smallducking) and self.size ~= 5 and self.size ~= 8 and (self.size ~= 16 or self.characterdata.smallduckingframes > 0) and not self.shoe and not self.statue and not ((SERVER or CLIENT) and self.playernumber ~= 1) then
 				if downkey(self.playernumber) then
-					if self.ducking == false and (not (self.frog and self.water)) and (not (self.size == 14 and (self.pickup or self.helmet or self.shoe))) then
+					--only on the ground: a raccoon or tanooki flight can still stand up from a duck, but holding down
+					--while flying doesn't make it duck
+					if onground and self.ducking == false and (not (self.frog and self.water)) and (not (self.size == 14 and (self.pickup or self.helmet or self.shoe))) then
 						self:duck(true)
 					end
 				elseif not (self.blueshelled and runkey(self.playernumber)) then
@@ -4366,7 +4368,9 @@ function mario:rightkey()
 		else
 			self:dropvine("right")
 		end
+		return
 	end
+	self:mmstoredirection("right")
 end
 
 function mario:leftkey()
@@ -4386,7 +4390,65 @@ function mario:leftkey()
 		else
 			self:dropvine("left")
 		end
+		return
 	end
+	self:mmstoredirection("left")
+end
+
+--mariomakerplayerphysics: whether a left or right press can be kept for later. Only in the air, without a portal gun,
+--with the player in control and not swimming, climbing or a statue
+function mario:mmcanstoredirection()
+	if not MarioMakerPlayerPhysics or self.portalgun or self.dead or not self.controlsenabled then
+		return false
+	end
+	if self.animation and self.animation ~= "invincible" then
+		return false
+	end
+	if self.water or self.vine or self.fence or self.statue or self.clearpipe then
+		return false
+	end
+	return self.jumping or self.falling
+end
+
+--mariomakerplayerphysics: a left or right press in the air doesn't turn the player straight away. The last one is
+--kept, and the player turns that way when they stomp an enemy, tail attack, fire or land (see mmturn)
+function mario:mmstoredirection(key)
+	if not self:mmcanstoredirection() then
+		return
+	end
+	local dir = key
+	if self.gravitydir == "right" then --(the same as walking on the ground)
+		if key == "right" then
+			dir = "left"
+		else
+			dir = "right"
+		end
+	end
+	self.mmstoreddirection = dir
+end
+
+--mariomakerplayerphysics: turns the player the way of the last left or right press from the air, if there was one
+function mario:mmturn()
+	local dir = self.mmstoreddirection
+	if not dir then
+		return
+	end
+	self.mmstoreddirection = nil
+	if MarioMakerPlayerPhysics and not self.portalgun and self.controlsenabled then
+		self.animationdirection = dir
+	end
+end
+
+--whether this player should have the p-speed sound going: a raccoon or tanooki at p-speed or flying, in control,
+--with nothing else (the flagpole, a pipe, the level ending) taking them over
+function mario:raccoonplanesoundneeded()
+	if not ((self.size == 6 or self.size == 9) and (self.planemode or self.raccoonfly)) then
+		return false
+	end
+	if self.dead or not self.controlsenabled or levelfinished then
+		return false
+	end
+	return (not self.animation) or self.animation == "invincible"
 end
 
 --pdoor and keydoor at x, y: goes in if it's open, or opens a keydoor with a key (then goes in after
@@ -5641,6 +5703,7 @@ function mario:floorcollide(a, b)
 		self.falling = false
 		self.jumping = false
 		self.landed = true
+		self:mmturn() --mariomakerplayerphysics: faces the last way pressed in the air
 
 		--accessibility: a jump pressed just before landing (jump buffer), and the last solid ground (pit rescue,
 		--respawn where you died)
@@ -6261,6 +6324,7 @@ end
 
 local stompenemy_ = mario.stompenemy
 function mario:stompenemy(...)
+	self:mmturn() --mariomakerplayerphysics: faces the last way pressed in the air
 	local plane, fly, flaptimer = pspeedbeforestomp(self)
 	local r = stompenemy_(self, ...)
 	self:keeppspeed(plane, fly, flaptimer)
@@ -6270,6 +6334,7 @@ end
 
 local stompbounce_ = mario.stompbounce
 function mario:stompbounce(...)
+	self:mmturn() --mariomakerplayerphysics: faces the last way pressed in the air
 	local plane, fly, flaptimer = pspeedbeforestomp(self)
 	local r = stompbounce_(self, ...)
 	self:keeppspeed(plane, fly, flaptimer)
@@ -10217,6 +10282,7 @@ function mario:firecustomenemy(i)
 		return false
 	end
 	if (not self.fireenemycount[t]) or self.fireenemycount[t] < (gettable(f.max, i) or f[2] or math.huge) or INFINITEFIREBALLS then
+		self:mmturn() --mariomakerplayerphysics: fires the last way pressed in the air
 		local dir = "right"
 		local ox = (gettable(f.offsetx, i) or 0)
 		local oy = (gettable(f.offsety, i) or 0)
@@ -10456,6 +10522,7 @@ function mario:fire(nodismount)
 			
 		elseif (self.size == 6 or self.size == 9 or self.size == 10) and self.animation ~= "grow2" and not self.fence and not self.vine then
 			if self.spinanimationtimer >= raccoonspintime and (not (self.speedy ~= 0 and self.raccoonfly)) and (self.size ~= 9 or not downkey(self.playernumber)) then
+				self:mmturn() --mariomakerplayerphysics: the tail swings the last way pressed in the air
 				local dir = "right"
 				if self.animationdirection == "left" then
 					dir = "left"
@@ -10469,6 +10536,7 @@ function mario:fire(nodismount)
 			end
 		elseif (self.size == 3 or self.size == 7 or self.size == 13) then
 			if mario.canfire(self) then
+				self:mmturn() --mariomakerplayerphysics: fires the last way pressed in the air
 				local dir = "right"
 				if (self.portalgun and self.pointingangle > 0) or (self.portalgun == false and self.animationdirection == "left") then
 					dir = "left"
@@ -10494,6 +10562,7 @@ function mario:fire(nodismount)
 			end
 		elseif self.size == 4 then --hammer
 			if mario.canfire(self) then
+				self:mmturn() --mariomakerplayerphysics: fires the last way pressed in the air
 				local dir = "right"
 				if (self.portalgun and self.pointingangle > 0)  or (self.portalgun == false and self.animationdirection == "left") then
 					dir = "left"
@@ -10507,6 +10576,7 @@ function mario:fire(nodismount)
 			end
 		elseif self.size == 15 then --boomerang
 			if mario.canfire(self) then
+				self:mmturn() --mariomakerplayerphysics: fires the last way pressed in the air
 				local dir = "right"
 				if (self.portalgun and self.pointingangle > 0)  or (self.portalgun == false and self.animationdirection == "left") then
 					dir = "left"

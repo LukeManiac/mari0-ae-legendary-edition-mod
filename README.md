@@ -386,6 +386,7 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 - `noairspeedcap`: Holding run in the air speeds you up to full running speed, even if you jumped from below walking speed.
 - `inertiaphysics`: Jumping or falling off a moving platform keeps its speed, so you fly off in the direction it was going.
 - `mariomakerblockphysics`: Blocks grow as they bounce up and shrink back as they come down, like in Super Mario Maker. Items come out of blocks in 0.4 seconds instead of 0.7.
+- `mariomakerplayerphysics`: Without a portal gun, pressing left or right in the air doesn't turn you straight away, like in Super Mario Maker. The last direction you pressed is kept, and you turn that way once you stomp an enemy, tail attack, fire or land.
 - `dontfreezeonsizechange`: Powering up and down only freezes the player it happens to, like in SMBX2. Everything else keeps moving, and that player can't be touched until the animation is done.
 - `camerasmoothing`: The camera eases after where it's going instead of moving rigidly, so it trails slightly behind.
 - `backwardsmoothing`: The camera leads ahead by as much as `camerasmoothing` would make it trail. Requires `camerasmoothing`.
@@ -403,6 +404,31 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 All notable releases and updates to **Legendary Edition** are documented here.
 
 ## v1.7.0
+
+### 🧩 New Features
+
+#### 🔄 Mario Maker Player Physics
+
+A new nitpick, `mariomakerplayerphysics`. **Generate Nitpicks File** adds it to an existing file.
+
+Without a portal gun, pressing left or right in the air no longer has to wait for the ground to decide which way you face. The game keeps the last direction you pressed (the stored direction), and you turn that way as soon as you:
+
+* stomp an enemy (or bounce off one),
+* tail attack as Raccoon or Tanooki,
+* fire (fireballs, iceballs, superballs, hammers, boomerangs and custom powerup projectiles),
+* or land.
+
+For example:
+
+* You jump while moving right, still facing left, and press right. The stored direction is now right, so you face right as you land.
+* If you press left after that, before landing, the stored direction is left again, and you face left as you land.
+* Each left or right press changes the stored direction. Only the last one counts.
+* With nothing pressed in the air, nothing is stored, so you land facing the way you already were, the same as before.
+* A player with a portal gun isn't affected: they face where the gun points, as before.
+
+The stored direction is dropped when you're no longer in the air and in control: swimming, climbing a vine or a fence, turning into a statue, riding a clear pipe, the flagpole, a pipe, a size change animation and so on. With `right` gravity, the presses are swapped the same way walking on the ground swaps them.
+
+For anyone working with the player code: `mario:mmstoredirection(key)` keeps a press (`leftkey` and `rightkey` run it), `mario:mmcanstoredirection()` says whether one can be kept right now, and `mario:mmturn()` turns the player to `mmstoreddirection` and clears it. `MarioMakerPlayerPhysics` is the nitpick's global.
 
 ### ✨ Improvements
 
@@ -479,6 +505,10 @@ With `noliquidglass` (or **Reduce transparency** in accessibility), panes are no
   * and not when the character's hat offset for that pose isn't two numbers: an SE character's offsets, or a pose whose offsets are one per frame without one for that frame. The game leaves the hat off then, but the level screen drew it at the default offset (or stopped with an error).
   * A character's own `hatoffsets` are used for its pose, the same as before: `idle` on the level screen, and `running` for the card's run frame.
 * For anyone working with the character code: `characterhatoffset(char, anim, frame)` in `characters.lua` gives the x and y a small character's hats are drawn at, or `nil` when no hat should be drawn. `playercard_step(dt)` in `onlinemenu.lua` moves the cards' animation on for online play and the lobby: `runanimationframe` only counts up (back to 1 at 720720), and each card takes its frame from it with its own number of run frames.
+* The P-speed sound (`raccoonplane.ogg`) now always plays while a Raccoon or Tanooki player is at P-speed or flying. Before, it only started once, at the moment the P-meter filled up. If anything else stopped it after that (an animation's `playmusic`, say, which stops every sound), it stayed silent until you stopped running and built P-speed up again.
+  * Each frame, a player at P-speed or flying starts the sound again if it isn't playing. It doesn't come back while the flagpole, a pipe, a size change animation or the end of the level has the player, or once they're dead.
+  * For anyone working with the player code: `mario:raccoonplanesoundneeded()` says whether a player should have the sound going. `playraccoonplanesound` is gone.
+* Holding down while flying as Raccoon or Tanooki no longer makes the player duck. Ducking was checked whenever the player was on the ground or flying, so holding down during a flight ducked them mid-air. You can only start ducking on the ground now. A player who was already ducking still stands back up during a flight when down is let go.
 
 ## v1.6.0
 
@@ -1376,7 +1406,7 @@ Every accessibility setting now has a description that says what it does.
   * If the head falls out of the course first, the rest of the body carries on falling by itself at the speed it had.
   * For anyone working with the enemy code: `goomba:wigglerstarttrail()` starts the path from where the body is, and `goomba:wigglerupdatetrail(dt)` adds where the head is to it and moves the body along it.
 * With `mariomakerblockphysics`, a ? block (or a brick with something in it) now only turns into a used block once its bounce is over: after it has grown and shrunk back to its normal size, the same moment the item comes out. Before, it turned into a used block as soon as it was hit, so it grew and shrank already used.
-  * While any block bounces, hitting it again is ignored completely, without even the bump sound, until its bounce is over. This goes for blocks that can be hit again and again too, like bricks, so a used block-to-be can't give a second item either. (Since v1.8.0, a block with many coins left is the exception: see v1.8.0's bug fixes.)
+  * While any block bounces, hitting it again is ignored completely, without even the bump sound, until its bounce is over. This goes for blocks that can be hit again and again too, like bricks, so a used block-to-be can't give a second item either.
   * Hidden blocks still show straight away when they're hit, and broken bricks still break straight away. Note blocks don't change, like before.
   * Without the nitpick, blocks change as soon as they're hit, like before.
 * The mappack menu's tabs (**local**, **dlc**, **daily challenge** and **minigames**) are now buttons, in the same places and the same sizes as before. They're liquid glass like every other button, lean towards the mouse, and squash and wobble with a jelly when clicked. The open tab is a white pane with black text and a lit rim, like the old selected tab. Clicking a tab still slides to its page, and Left and Right (or A and D) still switch tabs. Clicking the tab that's already open does nothing.
