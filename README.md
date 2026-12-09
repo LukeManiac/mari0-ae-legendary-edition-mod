@@ -479,7 +479,7 @@ The see-through black boxes behind these menus are now liquid glass windows, the
 * **Utils:** the hub, and the page of every tool in it (**Character Formatter**, **Font Renderer**, **Mappack Creator** and the error page).
 * The **Font Renderer**'s text box is now glass too, like the GUI's text inputs, with its rim lit while it's typed in or hovered.
 * **Reduce transparency** (accessibility) and the `noliquidglass` nitpick turn them into plain panes like every other glass panel.
-* For anyone working with the GUI code: `guiglass.window(x, y, w, h, alpha)` draws one (target pixels, `alpha` from 0 to 1, 1 by default). It's `guiglass.box` with a 4 pixel radius and a rim strength of 0.55, the same as the mappack menu's panels. Draw it before setting a scissor that's cut to its edges, so its shadow isn't cut off (see **Bug Fixes** below). The lobby's player list draws its window before its scissor for this reason.
+* For anyone working with the GUI code: `guiglass.window(x, y, w, h, alpha)` draws one (target pixels, `alpha` from 0 to 1, 1 by default). It's `guiglass.box` with a 4 pixel radius and a rim strength of 0.55, the same as the mappack menu's panels. Draw it before setting a scissor that's cut to its edges, so its shadow isn't cut off (see **Notices** under **Bug Fixes** below). The lobby's player list draws its window before its scissor for this reason.
 
 #### 🧊 No Liquid Glass Opacity
 
@@ -505,9 +505,14 @@ A ducking player on the ground can now turn around. Hold left or right while duc
 
 ### 🐛 Bug Fixes
 
+#### 🔔 Notices
+
 * Notices now show their rounded corners. Before, a notice looked like a full rectangle: it was cut exactly to its own edges, which cut off the glass's soft shadow along every side but kept it in the four corners, outside the rounded shape, where it filled them in.
   * The cut now only goes along the top, so a notice still slides out from under the one above it. On the left, the right and the bottom, there's room for the shadow, so it runs all the way round the notice.
   * For anyone working with the GUI code: `guiglass.shadowmargin()` gives how far a panel's shadow reaches past its edges (local pixels). Leave that much room around a panel when cutting it with a scissor, on every side its shadow should show on.
+
+#### 🎩 Player Cards and Hats
+
 * Player cards (online play and the lobby) now show every run frame a character has, in order. Before, they only went through the first three, backwards, whatever the character's `runframes` was. That's how many the default character template has, so a character with more run frames was cut short.
   * The animation still moves on every 0.1 seconds (`runanimationdelay`).
 * Hats on player cards are now in their own colours, the same as in the skins menu. Before, every hat but the standard one was tinted with the character's last colourable (usually the skin colour), so hat 24 showed green and beige instead of green and white. The standard hat on its own still takes the first colourable's colour.
@@ -518,18 +523,27 @@ A ducking player on the ground can now turn around. Hold left or right while duc
   * and not when the character's hat offset for that pose isn't two numbers: an SE character's offsets, or a pose whose offsets are one per frame without one for that frame. The game leaves the hat off then, but the level screen drew it at the default offset (or stopped with an error).
   * A character's own `hatoffsets` are used for its pose, the same as before: `idle` on the level screen, and `running` for the card's run frame.
 * For anyone working with the character code: `characterhatoffset(char, anim, frame)` in `characters.lua` gives the x and y a small character's hats are drawn at, or `nil` when no hat should be drawn. `playercard_step(dt)` in `onlinemenu.lua` moves the cards' animation on for online play and the lobby: `runanimationframe` only counts up (back to 1 at 720720), and each card takes its frame from it with its own number of run frames.
+
+#### 🦝 Raccoon and Tanooki
+
 * The P-speed sound (`raccoonplane.ogg`) now always plays while a Raccoon or Tanooki player is at P-speed or flying. Before, it only started once, at the moment the P-meter filled up. If anything else stopped it after that (an animation's `playmusic`, say, which stops every sound), it stayed silent until you stopped running and built P-speed up again.
   * Each frame, a player at P-speed or flying starts the sound again if it isn't playing. It doesn't come back while the flagpole, a pipe, a size change animation or the end of the level has the player, or once they're dead.
   * For anyone working with the player code: `mario:raccoonplanesoundneeded()` says whether a player should have the sound going. `playraccoonplanesound` is gone.
 * Holding down while flying as Raccoon or Tanooki no longer makes the player duck. Ducking was checked whenever the player was on the ground or flying, so holding down during a flight ducked them mid-air. You can only start ducking on the ground now. A player who was already ducking still stands back up during a flight when down is let go.
+
+#### ↔️ Horizontal Gravity Handling
+
 * Walking on walls (purple gel's left and right gravity) now turns the player's hitbox on its side along with the sprite. A hitbox that's `[w, h]` the normal way up is `[h, w]` on a wall. Before, it stayed upright, so a big player on a wall stuck 1.5 tiles out from it sideways and only reached 0.75 tiles along it.
   * The hitbox turns when the gravity changes, keeping the edges the player stands on before and after where they were. Walking from the floor onto a right wall keeps its bottom on the floor and its right side on the wall.
   * Ducking on a wall no longer moves the hitbox down. It shrinks towards the wall instead: its feet stay on the wall, and it stays centred along it. Growing, shrinking and every other size change keep the feet on the wall the same way.
   * The sprite is drawn on the turned hitbox the same way it sits on the hitbox the normal way up, hats, capes and the rest included. Upside-down gravity hasn't changed.
   * For anyone working with the player code: `hitboxhorizontal` says whether `width` and `height` are on their side. `mario:updategravityhitbox()` turns the hitbox to match `gravitydir`, and runs at the start of `mario:update` and again after the physics each frame, so it's turned before the player is drawn. `mario:swaphitbox(hdir, vdir)` turns it, keeping `hdir`'s and `vdir`'s edges in place. `mario:setsize` and `mario:duck` still size the hitbox the normal way up: on a wall they're given it the normal way up, then it's turned back.
+
+#### 🎥 Camera
+
 * Ducking no longer moves the camera, whatever the player's gravity. Every camera follows where the player's hitbox would be if they stood up: the normal camera (scrolling left, right, up and down), `completelycenteredcamera`, `modernmultiplayercamera`, split screen and every camera snap (loading a course, leaving the Course Maker's test, opening the Course Maker).
   * Before, only the centred, modern multiplayer and split screen cameras did this, and only with normal and upside-down gravity. The normal camera followed the ducking hitbox, so ducking could pull it down by three quarters of a tile, and the jump counted as vertical speed for the camera.
-  * On a wall, the hitbox stands up away from the wall: left for `right` gravity and right for `left` gravity (see the wall hitbox fix above).
+  * On a wall, the hitbox stands up away from the wall: left for `right` gravity and right for `left` gravity (see **Horizontal Gravity Handling** above).
   * For anyone working with the camera code: `getunduckedhitbox(p)` now handles every gravity. `getcameraplayer(p)` gives a stand-in for player `p` with the unducked hitbox's `x`, `y`, `width` and `height`; everything else is read from and written to `p`. The normal camera works out the player's vertical speed from `cameraoldy`, its own copy of the unducked `y`, and still sets `oldy` the same as before, since online play reads it too.
 
 ## v1.6.0
