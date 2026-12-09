@@ -517,14 +517,15 @@ local function game_updatecamera(dt)
 			while i <= players and objects["player"][i].dead do
 				i = i + 1
 			end
-			local fastestplayer = objects["player"][i]
+			local fastestplayer = getcameraplayer(objects["player"][i]) --(the unducked hitbox, see getcameraplayer)
 			
 			
 			if fastestplayer then
 				if not CLIENT and not SERVER then
 					for i = 1, players do
-						if not objects["player"][i].dead and objects["player"][i].x > fastestplayer.x then
-							fastestplayer = objects["player"][i]
+						local p = getcameraplayer(objects["player"][i])
+						if not p.dead and p.x > fastestplayer.x then
+							fastestplayer = p
 						end
 					end
 				end
@@ -634,13 +635,13 @@ local function game_updatecamera(dt)
 			if not CLIENT and not SERVER and objects["player"][fastestplayer] then
 				if mapwidth <= width then
 					for i = 1, players do
-						if not objects["player"][i].dead and math.abs(starty-objects["player"][i].y) > math.abs(starty-objects["player"][fastestplayer].y) then
+						if not objects["player"][i].dead and math.abs(starty-getunduckedhitbox(objects["player"][i]).y) > math.abs(starty-getunduckedhitbox(objects["player"][fastestplayer]).y) then
 							fastestplayer = i
 						end
 					end
 				else
 					for i = 1, players do
-						if not objects["player"][i].dead and objects["player"][i].y > objects["player"][fastestplayer].y then
+						if not objects["player"][i].dead and getunduckedhitbox(objects["player"][i]).y > getunduckedhitbox(objects["player"][fastestplayer]).y then
 							fastestplayer = i
 						end
 					end
@@ -648,19 +649,22 @@ local function game_updatecamera(dt)
 			end
 			if mapheight > 15*screenzoom2 and objects["player"][fastestplayer] then
 				if not (autoscrollingy and not editormode) then
-					local px, py = objects["player"][fastestplayer].x, objects["player"][fastestplayer].y
-					if objects["player"][fastestplayer].height > 2 then
-						py = objects["player"][fastestplayer].y+objects["player"][fastestplayer].height/2
+					local camplayer = getcameraplayer(objects["player"][fastestplayer]) --(the unducked hitbox)
+					local px, py = camplayer.x, camplayer.y
+					if camplayer.height > 2 then
+						py = camplayer.y+camplayer.height/2
 					end
 					local focusx, focusy, focusspeedx, focusspeedy = getmodernmultiplayerfocus()
 					if focusx then
 						px, py = focusx, focusy
 					end
 					local pspeed = focusspeedy or objects["player"][1].speedy
-					if objects["player"][fastestplayer].oldy and pspeed == 0 and math.abs(objects["player"][fastestplayer].y-objects["player"][fastestplayer].oldy) < 3 then
-						pspeed = (objects["player"][fastestplayer].y-objects["player"][fastestplayer].oldy)/dt
+					--(the unducked y, so ducking isn't a vertical speed)
+					if camplayer.cameraoldy and pspeed == 0 and math.abs(camplayer.y-camplayer.cameraoldy) < 3 then
+						pspeed = (camplayer.y-camplayer.cameraoldy)/dt
 					end
-					objects["player"][fastestplayer].oldy = objects["player"][fastestplayer].y
+					camplayer.cameraoldy = camplayer.y
+					objects["player"][fastestplayer].oldy = objects["player"][fastestplayer].y --(as before: online play reads it too)
 					
 					local sx, sy = px-xscroll, py-yscroll--position on screen
 					yscrolltarget = yscrolltarget or splityscroll[split]
@@ -5536,7 +5540,7 @@ function startlevel(level, reason)
 		if editormode and not CompletelyCenteredCamera then
 			-- leaving level test with free camera: centre on the player immediately
 			local p = objects["player"][1]
-			local cx = (p.x + p.width/2) - (width*screenzoom2)/2
+			local cx = getunduckedhitbox(p).centerx - (width*screenzoom2)/2
 			local cy = getunduckedhitbox(p).centery - (height*screenzoom2)/2 - .5
 			camerasnap(cx, cy, true)
 		else
@@ -10686,7 +10690,7 @@ function camerasnap(targetx, targety, anim, nospawn)
 				end
 			end
 		end
-		local fastestplayer = objects["player"][fastestplayer]
+		local fastestplayer = getcameraplayer(objects["player"][fastestplayer]) --(the unducked hitbox)
 		focus = fastestplayer
 		if CompletelyCenteredCamera then
 			-- fully center on the focus player so load / pipe / door land correctly
@@ -10761,6 +10765,10 @@ function camerasnap(targetx, targety, anim, nospawn)
 	end
 end
 
+--the hitbox a ducking player would have standing up, for the camera: ducking doesn't move the camera, whatever the
+--player's gravity. Ducking shrinks the hitbox towards the player's feet (mario:duck), so standing grows it back away
+--from them: up for "down" gravity, down for "up", left for "right" and right for "left" (on a wall the hitbox is on
+--its side, see mario:swaphitbox)
 function getunduckedhitbox(p)
 	local t = p.unducked
 	if not t then
@@ -10768,15 +10776,45 @@ function getunduckedhitbox(p)
 		p.unducked = t
 	end
 	local x, y, w, h = p.x, p.y, p.width, p.height
-	if p.ducking and p.size and p.size > 1 and h <= 12/16 + 0.001 then
-		if p.gravitydir ~= "up" then
-			y = y - 12/16
+	local full, ducked = 24/16, 12/16
+	if p.ducking and p.size and p.size > 1 then
+		if p.hitboxhorizontal then
+			if w <= ducked + 0.001 then
+				if p.gravitydir == "right" then
+					x = x - (full - w)
+				end
+				w = full
+			end
+		elseif h <= ducked + 0.001 then
+			if p.gravitydir ~= "up" then
+				y = y - (full - h)
+			end
+			h = full
 		end
-		h = 24/16
 	end
 	t.x, t.y, t.width, t.height = x, y, w, h
 	t.centerx, t.centery = x + w/2, y + h/2
 	return t
+end
+
+--what the camera follows for player p: p itself, with its unducked hitbox (getunduckedhitbox) in place of x, y, width
+--and height. Everything else reads from and writes to p
+local cameraplayers = setmetatable({}, {__mode = "k"})
+function getcameraplayer(p)
+	if not p then
+		return p
+	end
+	local c = cameraplayers[p]
+	if not c then
+		c = setmetatable({}, {__index = p, __newindex = p})
+		cameraplayers[p] = c
+	end
+	local hb = getunduckedhitbox(p)
+	rawset(c, "x", hb.x)
+	rawset(c, "y", hb.y)
+	rawset(c, "width", hb.width)
+	rawset(c, "height", hb.height)
+	return c
 end
 
 function getmodernmultiplayerfocus()
@@ -10793,7 +10831,7 @@ function getmodernmultiplayerfocus()
 		if v and not v.dead and v.y < mapheight-.5 then
 			table.insert(list, v)
 			alive = alive .. i .. ","
-			sumx = sumx + v.x + v.width/2
+			sumx = sumx + getunduckedhitbox(v).centerx
 			sumy = sumy + getunduckedhitbox(v).centery
 			sumspeedx = sumspeedx + v.speedx
 			sumspeedy = sumspeedy + v.speedy
@@ -10830,7 +10868,7 @@ function getmodernmultiplayerfocus()
 	if onscreen then
 		targetx, targety, targetspeedx, targetspeedy = meanx, meany, sumspeedx/count, sumspeedy/count
 	else
-		targetx, targety = furthestx.x + furthestx.width/2, getunduckedhitbox(furthesty).centery
+		targetx, targety = getunduckedhitbox(furthestx).centerx, getunduckedhitbox(furthesty).centery
 		targetspeedx, targetspeedy = furthestx.speedx, furthesty.speedy
 	end
 

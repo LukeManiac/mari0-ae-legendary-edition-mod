@@ -639,7 +639,7 @@ function editor_load(player_position) --{x, y, xscroll, yscroll}
 		else
 			-- free camera: centre the view on the player the moment the editor opens
 			local p = objects["player"][1]
-			local cx = (p.x + p.width/2) - (width*screenzoom2)/2
+			local cx = getunduckedhitbox(p).centerx - (width*screenzoom2)/2
 			local cy = getunduckedhitbox(p).centery - (height*screenzoom2)/2 - .5
 			camerasnap(cx, cy, true)
 		end

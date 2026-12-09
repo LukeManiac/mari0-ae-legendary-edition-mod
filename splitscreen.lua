@@ -265,6 +265,7 @@ function splitscreen_update(dt)
 end
 
 function splitscreen_updatecamera(i, view, p, f, dt, snap)
+	p = getcameraplayer(p) --a ducking player's camera follows their unducked hitbox (see getcameraplayer)
 	local mul = (splitscreencanvases[i] and splitscreencanvases[i].viewrangemul) or splitscreen_rangemul(view) --(before its first draw, a viewport has no canvas yet)
 	local vw = view.w/16*screenzoom2*mul
 	local vh = view.h/16*screenzoom2*mul
