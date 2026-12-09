@@ -53,7 +53,11 @@ function notice.draw()
 		
 		local targetrect = {width*16 - longest*8-5, actualy, longest*8+5, height}
 		v.rect = targetrect --where it is, for clicking it away
-		local scissor = {(width*16 - longest*8-5)*scale, y*scale, (longest*8+5)*scale, (actualy-y+height)*scale}
+		--the scissor only cuts the top, so the notice slides out from under the one above it. It leaves room for the
+		--glass's shadow on the other sides: cut right at the notice's edges, only the shadow in its corners was left,
+		--outside the rounded shape, so the notice looked like a full rectangle
+		local pad = guiglass.shadowmargin()
+		local scissor = {(width*16 - longest*8-5)*scale - pad, y*scale, (longest*8+5)*scale + pad*2, (actualy-y+height)*scale + pad}
 		
 		love.graphics.setScissor(unpack(scissor))
 		

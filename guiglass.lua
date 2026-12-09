@@ -561,6 +561,13 @@ local function opaquepane(x, y, w, h, r, c, alpha)
 	love.graphics.setColor(cr, cg, cb, ca)
 end
 
+--how far a panel's soft shadow reaches past its edges (local pixels). A scissor around a panel needs this much room
+--on every side the shadow should show on: a scissor cut right at the panel's edges keeps only the shadow in its
+--corners, outside the rounded shape, so the panel looks like a full rectangle
+function guiglass.shadowmargin()
+	return math.max(2, scale*2.5)
+end
+
 --Draws a glass panel in the current coordinates (like love.graphics.rectangle("fill", x, y, w, h, r)).
 --o (all optional):
 --	tint = {r, g, b}       fill colour laid over the backdrop (0-255), black by default
@@ -642,7 +649,7 @@ function guiglass.panel(x, y, w, h, r, o)
 	end
 	local margin = 0
 	if shadowamount > 0 then
-		margin = math.max(2, scale*2.5)
+		margin = guiglass.shadowmargin()
 	end
 
 	--where the panel lands on the render target

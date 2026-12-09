@@ -449,6 +449,12 @@ With `noliquidglass` (or **Reduce transparency** in accessibility), panes are no
 * Toggling it still eases over 0.25 seconds, fading the glass out as the pane fades in to its 150.
 * For anyone working with the GUI code: the opacity is `guiglass.opaquealpha` (0 to 255) at the top of `guiglass.lua`. Set it to 255 for fully opaque panes again.
 
+### 🐛 Bug Fixes
+
+* Notices now show their rounded corners. Before, a notice looked like a full rectangle: it was cut exactly to its own edges, which cut off the glass's soft shadow along every side but kept it in the four corners, outside the rounded shape, where it filled them in.
+  * The cut now only goes along the top, so a notice still slides out from under the one above it. On the left, the right and the bottom, there's room for the shadow, so it runs all the way round the notice.
+  * For anyone working with the GUI code: `guiglass.shadowmargin()` gives how far a panel's shadow reaches past its edges (local pixels). Leave that much room around a panel when cutting it with a scissor, on every side its shadow should show on.
+
 ## v1.6.0
 
 ### 🧩 New Features
