@@ -47,7 +47,11 @@ function androidLoad()
 	local s = love.filesystem.read(skinjsonfile)
 	skinData = JSON:decode(s)
 	local t = skinData
-	if t.image then
+	--The buttons are liquid glass (see androidbutton.lua), placed by the skin's layout. Only a skin of your own (a
+	--skin.json, skin.png or skin.zip in alesans_entities) draws its image, unless its skin.json has "liquidglass": true
+	local ownskin = (skinjsonfile ~= "android/skin.json") or (skinimgfile ~= "android/skin.png")
+	androidLiquidGlass = (not t.image) or (not ownskin) or (t.liquidglass == true)
+	if not androidLiquidGlass then
 		skin = {}
 		skinImg = love.graphics.newImage(skinimgfile,{mipmaps=t.mipmaps})
 		skinImg:setFilter("linear","linear")
@@ -83,6 +87,9 @@ function androidLoad()
 	buttons["right"] = touchButton:new("right", "", t["right"][1],t["right"][2],t["right"][3],t["right"][4])
 	buttons["up"] = touchButton:new("up", "", t["up"][1],t["up"][2],t["up"][3],t["up"][4])
 	buttons["down"] = touchButton:new("down", "", t["down"][1],t["down"][2],t["down"][3],t["down"][4])
+	for _, dir in ipairs({"left", "right", "up", "down"}) do
+		buttons[dir].arrow = dir
+	end
 
 	buttons["start"] = touchButton:new("start", "START", t["start"][1],t["start"][2],t["start"][3],t["start"][4])
 
@@ -214,10 +221,15 @@ function androidDraw()
 			end
 		end
 	else
-	--No skin
+	--No skin: liquid glass
+		--drawn on the window, which can't be read back, so the glass reads the game's canvas where love.draw put it
+		if not androidLowRes then
+			androidGlassReadFrom()
+		end
 		for name, b in pairs(buttons) do
 			b:draw()
 		end
+		guiglass.readfrom()
 	end
 	
 	--[[touch debug
@@ -231,6 +243,24 @@ function androidDraw()
 
 	if not androidLowRes then
 		love.graphics.pop()
+	end
+end
+
+--Points the glass at the game's canvas, placed and scaled the same way love.draw put it on the window: letterboxed in
+--the middle, or stretched over the whole window
+function androidGlassReadFrom()
+	if not canvas then
+		return
+	end
+	local cw, ch = canvas:getWidth(), canvas:getHeight()
+	if letterboxfullscreen and not (shaders.passes[1].on or shaders.passes[2].on) then
+		local tw, th = winwidth, winheight
+		local s
+		if cw/tw > ch/th then s = tw/cw
+		else s = th/ch end
+		guiglass.readfrom(canvas, s, s, tw/2-cw*s/2, th/2-ch*s/2)
+	else
+		guiglass.readfrom(canvas, winwidth/(width*16*scale), winheight/(224*scale), 0, 0)
 	end
 end
 
@@ -321,6 +351,11 @@ function love.touchmoved(id, x, y, dx, dy, pressure)
 		if touchClicking then
 			love.mousemoved(x,y,realdx,realdy,"simulated")
 		end
+	end
+
+	--the button the finger is holding leans after it
+	if touches[id] then
+		touches[id]:moved(x, y)
 	end
 
 	--Slide finger to different button

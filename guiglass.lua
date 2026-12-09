@@ -24,7 +24,8 @@ guiglass.shine = 1           --how strongly the curved edge catches the light (0
 --Reduce transparency (accessibility, which starts as the noliquidglass nitpick and sets NoLiquidGlass) turns every
 --panel into opaque glass: see guiglass.panel. Once it's fully faded in it counts as "flat" (guiglass.mode), so nothing is
 --blurred and the frame is never drawn on a canvas for the glass to read
-guiglass.fadetime = 0.25     --how long the glass takes to change when reduce transparency or increase contrast is toggled
+guiglass.opaquealpha = 150   --the opacity (0-255) of an opaque glass pane's fill (see opaquepane)
+guiglass.fadetime = 0.25    --how long the glass takes to change when reduce transparency or increase contrast is toggled
 
 local PRESS_STRETCH = 1.18 --scale x while held (scale y is 1/this, so the area stays the same)
 local PRESS_TIME = 0.2
@@ -38,7 +39,7 @@ local blurshader, glassshader, mesh, dummy
 local sentimage --the backdrop the glass shader has now
 local sentshine --the shine the glass shader has now
 local NOSCALE, NOCLAMP = {0, 0}, {0, 0, 0, 0}
-local u = {{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}}
+local u = {{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}}
 local function setu(i, a, b, c, d)
 	local t = u[i]
 	t[1], t[2], t[3], t[4] = a, b, c, d
@@ -82,7 +83,8 @@ extern Image backdrop;
 //u[4]: margin (the mesh reaches this far around the element, for the shadow), radius, aa (local pixels per target
 //      pixel, for smooth edges), refraction (target pixels)
 //u[5]: bezel (how far in from the edge the lens bends), shadow, opacity without a backdrop, has a backdrop (0/1)
-extern vec4 u[6];
+//u[6]: uv offset of the blurred copy (xy), for a backdrop drawn moved on the target (see guiglass.readfrom)
+extern vec4 u[7];
 extern float shine;
 
 float sdbox(vec2 p, vec2 b, float r)
@@ -118,7 +120,7 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc)
 	if (depth > bezel) {
 		vec4 sg = vec4(0.0);
 		if (u[5].w > 0.0) {
-			sg = Texel(backdrop, clamp(sc*u[0].xy, u[1].xy, u[1].zw));
+			sg = Texel(backdrop, clamp(sc*u[0].xy + u[6].xy, u[1].xy, u[1].zw));
 		}
 		float bda = sg.a*u[5].w;
 		vec3 bd = sg.rgb/max(sg.a, 0.002);
@@ -155,14 +157,14 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc)
 	vec2 off = -n*lens*u[4].w;
 	vec4 sg = vec4(0.0);
 	if (u[5].w > 0.0) {
-		sg = Texel(backdrop, clamp((sc + off)*u[0].xy, u[1].xy, u[1].zw));
+		sg = Texel(backdrop, clamp((sc + off)*u[0].xy + u[6].xy, u[1].xy, u[1].zw));
 	}
 	vec3 bd = sg.rgb;
 	//the split moves the red and blue reads under half a pixel of the blurred copy, so it only shows where the lens
 	//is strong (the outer half of the bezel)
 	if (lens > 0.25 && u[5].w > 0.0) {
-		bd.r = Texel(backdrop, clamp((sc + off*1.25)*u[0].xy, u[1].xy, u[1].zw)).r;
-		bd.b = Texel(backdrop, clamp((sc + off*0.75)*u[0].xy, u[1].xy, u[1].zw)).b;
+		bd.r = Texel(backdrop, clamp((sc + off*1.25)*u[0].xy + u[6].xy, u[1].xy, u[1].zw)).r;
+		bd.b = Texel(backdrop, clamp((sc + off*0.75)*u[0].xy + u[6].xy, u[1].xy, u[1].zw)).b;
 	}
 	float bda = sg.a*u[5].w;
 	bd = bd/max(sg.a, 0.002);
@@ -508,22 +510,40 @@ function guiglass.blurbehind(alpha)
 	return true
 end
 
+--Glass drawn straight on the window has nothing to read, since the window can't be read back. guiglass.readfrom lets it
+--read a canvas that's already been drawn on the window instead: src is that canvas, drawn at ox, oy (target pixels)
+--and scaled by kx, ky (target pixels per canvas pixel). Every panel until guiglass.readfrom() (with nothing) reads src's
+--blur at the spot under it, and its edges bend by guiglass.refraction canvas pixels. The Android buttons use it to
+--read the game's canvas, a fraction of the window's size, so the blur costs the same however big the screen is.
+--src is blurred again the first time a panel reads it after this, so the glass shows everything that's on it by now
+local readsrc --{canvas, kx, ky, ox, oy, fresh}, or nil
+local readscale, readoffset = {0, 0}, {0, 0}
+
+function guiglass.readfrom(src, kx, ky, ox, oy)
+	if not src then
+		readsrc = nil
+		return
+	end
+	readsrc = {canvas = src, kx = kx or 1, ky = ky or kx or 1, ox = ox or 0, oy = oy or 0, fresh = true}
+end
+
 local function tocolor(c, fallback)
 	c = c or fallback
 	return (c[1] or 0)/255, (c[2] or 0)/255, (c[3] or 0)/255
 end
 
 --Opaque glass (reduce transparency, or the noliquidglass nitpick): a plain pane in the element's own colour (black
---unless it has one), fully opaque, with none of the glass: no blur, no lit rim, shine or sheen along the edge, and no
---shadow. Its edge is a flat line a game pixel wide in its rim colour instead, so a black element still shows on a black
---pane behind it. Pills (highlights and dividers drawn on another panel) keep their own see-through colour and get no
---line. It's drawn inside guiglass.push like glass, so it leans, grows, squashes and wobbles the same, and the element's
---shape is still what the mouse is tested against. c holds the colours guiglass.panel worked out
+--unless it has one), filled at guiglass.opaquealpha, with none of the glass: no blur, no lit rim, shine or sheen along
+--the edge, and no shadow. Its edge is a flat line a game pixel wide in its rim colour instead (at the rim's own
+--strength, not guiglass.opaquealpha), so a black element still shows on a black pane behind it. Pills (highlights and
+--dividers drawn on another panel) keep their own see-through colour and get no line. It's drawn inside guiglass.push
+--like glass, so it leans, grows, squashes and wobbles the same, and the element's shape is still what the mouse is
+--tested against. c holds the colours guiglass.panel worked out
 local function opaquepane(x, y, w, h, r, c, alpha)
 	if pushed[1] then
 		recordshape(x, y, w, h, r)
 	end
-	local opacity = 1
+	local opacity = guiglass.opaquealpha/255
 	if c.pill then
 		opacity = c.glassalpha
 	end
@@ -647,21 +667,42 @@ function guiglass.panel(x, y, w, h, r, o)
 
 	local hasbackdrop = 0
 	local backdrop
-	local uvscale, uvclamp = NOSCALE, NOCLAMP
-	local src = backdropsource(love.graphics.getCanvas())
+	local uvscale, uvclamp, uvoffset = NOSCALE, NOCLAMP, NOSCALE
+	local refraction = guiglass.refraction*scale
+	local src
+	if readsrc then
+		src = readsrc.canvas
+	else
+		src = backdropsource(love.graphics.getCanvas())
+	end
 	if pushed[1] then
 		recordshape(x, y, w, h, r)
 	end
 	local wants = guiglass.mode() ~= "flat" and not nobackdrop
-	if wants then
+	if wants and not readsrc then
 		framebackdrop = true
 	end
 	if wants and src and src.getDimensions then
+		if readsrc and readsrc.fresh then
+			--blur what's on it now, not a copy from earlier in the frame
+			if backdrops[src] then
+				backdrops[src].frame = -1
+			end
+			readsrc.fresh = false
+		end
 		backdrop = getbackdrop(src)
 		if backdrop then
 			hasbackdrop = 1
 			uvscale = backdrop.scale
 			uvclamp = backdrop.region
+			if readsrc then
+				--a target pixel is 1/k of a canvas pixel, starting at the canvas's corner on the target
+				local sw, sh = src:getDimensions()
+				readscale[1], readscale[2] = 1/(readsrc.kx*sw), 1/(readsrc.ky*sh)
+				readoffset[1], readoffset[2] = -readsrc.ox/(readsrc.kx*sw), -readsrc.oy/(readsrc.ky*sh)
+				uvscale, uvoffset = readscale, readoffset
+				refraction = guiglass.refraction*math.min(readsrc.kx, readsrc.ky)
+			end
 		end
 	end
 	if guiglass.debug and wants then
@@ -684,11 +725,12 @@ function guiglass.panel(x, y, w, h, r, o)
 	setu(2, uvclamp[1], uvclamp[2], uvclamp[3], uvclamp[4])
 	setu(3, tr, tg, tb, tint)
 	setu(4, rr, rg, rb, rimstrength)
-	setu(5, margin, r or 0, aa, guiglass.refraction*scale)
+	setu(5, margin, r or 0, aa, refraction)
 	--the bent edge: about a third of a small panel, but never more than 6 game pixels (a big panel bends at its edge,
 	--and its middle is cheap to draw)
 	local bezel = math.min(math.max(3*scale, math.min(w, h)*0.35), math.min(w, h)*0.5, 6*scale)
 	setu(6, bezel, shadowamount, glassalpha, hasbackdrop)
+	setu(7, uvoffset[1], uvoffset[2], 0, 0)
 	local shader = glassshader
 	local image = dummy
 	if backdrop then
@@ -702,7 +744,7 @@ function guiglass.panel(x, y, w, h, r, o)
 		shader:send("shine", guiglass.shine)
 		sentshine = guiglass.shine
 	end
-	shader:send("u", u[1], u[2], u[3], u[4], u[5], u[6])
+	shader:send("u", u[1], u[2], u[3], u[4], u[5], u[6], u[7])
 
 	local prevshader = love.graphics.getShader()
 	local cr, cg, cb, ca = love.graphics.getColor()
@@ -766,7 +808,8 @@ end
 
 --Works out an element's motion for this frame. cx, cy is its centre and w, h its size (local pixels),
 --hovering whether the mouse is really over it (for the lean and hover growth; a press holds until the button comes up
---wherever the mouse is). o.nomagnet stops the lean, o.hoverscale grows it while hovered.
+--wherever the mouse is). o.nomagnet stops the lean, o.hoverscale grows it while hovered. o.held, when it's given,
+--says whether the press is still held instead of the mouse buttons (a finger on a touch button, say).
 --Returns the lean (ox, oy) and the scale (sx, sy).
 function guiglass.motion(el, cx, cy, w, h, hovering, o)
 	local st = getstate(el)
@@ -803,7 +846,12 @@ function guiglass.motion(el, cx, cy, w, h, hovering, o)
 	--press: ease out into the wide squash, and hold it until the mouse button comes up, wherever the mouse is
 	--(the button being up at all also counts, in case the release went somewhere else)
 	if st.phase == "press" then
-		local held = love.mouse.isDown(1) or love.mouse.isDown(2) or love.mouse.isDown(3)
+		local held
+		if o and o.held ~= nil then
+			held = o.held
+		else
+			held = love.mouse.isDown(1) or love.mouse.isDown(2) or love.mouse.isDown(3)
+		end
 		if el.glassreleased or not held then
 			st.phase = "jelly"
 			st.v = 0

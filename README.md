@@ -56,6 +56,8 @@ The project covers a broad range of Mari0 AE systems, including:
 
 # What's New?
 
+* 🫧 The Android touch buttons are now liquid glass, like the rest of the GUI: they blur what's behind them, squash and wobble when pressed, and turn white while they're on
+* 🧊 With `noliquidglass` (or **Reduce transparency**), panes are drawn at 150 of 255 opacity instead of fully opaque
 * 🖼️ A mappack's custom HUD that replaces the default one (`replacedefault`, on by default) now hides all of the default HUD, including the collectables, keys, health and neurotoxin timer
 * ❓ Custom HUD elements can be shown only when their `if` rows pass, with equal, not equal, greater, less, greater/equal, less/equal, exists and not exists, joined with `and` and `or`
 * 📐 Custom HUD if value and compare inputs match the main value field width; if rows can be grouped with `(` / `)` tokens (Course Maker **(** / **)** buttons: left click steps the count up with no upper limit, right click steps it down and does nothing at 0, Ctrl+right click clears it to 0), and both offset rows and if rows can be rearranged with ↑ / ↓
@@ -391,13 +393,61 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 - `automaticanimationreload`: The Course Maker reads every animation again whenever a map is loaded or tested, like before v1.4.0, so you don't have to press the **Animations** tab's arrow button.
 - `automaticmapreload`: The Course Maker reads every map and preview again whenever a map is loaded or tested, or the editor panel is opened, so you don't have to press **refresh data** in the **Maps** tab.
 - `unlockallworldspersistently`: Unlocks every world in every mappack when the game starts, for good, the same as typing the Konami code in a mappack whose worlds are all unlocked already. Only read from the global `nitpicks.json`.
-- `noliquidglass`: Opaque liquid glass. GUI elements and popup boxes are solid panes, black unless they have a colour of their own, with a flat outline instead of the blur, the shine and the shadow. They still lean, grow, squash and wobble. It's where **Reduce transparency** (accessibility) starts.
+- `noliquidglass`: Opaque liquid glass. GUI elements, popup boxes and the Android touch buttons are plain panes at 150 of 255 opacity (`guiglass.opaquealpha`), black unless they have a colour of their own, with a flat outline instead of the blur, the shine and the shadow. They still lean, grow, squash and wobble. It's where **Reduce transparency** (accessibility) starts.
 
 ---
 
 # Changelog
 
 All notable releases and updates to **Legendary Edition** are documented here.
+
+## v1.7.0
+
+### ✨ Improvements
+
+#### 🫧 Liquid Glass Touch Buttons
+
+The on-screen buttons on Android (the d-pad, **A**, **B**, **U**, **+**, **R**, the portal buttons, **START**, the Course Maker's buttons and the player buttons) are now liquid glass, the same as every other button (see **Liquid Glass** under v1.3.0). Before, they were drawn from `android/skin.png`.
+
+* Each button blurs whatever is behind it, inside its own shape, and its edges bend it like a lens, with the lit rim, the shine and the soft shadow.
+* Round buttons (**A**, **B**, **U**, **+**, **R** and the portal buttons) are circles. The rest have the GUI's rounded corners, 0.3 of their shorter side.
+* The d-pad shows an arrow on each button, pointing its way. **START**, the letters and the Course Maker's icons are drawn on the glass, the same as before.
+* **Pressing:** holding a button squashes it wide and leans it a little towards your finger, and it follows your finger while it moves. It holds that shape until you let go, then wobbles back with a jelly. It also grows a little (1.03 times) while it's held.
+* **On:** a button that's switched on is a white pane with black text or icon and a lit rim, like the open tab in the mappack menu, and grows the same 1.03 times without leaning. That's **B** and **+** while run lock is on, the Course Maker's toggles (hide buttons, right click, tools, eyedropper, paint bucket, replace and background tiles) and the player button for the player you're controlling.
+* Portal buttons are tinted with your portal colours, as before.
+* Being held, switching on or off, and coming and going all ease with `ease_in_out_quad` over 0.25 seconds (`TOUCHGLASS_TIME` in `androidbutton.lua`), the same as the GUI. A button grows in from 0.85 of its size as it fades in, and shrinks back as it fades out, for example when the Course Maker's buttons are hidden.
+* **Reduce transparency** (accessibility) and the `noliquidglass` nitpick make them plain panes with a flat outline, the same as the rest of the GUI (see **No Liquid Glass Opacity** below). Portal buttons keep their colours, and buttons that are on are white.
+* **Increase contrast** makes them darker with stronger rims, and **Reduce motion** stops the squash, jelly, lean and growing. Buttons then only fade in and out.
+* The glass reads the game's own picture (400x224), not the window's, so the blur costs the same however big the screen is. It's blurred again once a frame for the buttons, so they show everything under them, menus and the HUD included.
+* Where each button goes still comes from `android/skin.json`, so the layout hasn't changed.
+* **Your own skin:** a `skin.json`, `skin.png` or `skin.zip` in `alesans_entities` still draws its image, the same as before. Add `"liquidglass": true` to its `skin.json` to use glass with its layout instead. To get the old look back, copy `android/skin.json` into `alesans_entities`: it draws `android/skin.png`.
+* `"lowres": true` skins draw the glass on the game's picture, at its resolution, reading the same blur as the menus' glass.
+
+For anyone working with the Android code:
+
+* `androidLiquidGlass` says whether the buttons are glass. `androidLoad()` sets it: glass unless the skin is your own and has an image, or the skin's `skin.json` has `"liquidglass": true`.
+* `touchButton:drawglass()` draws a button as glass, and `touchButton:draw()` runs it whenever it isn't given a sprite batch. `touchButton:glassmix(key, on)` eases `heldmix`, `onmix` and `showmix`. A button with `arrow` set (`"left"`, `"right"`, `"up"` or `"down"`) draws that arrow with `touchButton:drawarrow(x, y, size)`.
+* `touchButton:mousepos()` gives where the finger is on the button, for guiglass's lean. `touchButton:press` and `touchButton:moved` keep it up to date (`love.touchmoved` runs `moved` on the button a finger is holding), and `press` and `release` run `guiglass.press` and `guiglass.release`.
+* `androidGlassReadFrom()` points the glass at `canvas`, placed and scaled the way `love.draw` put it on the window (letterboxed or stretched). `androidDraw()` runs it before drawing the buttons and `guiglass.readfrom()` after.
+* The settings are at the top of `androidbutton.lua`: `TOUCHGLASS_TIME`, `TOUCHGLASS_SHOWSCALE`, `TOUCHGLASS_HOVERSCALE`, `TOUCHGLASS_ONTINT`, `TOUCHGLASS_PORTALTINT` and `TOUCHGLASS_ARROWSIZE`.
+
+For anyone working with the GUI code:
+
+* `guiglass.readfrom(src, kx, ky, ox, oy)` makes every panel drawn after it read `src` as its backdrop, for glass drawn somewhere that can't be read back (the window). `src` is drawn on the target at `ox`, `oy`, scaled by `kx`, `ky`. Its edges bend by `guiglass.refraction` of `src`'s pixels. `guiglass.readfrom()` goes back to reading the canvas being drawn on. `src` is blurred again the first time a panel reads it after each call.
+* The glass shader takes a seventh setting, `u[6]`: the offset of the blurred copy's uv (`xy`), 0 unless `guiglass.readfrom` is on.
+* `guiglass.push` and `guiglass.motion` take `held` in their options: when it's given, the press holds while it's `true` instead of while a mouse button is down. The touch buttons pass whether a finger is on them.
+
+#### 🧊 No Liquid Glass Opacity
+
+With `noliquidglass` (or **Reduce transparency** in accessibility), panes are no longer fully opaque. Their fill is drawn at 150 of 255 opacity (about 59%), so a little of what's behind them shows through. Before, they were fully opaque (see **No Liquid Glass** under v1.6.0).
+
+* This covers every pane: buttons, checkboxes, dropdowns, text inputs, sliders, scrollbars, right-click menus, popup boxes like the pause menu, notices, the Course Maker's background and the Android touch buttons.
+* Coloured panes keep their colour at the same opacity: the red **save** button, the open mappack menu tab, the colour swatches and the portal buttons.
+* Nothing behind them is blurred, and there's still no shine or shadow.
+* The flat outline is drawn at its own strength, the same as before, so a pane's edge still shows clearly.
+* Highlights and dividers on a panel keep their own see-through colour, as before.
+* Toggling it still eases over 0.25 seconds, fading the glass out as the pane fades in to its 150.
+* For anyone working with the GUI code: the opacity is `guiglass.opaquealpha` (0 to 255) at the top of `guiglass.lua`. Set it to 255 for fully opaque panes again.
 
 ## v1.6.0
 
