@@ -983,6 +983,14 @@ function guiglass.box(x, y, w, h, r, alpha, o)
 	})
 end
 
+--A window: the glass behind a menu's contents, the same as the panels right of the mappack menu's lists (the mappack
+--folder tip and the DLC tip). Where the game used to draw a see-through black rectangle behind a menu (online play,
+--the lobby, the options menu, utils, the Course Maker's tool descriptions). x, y, w, h in the current coordinates
+--(target pixels), alpha fades it (0-1)
+function guiglass.window(x, y, w, h, alpha)
+	guiglass.box(x, y, w, h, 4*scale, alpha or 1, {rimstrength = 0.55})
+end
+
 ------------------------------------------------------------
 -- rounded clipping for pictures (mappack icons, minigame graphics)
 ------------------------------------------------------------

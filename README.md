@@ -57,6 +57,7 @@ The project covers a broad range of Mari0 AE systems, including:
 # What's New?
 
 * 🫧 The Android touch buttons are now liquid glass, like the rest of the GUI: they blur what's behind them, squash and wobble when pressed, and turn white while they're on
+* 🪟 Online play, the lobby, the options menu, utils and the Course Maker's tool descriptions sit on liquid glass windows instead of see-through black boxes
 * 🧊 With `noliquidglass` (or **Reduce transparency**), panes are drawn at 150 of 255 opacity instead of fully opaque
 * 🖼️ A mappack's custom HUD that replaces the default one (`replacedefault`, on by default) now hides all of the default HUD, including the collectables, keys, health and neurotoxin timer
 * ❓ Custom HUD elements can be shown only when their `if` rows pass, with equal, not equal, greater, less, greater/equal, less/equal, exists and not exists, joined with `and` and `or`
@@ -437,6 +438,20 @@ For anyone working with the GUI code:
 * The glass shader takes a seventh setting, `u[6]`: the offset of the blurred copy's uv (`xy`), 0 unless `guiglass.readfrom` is on.
 * `guiglass.push` and `guiglass.motion` take `held` in their options: when it's given, the press holds while it's `true` instead of while a mouse button is down. The touch buttons pass whether a finger is on them.
 
+#### 🪟 Glass Windows
+
+The see-through black boxes behind these menus are now liquid glass windows, the same as the panels right of the mappack menu's lists (the mappack folder tip and the DLC tip): a glass pane with rounded corners, a bright rim and a soft shadow, blurring what's behind it.
+
+* **Online play:** the top bar (your nick, the config number and your card) and the **join game** and **host game** halves.
+* **Lobby:** the settings, the player list and the chat. The chat's white outline is gone, since the window's rim takes its place.
+* **Player cards** (online play and the lobby's player list) are glass panes with a bright rim, in place of a black box with a white outline. Your own card in the lobby is lighter, as before. They have no shadow, since they sit on a window and the player list cuts them at its edges.
+* **Course Maker:** the **Tools** tab's description of the hovered tool. The tab that joined the box to the tool's button is now a small arrow on the window's left edge, pointing at the tool.
+* **Options menu:** the window behind every tab (controls, skins, misc., cheat and accessibility). The pages still slide inside it.
+* **Utils:** the hub, and the page of every tool in it (**Character Formatter**, **Font Renderer**, **Mappack Creator** and the error page).
+* The **Font Renderer**'s text box is now glass too, like the GUI's text inputs, with its rim lit while it's typed in or hovered.
+* **Reduce transparency** (accessibility) and the `noliquidglass` nitpick turn them into plain panes like every other glass panel.
+* For anyone working with the GUI code: `guiglass.window(x, y, w, h, alpha)` draws one (target pixels, `alpha` from 0 to 1, 1 by default). It's `guiglass.box` with a 4 pixel radius and a rim strength of 0.55, the same as the mappack menu's panels. Draw it before setting a scissor that's cut to its edges, so its shadow isn't cut off (see **Bug Fixes** below). The lobby's player list draws its window before its scissor for this reason.
+
 #### 🧊 No Liquid Glass Opacity
 
 With `noliquidglass` (or **Reduce transparency** in accessibility), panes are no longer fully opaque. Their fill is drawn at 150 of 255 opacity (about 59%), so a little of what's behind them shows through. Before, they were fully opaque (see **No Liquid Glass** under v1.6.0).
@@ -454,6 +469,16 @@ With `noliquidglass` (or **Reduce transparency** in accessibility), panes are no
 * Notices now show their rounded corners. Before, a notice looked like a full rectangle: it was cut exactly to its own edges, which cut off the glass's soft shadow along every side but kept it in the four corners, outside the rounded shape, where it filled them in.
   * The cut now only goes along the top, so a notice still slides out from under the one above it. On the left, the right and the bottom, there's room for the shadow, so it runs all the way round the notice.
   * For anyone working with the GUI code: `guiglass.shadowmargin()` gives how far a panel's shadow reaches past its edges (local pixels). Leave that much room around a panel when cutting it with a scissor, on every side its shadow should show on.
+* Player cards (online play and the lobby) now show every run frame a character has, in order. Before, they only went through the first three, backwards, whatever the character's `runframes` was. That's how many the default character template has, so a character with more run frames was cut short.
+  * The animation still moves on every 0.1 seconds (`runanimationdelay`).
+* Hats on player cards are now in their own colours, the same as in the skins menu. Before, every hat but the standard one was tinted with the character's last colourable (usually the skin colour), so hat 24 showed green and beige instead of green and white. The standard hat on its own still takes the first colourable's colour.
+  * The card also draws its layers in the skins menu's order: the colourables, then the hats, then the uncoloured layer on top (under the hats for a character with `portalgununderhat`).
+* The Course Maker's level screen preview (**Custom** → **Text** → **levelscreen**) now draws the hat at the character's own `idle` hat offset, the same as the real level screen. Before, it always used the default offset, so a character with an offset of its own (Luigi's `[0, 2]`, say) had his hat sitting too low in the preview.
+* The level screen, its preview in the Course Maker and the player cards now only draw a hat where the game does:
+  * not for a character that can't wear hats (`"hats": false`, which the skins menu shows as **disabled**),
+  * and not when the character's hat offset for that pose isn't two numbers: an SE character's offsets, or a pose whose offsets are one per frame without one for that frame. The game leaves the hat off then, but the level screen drew it at the default offset (or stopped with an error).
+  * A character's own `hatoffsets` are used for its pose, the same as before: `idle` on the level screen, and `running` for the card's run frame.
+* For anyone working with the character code: `characterhatoffset(char, anim, frame)` in `characters.lua` gives the x and y a small character's hats are drawn at, or `nil` when no hat should be drawn. `playercard_step(dt)` in `onlinemenu.lua` moves the cards' animation on for online play and the lobby: `runanimationframe` only counts up (back to 1 at 720720), and each card takes its frame from it with its own number of run frames.
 
 ## v1.6.0
 

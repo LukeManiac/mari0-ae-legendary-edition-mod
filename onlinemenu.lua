@@ -46,15 +46,19 @@ function onlinemenu_load()
 	magics = {}
 end
 
-function onlinemenu_update(dt)
+--Moves the player cards' run animation on. runanimationframe only counts up: each card works out its own frame from
+--it with its character's number of run frames, so every character runs through all of its frames, in order. It goes
+--back to 1 at 720720, which every run frame count from 1 to 16 divides into, so no card skips a frame there
+function playercard_step(dt)
 	runanimationtimer = runanimationtimer + dt
 	while runanimationtimer > runanimationdelay do
 		runanimationtimer = runanimationtimer - runanimationdelay
-		runanimationframe = runanimationframe - 1
-		if runanimationframe == 0 then
-			runanimationframe = 3
-		end
+		runanimationframe = runanimationframe % 720720 + 1
 	end
+end
+
+function onlinemenu_update(dt)
+	playercard_step(dt)
 	
 	magictimer = magictimer + dt
 	while magictimer > magicdelay do
@@ -83,8 +87,7 @@ end
 
 function onlinemenu_draw()
 	--TOP PART
-	love.graphics.setColor(0, 0, 0, 200)
-	love.graphics.rectangle("fill", 3*scale, 3*scale, 394*scale, 52*scale)
+	guiglass.window(3*scale, 3*scale, 394*scale, 52*scale)
 	love.graphics.setColor(255, 255, 255)
 	
 	properprintF(TEXT["online play"], 4*scale, 5*scale)
@@ -103,9 +106,8 @@ function onlinemenu_draw()
 	--BOTTOM PART
 	
 	--LEFT (JOIN)
-	love.graphics.setColor(0, 0, 0, 200)
-	love.graphics.rectangle("fill", 3*scale, 58*scale, 196*scale, 163*scale)
-	
+	guiglass.window(3*scale, 58*scale, 196*scale, 163*scale)
+
 	love.graphics.setColor(255, 255, 255)
 	properprintF(TEXT["join game"], 64*scale, 60*scale)
 	
@@ -128,9 +130,8 @@ function onlinemenu_draw()
 	guielements.joinbutton:draw()
 	
 	--RIGHT (HOST)
-	love.graphics.setColor(0, 0, 0, 200)
-	love.graphics.rectangle("fill", 202*scale, 58*scale, 195*scale, 163*scale)
-	
+	guiglass.window(202*scale, 58*scale, 195*scale, 163*scale)
+
 	love.graphics.setColor(255, 255, 255)
 	properprintF(TEXT["host game"], 260*scale, 60*scale)
 	properprintF(TEXT["port:"], 278*scale, 77*scale)
@@ -156,49 +157,75 @@ function onlinemenu_draw()
 end
 
 
+--A player's card (online play and the lobby's player list): a glass pane with a bright rim, in place of the old black
+--box with a white outline. Your own card (focus) is lighter. It has no shadow, since it sits on a window and the
+--lobby's list cuts it at its edges
 function drawplayercard(x, y, colortable, hattable, nick, ping, focus, character)
+	local tint = {0, 0, 0}
 	if focus then
-		love.graphics.setColor(127, 127, 127, 150)
-	else
-		love.graphics.setColor(0, 0, 0, 255)
+		tint = {127, 127, 127}
 	end
-	love.graphics.rectangle("fill", x*scale, y*scale, 150*scale, 38*scale)
+	guiglass.panel(x*scale, y*scale, 150*scale, 38*scale, 4*scale, {
+		tint = tint,
+		rim = {255, 255, 255},
+		rimstrength = 0.85,
+		shadow = false,
+	})
 	love.graphics.setColor(255, 255, 255, 255)
-	drawrectangle(x+1, y+1, 148, 36)
 
 	local v = characters.data[character or "mario"]
 	if not v then
 		v = characters.data["mario"]
 	end
 	if v then
-		love.graphics.setColor(255, 255, 255, 255)
-		for i = 0, #v.colorables do
-			if i > 0 then
-				love.graphics.setColor(colortable[i])
-			else
-				love.graphics.setColor(255, 255, 255)
-			end
-			if mariocharacter[skinningplayer] then
-				love.graphics.draw(v["animations"][i], v["small"]["run"][3][math.min(#v["small"]["run"],runanimationframe)], (x+4+v.smalloffsetX*2)*scale, (y+26-v.smalloffsetY*2)*scale, 0, scale*2, scale*2, v.smallquadcenterX, v.smallquadcenterY)
-			end
+		--the character runs through all of its own run frames, in order, the same as in the game (runanimationframe
+		--only counts up, see playercard_step)
+		local runs = v["small"]["run"][3]
+		local frame = ((runanimationframe-1) % #runs) + 1
+		local quad = runs[frame]
+		local px, py = (x+4+v.smalloffsetX*2)*scale, (y+26-v.smalloffsetY*2)*scale
+		local colorables = {}
+		if type(v.colorables) == "table" then
+			colorables = v.colorables
 		end
-		
-		--Scissors just for hat stacks
-		local yadd = 0
-		local addcolortohat = true
 
-		if (type(hattable) == "table" and #hattable > 1) or hattable[1] ~= 1 then 
-			addcolortohat = false
+		--drawn the same way as the skins menu: the colour layers, the hats, then the uncoloured layer on top (under the
+		--hats with portalgununderhat)
+		if v.portalgununderhat then
+			love.graphics.setColor(255, 255, 255, 255)
+			love.graphics.draw(v["animations"][0], quad, px, py, 0, scale*2, scale*2, v.smallquadcenterX, v.smallquadcenterY)
 		end
-		for i = 1, #hattable do
-			if hat[hattable[i] ] then
-				if addcolortohat then
-					love.graphics.setColor(colortable[1])
-				end
-				local offsets = customplayerhatoffsets(character, "hatoffsets", "running") or hatoffsets["running"]
-				love.graphics.draw(hat[hattable[i] ].graphic, hat[hattable[i] ].quad[1], (x+4+v.smalloffsetX*2)*scale, (y+26-v.smalloffsetY*2)*scale, 0, scale*2, scale*2, v.smallquadcenterX - hat[hattable[i] ].x + offsets[runanimationframe][1], v.smallquadcenterY - hat[hattable[i] ].y + offsets[runanimationframe][2] + yadd)
-				yadd = yadd + hat[hattable[i] ].height
+		for i = 1, #colorables do
+			love.graphics.setColor(colortable[i] or {255, 255, 255})
+			if v["animations"][i] then
+				love.graphics.draw(v["animations"][i], quad, px, py, 0, scale*2, scale*2, v.smallquadcenterX, v.smallquadcenterY)
 			end
+		end
+
+		--hats: only the standard hat on its own takes the first colourable's colour, every other hat is drawn in its own
+		--colours (before, they were tinted with the last colourable's colour). They sit where the game puts them for
+		--this run frame (see characterhatoffset)
+		local hatx, haty = characterhatoffset(character, "running", frame)
+		if hatx and type(hattable) == "table" then
+			local standard = #hattable == 1 and hattable[1] == 1
+			local yadd = 0
+			for i = 1, #hattable do
+				local t = hat[hattable[i]]
+				if t then
+					if standard then
+						love.graphics.setColor(colortable[1] or {255, 255, 255})
+					else
+						love.graphics.setColor(255, 255, 255)
+					end
+					love.graphics.draw(t.graphic, t.quad[1], px, py, 0, scale*2, scale*2, v.smallquadcenterX - t.x + hatx, v.smallquadcenterY - t.y + haty + yadd)
+					yadd = yadd + (t.height or 0)
+				end
+			end
+		end
+
+		if not v.portalgununderhat then
+			love.graphics.setColor(255, 255, 255, 255)
+			love.graphics.draw(v["animations"][0], quad, px, py, 0, scale*2, scale*2, v.smallquadcenterX, v.smallquadcenterY)
 		end
 	end
 

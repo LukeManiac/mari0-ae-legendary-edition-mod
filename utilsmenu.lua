@@ -214,9 +214,9 @@ local function insavedirectory(path)
 	return ok and real ~= nil and real == love.filesystem.getSaveDirectory()
 end
 
+--every tool's page sits on a glass window, the same as the mappack menu's panels
 local function drawpanel()
-	love.graphics.setColor(0, 0, 0, 200)
-	love.graphics.rectangle("fill", PX*scale, PY*scale, panelwidth()*scale, PH*scale)
+	guiglass.window(PX*scale, PY*scale, panelwidth()*scale, PH*scale)
 end
 
 --runs f with drawing cut to a box (game pixels, wherever the current transform puts it), inside any clip already set
@@ -654,8 +654,7 @@ local function hub_itemrect(i)
 end
 
 local function hub_draw()
-	love.graphics.setColor(0, 0, 0, 200)
-	love.graphics.rectangle("fill", 21*scale, 16*scale, 218*scale, 200*scale)
+	guiglass.window(21*scale, 16*scale, 218*scale, 200*scale)
 
 	love.graphics.setColor(255, 255, 255)
 	centredprint(T("utils"), 130, 26)
@@ -1156,11 +1155,17 @@ local function ta_draw()
 	if ta.focus or hover then
 		border = 255
 	end
+	--glass like the GUI's text inputs, its rim lit while it's typed in or hovered
 	local r = math.min(w, h)*scale*0.08
-	love.graphics.setColor(border, border, border)
-	love.graphics.rectangle("fill", x*scale, y*scale, w*scale, h*scale, r)
-	love.graphics.setColor(0, 0, 0)
-	love.graphics.rectangle("fill", (x+1)*scale, (y+1)*scale, (w-2)*scale, (h-2)*scale, r*0.7)
+	local rimstrength = 0.45
+	if border == 255 then
+		rimstrength = 0.95
+	end
+	guiglass.panel(x*scale, y*scale, w*scale, h*scale, r, {
+		rim = {border, border, border},
+		rimstrength = rimstrength,
+		tintstrength = 0.5,
+	})
 
 	if #ta.chars == 0 and not ta.focus then
 		love.graphics.setColor(110, 110, 110)

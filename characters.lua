@@ -694,6 +694,27 @@ function customplayerhatoffsets(i, targettable, anim, frame)
 	return false
 end
 
+--Where a small character's hats sit in an animation (anim, like "idle" or "running", and frame for one with an offset
+--per frame), worked out the way the game does it: the character's own hatoffsets, or the default ones. Returns x, y,
+--or nil when no hat should be drawn: the character can't wear hats ("hats": false, as the skins menu shows), or its
+--offsets for that frame aren't two numbers (SE characters, or a frame without an offset), which the game doesn't
+--draw hats with either. The menus' and level screen's previews use it, so they show hats exactly when the game does
+function characterhatoffset(char, anim, frame)
+	frame = frame or 1
+	local v = characters.data[char]
+	if v and not v.hats then
+		return nil
+	end
+	local o = customplayerhatoffsets(char, "hatoffsets", anim, frame) or hatoffsets[anim] or hatoffsets["idle"]
+	if type(o) == "table" and type(o[1]) == "table" then
+		o = o[frame]
+	end
+	if type(o) ~= "table" or type(o[1]) ~= "number" or type(o[2]) ~= "number" then
+		return nil
+	end
+	return o[1], o[2]
+end
+
 --[[function getplayer() --sets abilities and sprites
 	playerstuff = { playername, jumpheight, speed, grip(friction)}
 	playerabilities = {raccoon}

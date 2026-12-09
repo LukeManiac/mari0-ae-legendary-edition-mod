@@ -3300,12 +3300,12 @@ local function editor_draw_content(menuVisible, minimapOverlay, resizeOverlay, c
 			guielements["selectionbutton"]:draw()
 			guielements["powerlinebutton"]:draw()
 			
-			love.graphics.setColor(51, 51, 51)
-			love.graphics.rectangle("fill", 140*scale, 22*scale, 255*scale, 69*scale)
-			love.graphics.rectangle("fill", 132*scale, (22+(currenttooldesc-1)*18)*scale, 8*scale, 15*scale)
-			love.graphics.setColor(0, 0, 0)
-			love.graphics.rectangle("fill", 141*scale, 23*scale, 253*scale, 67*scale)
-			love.graphics.rectangle("fill", 132*scale, (23+(currenttooldesc-1)*18)*scale, 9*scale, 13*scale)
+			--the description is a glass window, with an arrow on its left edge pointing at the tool it's about
+			--(in place of the old black box joined to the tool's button)
+			guiglass.window(140*scale, 22*scale, 255*scale, 69*scale)
+			local arrowy = (22+(currenttooldesc-1)*18+7.5)*scale
+			love.graphics.setColor(255, 255, 255, 200)
+			love.graphics.polygon("fill", 134*scale, arrowy, 139*scale, arrowy-4*scale, 139*scale, arrowy+4*scale)
 			love.graphics.setColor(255, 255, 255)
 			properprintF(TEXT["tool descriptions"][currenttooldesc], 143*scale, 26*scale)
 			
@@ -3620,19 +3620,23 @@ local function editor_draw_content(menuVisible, minimapOverlay, resizeOverlay, c
 						end
 					end
 			
-					--hat
-					
-					offsets = hatoffsets["idle"]
-					if #mariohats[i] > 1 or mariohats[i][1] ~= 1 then
-						local yadd = 0
-						for j = 1, #mariohats[i] do
-							love.graphics.setColor(255, 255, 255)
-							love.graphics.draw(hat[mariohats[i][j]].graphic, hat[mariohats[i][j]].quad[1], x+(v.smalloffsetX)*scale, y+(11-v.smalloffsetY)*scale, 0, scale, scale, v.smallquadcenterX - hat[mariohats[i][j]].x + offsets[1], v.smallquadcenterY - hat[mariohats[i][j]].y + offsets[2] + yadd)
-							yadd = yadd + hat[mariohats[i][j]].height
+					--hat: at the character's own idle offset, the same as the level screen in the game (before, it always
+					--used the default one), and only where the game draws one (see characterhatoffset)
+					local hatx, haty = characterhatoffset(mariocharacter[i], "idle", 1)
+					if hatx then
+						if #mariohats[i] > 1 or mariohats[i][1] ~= 1 then
+							local yadd = 0
+							for j = 1, #mariohats[i] do
+								if hat[mariohats[i][j]] then
+									love.graphics.setColor(255, 255, 255)
+									love.graphics.draw(hat[mariohats[i][j]].graphic, hat[mariohats[i][j]].quad[1], x+(v.smalloffsetX)*scale, y+(11-v.smalloffsetY)*scale, 0, scale, scale, v.smallquadcenterX - hat[mariohats[i][j]].x + hatx, v.smallquadcenterY - hat[mariohats[i][j]].y + haty + yadd)
+									yadd = yadd + hat[mariohats[i][j]].height
+								end
+							end
+						elseif #mariohats[i] == 1 then
+							love.graphics.setColor(mariocolors[i][1])
+							love.graphics.draw(hat[mariohats[i][1]].graphic, hat[mariohats[i][1]].quad[1], x+(v.smalloffsetX)*scale, y+(11-v.smalloffsetY)*scale, 0, scale, scale, v.smallquadcenterX - hat[mariohats[i][1]].x + hatx, v.smallquadcenterY - hat[mariohats[i][1]].y + haty)
 						end
-					elseif #mariohats[i] == 1 then
-						love.graphics.setColor(mariocolors[i][1])
-						love.graphics.draw(hat[mariohats[i][1]].graphic, hat[mariohats[i][1]].quad[1], x+(v.smalloffsetX)*scale, y+(11-v.smalloffsetY)*scale, 0, scale, scale, v.smallquadcenterX - hat[mariohats[i][1]].x + offsets[1], v.smallquadcenterY - hat[mariohats[i][1]].y + offsets[2])
 					end
 				
 					love.graphics.setColor(255, 255, 255, 255)

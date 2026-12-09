@@ -4143,8 +4143,7 @@ function menu_draw()
 	elseif gamestate == "lobby" then
 		lobby_draw()
 	elseif gamestate == "options" then
-		love.graphics.setColor(0, 0, 0, 200)
-		love.graphics.rectangle("fill", 21*scale, 16*scale, 218*scale, 200*scale)
+		guiglass.window(21*scale, 16*scale, 218*scale, 200*scale)
 
 		--the open tab, or the two tabs sliding past each other
 		options_drawpages()

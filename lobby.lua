@@ -70,14 +70,7 @@ function lobby_load()
 end
 
 function lobby_update(dt)
-	runanimationtimer = runanimationtimer + dt
-	while runanimationtimer > runanimationdelay do
-		runanimationtimer = runanimationtimer - runanimationdelay
-		runanimationframe = runanimationframe - 1
-		if runanimationframe == 0 then
-			runanimationframe = 3
-		end
-	end
+	playercard_step(dt) --(onlinemenu.lua)
 	
 	if SERVER and usemagic then
 		magicdns_timer = magicdns_timer + dt
@@ -91,9 +84,8 @@ end
 
 function lobby_draw()
 	--STUFF
-	love.graphics.setColor(0, 0, 0, 200)
-	love.graphics.rectangle("fill", 3*scale, 3*scale, 233*scale, 104*scale)
-	
+	guiglass.window(3*scale, 3*scale, 233*scale, 104*scale)
+
 	love.graphics.setColor(255, 255, 255, 255)
 	properprintF("settings", 9*scale, 9*scale)
 	guielements.infinitelives:draw()
@@ -114,13 +106,12 @@ function lobby_draw()
 	guielements.quitbutton:draw()
 	
 	--PLAYERLIST
+	--its window goes before the scissor, so the scissor doesn't cut its shadow off at its edges (see guiglass.shadowmargin)
+	guiglass.window(239*scale, 3*scale, 150*scale, 104*scale)
 	love.graphics.setScissor(239*scale, 3*scale, 161*scale, 104*scale)
-	
+
 	local missingpixels = math.max(0, (players*41-3)-104)
-	
-	love.graphics.setColor(0, 0, 0, 200)
-	love.graphics.rectangle("fill", 239*scale, 3*scale, 150*scale, 104*scale)
-	
+
 	love.graphics.translate(0, -missingpixels*guielements.playerscroll.value*scale)
 	
 	local y = 1
@@ -164,11 +155,9 @@ end
 
 function lobby_drawchat()
 	--chat
-	love.graphics.setColor(0, 0, 0, 200)
-	love.graphics.rectangle("fill", 3*scale, 110*scale, 394*scale, 111*scale)
+	guiglass.window(3*scale, 110*scale, 394*scale, 111*scale)
 	love.graphics.setColor(255, 255, 255, 255)
-	drawrectangle(4, 111, 392, 109)
-	
+
 	guielements.chatentry:draw()
 	guielements.sendbutton:draw()
 	
