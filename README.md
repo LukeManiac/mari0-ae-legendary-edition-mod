@@ -413,6 +413,12 @@ All notable releases and updates to **Legendary Edition** are documented here.
   * All 11 `self:mmturn()` calls in `mario.lua` and the one in the bumper code in `enemies/grinder.lua` now go through `mario.mmturn(self)`, so it works on any object. Nothing changes for real players. A helper enemy with no stored turn direction is left alone.
   * For anyone working with the player code: if you run a player function on something that isn't a player, call the Mario Maker Player Physics helpers as `mario.mmturn(obj)` instead of `obj:mmturn()`.
 
+#### 🎥 Centered Camera and Characters That Move the Player Every Frame
+
+* Fixed the camera stuttering sideways with `completelycenteredcamera` and camera smoothing both on, while a character like Sonic was in the air. Any enemy with `teleportplayer` that moved the player, even by a tiny amount, started the centered camera's 0.25 second transition (the one made for portals). Sonic's movement controller moves the player a little every frame, so the transition kept restarting from a standstill, and the smoothed camera made the lag show.
+  * An enemy's `teleportplayer` now only starts that camera transition when it moves the player more than 4 tiles, along either axis. The player is moved exactly as before. Portals and far warps still get the transition.
+  * For anyone working with the enemy code: this is in the `teleportplayer` block of `enemy:update` in `enemy.lua`.
+
 ## v1.7.0
 
 ### 🧩 New Features
