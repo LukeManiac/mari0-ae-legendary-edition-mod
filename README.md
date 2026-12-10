@@ -403,7 +403,7 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 
 All notable releases and updates to **Legendary Edition** are documented here.
 
-## v1.7.1
+## v1.7.1 (Sonic update)
 
 ### 🐛 Bug Fixes
 
@@ -416,8 +416,8 @@ All notable releases and updates to **Legendary Edition** are documented here.
 #### 🎥 Centered Camera and Characters That Move the Player Every Frame
 
 * Fixed the camera stuttering sideways with `completelycenteredcamera` and camera smoothing both on, while a character like Sonic was in the air. Any enemy with `teleportplayer` that moved the player, even by a tiny amount, started the centered camera's 0.25 second transition (the one made for portals). Sonic's movement controller moves the player a little every frame, so the transition kept restarting from a standstill, and the smoothed camera made the lag show.
-  * An enemy's `teleportplayer` now only starts that camera transition when it moves the player more than 4 tiles, along either axis. The player is moved exactly as before. Portals and far warps still get the transition.
-  * For anyone working with the enemy code: this is in the `teleportplayer` block of `enemy:update` in `enemy.lua`.
+  * An enemy's `teleportplayer` now only starts that camera transition when it moves the player more than `cameralerp_teleportdist` tiles (4 by default), along either axis. The player is moved exactly as before. Portals and far warps still get the transition.
+  * For anyone working with the enemy code: this is in the `teleportplayer` block of `enemy:update` in `enemy.lua`. The distance is set in `variables.lua`, next to `cameralerp_duration`.
 
 ## v1.7.0
 

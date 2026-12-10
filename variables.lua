@@ -460,6 +460,7 @@ seektime = 1 --time it takes to hold the up or down key to look
 seekspeed = 10
 seekrange = 2.5
 cameralerp_duration = 0.25
+cameralerp_teleportdist = 4
 
 blockbouncetime = 0.2
 blockbounceheight = 0.4

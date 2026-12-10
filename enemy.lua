@@ -1818,7 +1818,7 @@ function enemy:update(dt)
 				local x = (self.x+self.width/2)-(p.width/2)+ox
 				local y = (self.y+self.height/2)-(p.height/2)+oy
 				if p.x ~= x or p.y ~= y then
-					if math.abs(p.x-x) > 4 or math.abs(p.y-y) > 4 then --(only a far jump counts for the camera: a character that moves the player a little every frame, like Sonic, kept restarting the centered camera's animation)
+					if math.abs(p.x-x) > cameralerp_teleportdist or math.abs(p.y-y) > cameralerp_teleportdist then --(only a far jump counts for the camera: a character that moves the player a little every frame, like Sonic, kept restarting the centered camera's animation)
 						teleported = true
 					end
 					p.x = x
