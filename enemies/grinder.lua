@@ -205,7 +205,7 @@ function grinder:passivecollide(a, b)
 				elseif self.t == "bumper" then
 					--mariomakerplayerphysics: coming down onto a bumper faces the last way pressed in the air
 					if b.speedy > 0 then
-						b:mmturn()
+						mario.mmturn(b)
 					end
 					--bounce
 					local angle = -math.atan2(x-cx, y-cy)+math.pi/2

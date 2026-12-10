@@ -5721,7 +5721,7 @@ function mario:floorcollide(a, b)
 		self.falling = false
 		self.jumping = false
 		self.landed = true
-		self:mmturn() --mariomakerplayerphysics: faces the last way pressed in the air
+		mario.mmturn(self) --mariomakerplayerphysics: faces the last way pressed in the air
 
 		--accessibility: a jump pressed just before landing (jump buffer), and the last solid ground (pit rescue,
 		--respawn where you died)
@@ -5823,7 +5823,7 @@ function mario:floorcollide(a, b)
 		elseif b.removeonmariocontact and not b.removeonmariocontactcollide then
 			return false
 		elseif b.bouncy or b.bouncyontop then
-			self:mmturn() --mariomakerplayerphysics: faces the last way pressed in the air
+			mario.mmturn(self) --mariomakerplayerphysics: faces the last way pressed in the air
 			self.speedy = -(b.bouncyforcey or b.bouncyforce)
 			self.falling = true
 			return true
@@ -6343,7 +6343,7 @@ end
 
 local stompenemy_ = mario.stompenemy
 function mario:stompenemy(...)
-	self:mmturn() --mariomakerplayerphysics: faces the last way pressed in the air
+	mario.mmturn(self) --mariomakerplayerphysics: faces the last way pressed in the air
 	local plane, fly, flaptimer = pspeedbeforestomp(self)
 	local r = stompenemy_(self, ...)
 	self:keeppspeed(plane, fly, flaptimer)
@@ -6353,7 +6353,7 @@ end
 
 local stompbounce_ = mario.stompbounce
 function mario:stompbounce(...)
-	self:mmturn() --mariomakerplayerphysics: faces the last way pressed in the air
+	mario.mmturn(self) --mariomakerplayerphysics: faces the last way pressed in the air
 	local plane, fly, flaptimer = pspeedbeforestomp(self)
 	local r = stompbounce_(self, ...)
 	self:keeppspeed(plane, fly, flaptimer)
@@ -7837,7 +7837,7 @@ function mario:starcollide(a, b)
 end
 
 function mario:hitspring(b)
-	self:mmturn() --mariomakerplayerphysics: faces the last way pressed in the air (every spring here is a vertical one)
+	mario.mmturn(self) --mariomakerplayerphysics: faces the last way pressed in the air (every spring here is a vertical one)
 	b:hit()
 	self.springb = b
 	self.springx = self.x
@@ -7881,7 +7881,7 @@ function mario:leavespring()
 end
 
 function mario:hitspringgreen(b)
-	self:mmturn() --mariomakerplayerphysics: faces the last way pressed in the air
+	mario.mmturn(self) --mariomakerplayerphysics: faces the last way pressed in the air
 	b:hit()
 	self.springgreenb = b
 	self.springgreenx = self.x
@@ -10303,7 +10303,7 @@ function mario:firecustomenemy(i)
 		return false
 	end
 	if (not self.fireenemycount[t]) or self.fireenemycount[t] < (gettable(f.max, i) or f[2] or math.huge) or INFINITEFIREBALLS then
-		self:mmturn() --mariomakerplayerphysics: fires the last way pressed in the air
+		mario.mmturn(self) --mariomakerplayerphysics: fires the last way pressed in the air
 		local dir = "right"
 		local ox = (gettable(f.offsetx, i) or 0)
 		local oy = (gettable(f.offsety, i) or 0)
@@ -10543,7 +10543,7 @@ function mario:fire(nodismount)
 			
 		elseif (self.size == 6 or self.size == 9 or self.size == 10) and self.animation ~= "grow2" and not self.fence and not self.vine then
 			if self.spinanimationtimer >= raccoonspintime and (not (self.speedy ~= 0 and self.raccoonfly)) and (self.size ~= 9 or not downkey(self.playernumber)) then
-				self:mmturn() --mariomakerplayerphysics: the tail swings the last way pressed in the air
+				mario.mmturn(self) --mariomakerplayerphysics: the tail swings the last way pressed in the air
 				local dir = "right"
 				if self.animationdirection == "left" then
 					dir = "left"
@@ -10557,7 +10557,7 @@ function mario:fire(nodismount)
 			end
 		elseif (self.size == 3 or self.size == 7 or self.size == 13) then
 			if mario.canfire(self) then
-				self:mmturn() --mariomakerplayerphysics: fires the last way pressed in the air
+				mario.mmturn(self) --mariomakerplayerphysics: fires the last way pressed in the air
 				local dir = "right"
 				if (self.portalgun and self.pointingangle > 0) or (self.portalgun == false and self.animationdirection == "left") then
 					dir = "left"
@@ -10583,7 +10583,7 @@ function mario:fire(nodismount)
 			end
 		elseif self.size == 4 then --hammer
 			if mario.canfire(self) then
-				self:mmturn() --mariomakerplayerphysics: fires the last way pressed in the air
+				mario.mmturn(self) --mariomakerplayerphysics: fires the last way pressed in the air
 				local dir = "right"
 				if (self.portalgun and self.pointingangle > 0)  or (self.portalgun == false and self.animationdirection == "left") then
 					dir = "left"
@@ -10597,7 +10597,7 @@ function mario:fire(nodismount)
 			end
 		elseif self.size == 15 then --boomerang
 			if mario.canfire(self) then
-				self:mmturn() --mariomakerplayerphysics: fires the last way pressed in the air
+				mario.mmturn(self) --mariomakerplayerphysics: fires the last way pressed in the air
 				local dir = "right"
 				if (self.portalgun and self.pointingangle > 0)  or (self.portalgun == false and self.animationdirection == "left") then
 					dir = "left"

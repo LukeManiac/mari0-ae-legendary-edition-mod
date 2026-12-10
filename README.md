@@ -403,6 +403,16 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 
 All notable releases and updates to **Legendary Edition** are documented here.
 
+## v1.7.1
+
+### 🐛 Bug Fixes
+
+#### 🦔 Custom Characters Using the Player's Fire Function
+
+* Fixed a crash with characters that run the player's `fire` function on one of their own helper enemies, like the Sonic character. The game stopped with `attempt to call method 'mmturn' (a nil value)` as soon as the helper fired. The Mario Maker Player Physics turn (`mmturn`, new in v1.7.0) was called as a method on whatever object was firing, and a helper enemy standing in for a player doesn't have that method.
+  * All 11 `self:mmturn()` calls in `mario.lua` and the one in the bumper code in `enemies/grinder.lua` now go through `mario.mmturn(self)`, so it works on any object. Nothing changes for real players. A helper enemy with no stored turn direction is left alone.
+  * For anyone working with the player code: if you run a player function on something that isn't a player, call the Mario Maker Player Physics helpers as `mario.mmturn(obj)` instead of `obj:mmturn()`.
+
 ## v1.7.0
 
 ### 🧩 New Features
