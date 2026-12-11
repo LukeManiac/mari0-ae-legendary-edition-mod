@@ -56,6 +56,7 @@ The project covers a broad range of Mari0 AE systems, including:
 
 # What's New?
 
+* 🔍 Liquid glass is clear now: no blur, but shaded like real glass, with a lit curved edge that bends what's behind it, splits its colours along the sides and corners (the same red and blue offset as the separator shader, `seperator.frag`) and bends harder in the corners (see **Clear Liquid Glass** and **Liquid Glass Edges** under v1.8.0). `guiglass.blur` brings the frosted look back
 * 🫧 The Android touch buttons are now liquid glass, like the rest of the GUI: they blur what's behind them, squash and wobble when pressed, and turn white while they're on
 * 🪟 Online play, the lobby, the options menu, utils and the Course Maker's tool descriptions sit on liquid glass windows instead of see-through black boxes
 * 🧊 With `noliquidglass` (or **Reduce transparency**), panes are drawn at 150 of 255 opacity instead of fully opaque
@@ -402,6 +403,38 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 # Changelog
 
 All notable releases and updates to **Legendary Edition** are documented here.
+
+## v1.8.0
+
+### ✨ Improvements
+
+#### 🔍 Clear Liquid Glass
+
+The liquid glass no longer blurs what's behind it. It's shaded like real glass instead: you see the game or menu through it sharp, bent by a curved edge and lit from the top left. Before, everything behind a panel was frosted (`guiglass.blur` was 2).
+
+* **Clear middle:** the middle of a panel shows the backdrop as it is, with the fill colour laid over it (0.5 by default, up from 0.42, so text on a busy backdrop stays readable). The colours are a little less boosted than before (1.15 times, down from 1.35), since a sharp picture is already crisp.
+* **Light on the glass:** a soft window reflection streaks in from the top left and a fainter bounce sits at the bottom right. Both run along the panel's diagonal and scale with its size, so every panel gets the same look. The glass is a little darker towards the bottom, as if it were thicker there.
+* **Rounder edge:** the bent edge is wider, 0.4 of a small panel's shorter side and at most 8 game pixels (before, 0.35 and 6), and bends the backdrop further (`guiglass.refraction` is 2.4, up from 1.6). The band just inside the rim is a little darker, the corners most, the way a thick edge throws light away, and a glow runs along the inside of the edge.
+* **Pause menu:** the blur over the whole screen behind the pause menu stays. It has its own setting now, `guiglass.backblur` (2).
+* **Faster:** with no blur, a panel only copies the frame once and reads it. The two blur passes are skipped.
+* **Frosted glass:** set `guiglass.blur` to 1 or more to get the blur back behind every panel. It also works with the edge bend, the colour split and the new lighting.
+
+#### 🌈 Liquid Glass Edges
+
+The glass bends and splits what's behind it along its sides and corners, so it looks more like a thick piece of real glass. The colour split uses the same idea as the separator shader (`shaders/seperator.frag`): the red channel is read a little one way, the blue channel a little the other way, and green stays put.
+
+* **Sides:** the red and blue reads move across the edge, 2 game pixels each way at the very edge (`guiglass.separation`, the same 2 pixels as the separator shader). On the left and right sides that's sideways, exactly like the separator shader. On the top and bottom it's up and down. The split fades out towards the inside, over the same band the lens bends in, so the middle of a panel stays clean.
+* **Corners:** the split fans out around the curve, and the corners bend the backdrop 1.6 times as far as the sides (and glow a bit more along the inside of the edge), the way a lens bends more where the glass curves in two directions. The sides run into the corners smoothly, starting half a corner radius before the curve. Circle buttons, like the Android **A** and **B**, are all corner.
+* The split is now worked out for the whole edge band. Before, it only drew in the outer half of the bend, and it moved the colours by less than a pixel of the blurred backdrop, so it was close to invisible.
+* It costs 2 extra reads per pixel, only along the edge band (8 game pixels wide at most). The middle of a panel costs what it did before.
+* The Android touch buttons get both changes too, in the size of the game's own picture (they read the game's canvas, a fraction of the window's size).
+* **Reduce transparency** (accessibility) and the `noliquidglass` nitpick still turn the glass into plain panes, so they have no bend, no split and no shading, the same as before.
+
+For anyone working with the GUI code:
+
+* `guiglass.blur` is now 0 by default (clear glass). New settings `guiglass.backblur` (2, the blur `guiglass.blurbehind` draws over a whole canvas) and `guiglass.separation` (2, the colour split at the edge, in game pixels, 0 turns it off). `guiglass.separation` and `guiglass.refraction` are scaled the same way, so with `guiglass.readfrom` they're in pixels of the canvas being read.
+* The glass shader's seventh setting, `u[6]`, also holds the split in its third value (`u[6].z`, in target pixels). Its first two values are still the uv offset of the backdrop copy.
+* In the shader, `corner` is 0 along a straight side and 1 in a corner's curve, and `cornerboost` (1 to 1.6) scales the bend, the split, the edge shading and the inner glow with it. `bodylight()` is the reflection and thickness shading.
 
 ## v1.7.1 (Sonic update)
 

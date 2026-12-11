@@ -14,11 +14,15 @@ guiglass = {}
 guiglass.enabled = true      --false: plain tinted panes, no backdrop blur
 guiglass.quality = "full"    --"full": the backdrop is blurred again every frame
                              --"flat": no backdrop blur at all, tinted panes
-guiglass.blur = 2            --blur radius (sigma), in game pixels (lower: clearer glass)
+guiglass.blur = 0            --frosting: blur radius (sigma) behind a glass panel, in game pixels. 0 (the default) is clear glass,
+                             --shaded instead of blurred: the backdrop is bent by the lens and lit. Raise it for frosted glass
+guiglass.backblur = 2        --the blur guiglass.blurbehind puts over a whole canvas (the pause menu's background), in game pixels
 guiglass.downsample = nil    --the backdrop is blurred at 1/downsample size. nil: at the game's own resolution
                              --(1/scale), so it costs the same however big the window is
-guiglass.refraction = 1.6    --how far the edges bend the backdrop, in game pixels
-guiglass.tintstrength = 0.42 --how much of the element's fill colour is laid over the blurred backdrop
+guiglass.refraction = 2.4    --how far the edges bend the backdrop, in game pixels
+guiglass.separation = 2      --the separator shader's colour split along the sides and corners, in game pixels: red is read this far
+                             --out of line, blue this far the other way, green on the line (0: off)
+guiglass.tintstrength = 0.5  --how much of the element's fill colour is laid over the blurred backdrop
 guiglass.clarity = 0.6       --scales the tint of every element except bases (the editor's background pane): lower is clearer
 guiglass.shine = 1           --how strongly the curved edge catches the light (0: off)
 --Reduce transparency (accessibility, which starts as the noliquidglass nitpick and sets NoLiquidGlass) turns every
@@ -83,7 +87,8 @@ extern Image backdrop;
 //u[4]: margin (the mesh reaches this far around the element, for the shadow), radius, aa (local pixels per target
 //      pixel, for smooth edges), refraction (target pixels)
 //u[5]: bezel (how far in from the edge the lens bends), shadow, opacity without a backdrop, has a backdrop (0/1)
-//u[6]: uv offset of the blurred copy (xy), for a backdrop drawn moved on the target (see guiglass.readfrom)
+//u[6]: uv offset of the blurred copy (xy), for a backdrop drawn moved on the target (see guiglass.readfrom), the
+//      separator split (target pixels)
 extern vec4 u[7];
 extern float shine;
 
@@ -91,6 +96,18 @@ float sdbox(vec2 p, vec2 b, float r)
 {
 	vec2 q = abs(p) - b + r;
 	return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+//Light on the body of the glass, whatever is behind it: a soft window reflection streaking in from the top left and a
+//fainter bounce at the bottom right (p is the position from the centre, hb half the size). Both run along the panel's
+//diagonal, scaled by its own size, so every panel gets the same look
+vec3 bodylight(vec2 p, vec2 hb, vec2 size)
+{
+	float s = dot(p/hb, vec2(0.7071, 0.7071));
+	float streak = exp(-pow((s + 0.95)*2.3, 2.0))*0.075 + exp(-pow((s - 0.95)*2.6, 2.0))*0.03;
+	//a little darker toward the bottom, like the glass is thicker there
+	float thick = (p.y/max(size.y, 1.0))*0.07;
+	return vec3(streak - thick);
 }
 
 vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc)
@@ -116,7 +133,7 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc)
 	vec4 tint = u[2];
 	float sheen = 0.07*(1.0 - clamp((p.y + hb.y)/max(size.y, 1.0), 0.0, 1.0));
 
-	//the middle, past the bent edge: just the blurred backdrop, tinted (most of a big panel's pixels)
+	//the middle, past the bent edge: just the backdrop, tinted and lit (most of a big panel's pixels)
 	if (depth > bezel) {
 		vec4 sg = vec4(0.0);
 		if (u[5].w > 0.0) {
@@ -125,8 +142,8 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc)
 		float bda = sg.a*u[5].w;
 		vec3 bd = sg.rgb/max(sg.a, 0.002);
 		float lum = dot(bd, vec3(0.299, 0.587, 0.114));
-		bd = clamp(mix(vec3(lum), bd, 1.35), 0.0, 1.0);
-		vec3 col = mix(tint.rgb, mix(bd, tint.rgb, tint.a), bda) + vec3(sheen);
+		bd = clamp(mix(vec3(lum), bd, 1.15), 0.0, 1.0);
+		vec3 col = mix(tint.rgb, mix(bd, tint.rgb, tint.a), bda) + vec3(sheen) + bodylight(p, hb, size);
 		float a = mix(u[5].z, 1.0, bda);
 		return vec4(clamp(col, 0.0, 1.0), a*inside)*color;
 	}
@@ -150,33 +167,50 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc)
 		n = vec2(0.0, sp.y);
 	}
 
-	float lens = 1.0 - smoothstep(0.0, bezel, depth);
-	lens = lens*lens;
+	float edge = 1.0 - smoothstep(0.0, bezel, depth);
+	float lens = edge*edge;
 
-	//blurred backdrop, bent at the edges (with a little colour split there)
-	vec2 off = -n*lens*u[4].w;
+	//the corners bend and split more than the sides: how far into a corner's arc this is (0 along a straight side,
+	//1 right in the corner), starting half a radius before the arc so the sides run into it smoothly
+	float corner = clamp(1.0 + min(q.x, q.y)/max(r*0.5, 0.001), 0.0, 1.0);
+	corner = corner*corner*(3.0 - 2.0*corner);
+	float cornerboost = 1.0 + 0.6*corner;
+
+	//blurred backdrop, bent at the edges
+	vec2 off = -n*lens*cornerboost*u[4].w;
+	vec2 base = (sc + off)*u[0].xy + u[6].xy;
 	vec4 sg = vec4(0.0);
+	vec3 bd = vec3(0.0);
 	if (u[5].w > 0.0) {
-		sg = Texel(backdrop, clamp((sc + off)*u[0].xy + u[6].xy, u[1].xy, u[1].zw));
-	}
-	vec3 bd = sg.rgb;
-	//the split moves the red and blue reads under half a pixel of the blurred copy, so it only shows where the lens
-	//is strong (the outer half of the bezel)
-	if (lens > 0.25 && u[5].w > 0.0) {
-		bd.r = Texel(backdrop, clamp((sc + off*1.25)*u[0].xy + u[6].xy, u[1].xy, u[1].zw)).r;
-		bd.b = Texel(backdrop, clamp((sc + off*0.75)*u[0].xy + u[6].xy, u[1].xy, u[1].zw)).b;
+		sg = Texel(backdrop, clamp(base, u[1].xy, u[1].zw));
+		bd = sg.rgb;
+		//the separator shader (seperator.frag) around the sides and corners: red is read one way off the bent
+		//backdrop, blue the other way, green stays. Here the way is across the edge (n), so on the left and right
+		//sides it's sideways, like the shader's, on the top and bottom it's up and down, and it fans out around
+		//the corners. It follows the edge's falloff but a wider one than the bend (edge, not lens), so the fringe
+		//is a band along the edge, and is stronger in the corners
+		float split = edge*cornerboost*u[6].z;
+		if (split > 0.01) {
+			vec2 so = n*split*u[0].xy;
+			vec4 sr = Texel(backdrop, clamp(base + so, u[1].xy, u[1].zw));
+			vec4 sb = Texel(backdrop, clamp(base - so, u[1].xy, u[1].zw));
+			bd.r = sr.r*sg.a/max(sr.a, 0.002);
+			bd.b = sb.b*sg.a/max(sb.a, 0.002);
+		}
 	}
 	float bda = sg.a*u[5].w;
 	bd = bd/max(sg.a, 0.002);
 	float lum = dot(bd, vec3(0.299, 0.587, 0.114));
-	bd = clamp(mix(vec3(lum), bd, 1.35), 0.0, 1.0);
+	bd = clamp(mix(vec3(lum), bd, 1.15), 0.0, 1.0);
 
 	vec3 col = mix(tint.rgb, mix(bd, tint.rgb, tint.a), bda);
 	float a = mix(u[5].z, 1.0, bda);
 
-	//sheen from the top, glow along the inside of the edge
-	col += vec3(sheen);
-	col += vec3(0.08)*lens;
+	//the bent edge of real glass throws light away from the eye, so the band just inside the rim is a little darker,
+	//the corners most. Then the body's light, the sheen from the top and the glow along the inside of the edge
+	col *= 1.0 - 0.15*lens*cornerboost;
+	col += vec3(sheen) + bodylight(p, hb, size);
+	col += vec3(0.10)*pow(edge, 4.0)*cornerboost;
 
 	//specular rim, lit from the top left, a softer bounce on the bottom right
 	vec4 rim = u[3];
@@ -419,12 +453,13 @@ local function backdropsource(canvas)
 end
 
 --the blurred copy of src for a panel drawn on it, or nil
-local function getbackdrop(src)
+local function getbackdrop(src, sigma)
+	sigma = sigma or guiglass.blur
 	local sw, sh = src:getDimensions()
 	local ds = guiglass.downsample or scale
 	local rw, rh = math.ceil(sw/ds), math.ceil(sh/ds)
 	local bd = backdrops[src]
-	if bd and bd.ds == ds and bd.w == rw and bd.h == rh and bd.frame == frame then
+	if bd and bd.ds == ds and bd.w == rw and bd.h == rh and bd.frame == frame and bd.sigma == sigma then
 		--already blurred this frame, before any glass went on it
 		return bd
 	end
@@ -452,20 +487,23 @@ local function getbackdrop(src)
 	love.graphics.setCanvas(bd.a)
 	love.graphics.draw(src, 0, 0, 0, rw/sw, rh/sh)
 
-	--blur it across, then down
+	--blur it across, then down (clear glass, with no blur, reads the sharp copy as it is)
 	bd.region = {0.5/rw, 0.5/rh, 1-0.5/rw, 1-0.5/rh}
-	send(blurshader, "region", bd.region)
-	send(blurshader, "sigma", guiglass.blur*scale/ds)
-	send(blurshader, "dir", {1/rw, 0})
-	love.graphics.setCanvas(bd.b)
-	love.graphics.setShader(blurshader)
-	love.graphics.draw(bd.a, 0, 0)
-	send(blurshader, "dir", {0, 1/rh})
-	love.graphics.setCanvas(bd.a)
-	love.graphics.draw(bd.b, 0, 0)
+	if sigma > 0.05 then
+		send(blurshader, "region", bd.region)
+		send(blurshader, "sigma", sigma*scale/ds)
+		send(blurshader, "dir", {1/rw, 0})
+		love.graphics.setCanvas(bd.b)
+		love.graphics.setShader(blurshader)
+		love.graphics.draw(bd.a, 0, 0)
+		send(blurshader, "dir", {0, 1/rh})
+		love.graphics.setCanvas(bd.a)
+		love.graphics.draw(bd.b, 0, 0)
+	end
 	love.graphics.pop()
 
 	bd.frame = frame
+	bd.sigma = sigma
 	bd.ds = ds
 	bd.scale = {1/sw, 1/sh} --uv per target pixel
 	return bd
@@ -493,7 +531,7 @@ function guiglass.blurbehind(alpha)
 	if bd then
 		bd.frame = -1 --blur what's there now, not a copy from earlier in the frame
 	end
-	bd = getbackdrop(src)
+	bd = getbackdrop(src, guiglass.backblur)
 	if not bd then
 		return false
 	end
@@ -513,7 +551,7 @@ end
 --Glass drawn straight on the window has nothing to read, since the window can't be read back. guiglass.readfrom lets it
 --read a canvas that's already been drawn on the window instead: src is that canvas, drawn at ox, oy (target pixels)
 --and scaled by kx, ky (target pixels per canvas pixel). Every panel until guiglass.readfrom() (with nothing) reads src's
---blur at the spot under it, and its edges bend by guiglass.refraction canvas pixels. The Android buttons use it to
+--blur at the spot under it, and its edges bend by guiglass.refraction and split by guiglass.separation canvas pixels. The Android buttons use it to
 --read the game's canvas, a fraction of the window's size, so the blur costs the same however big the screen is.
 --src is blurred again the first time a panel reads it after this, so the glass shows everything that's on it by now
 local readsrc --{canvas, kx, ky, ox, oy, fresh}, or nil
@@ -676,6 +714,7 @@ function guiglass.panel(x, y, w, h, r, o)
 	local backdrop
 	local uvscale, uvclamp, uvoffset = NOSCALE, NOCLAMP, NOSCALE
 	local refraction = guiglass.refraction*scale
+	local separation = guiglass.separation*scale
 	local src
 	if readsrc then
 		src = readsrc.canvas
@@ -709,6 +748,7 @@ function guiglass.panel(x, y, w, h, r, o)
 				readoffset[1], readoffset[2] = -readsrc.ox/(readsrc.kx*sw), -readsrc.oy/(readsrc.ky*sh)
 				uvscale, uvoffset = readscale, readoffset
 				refraction = guiglass.refraction*math.min(readsrc.kx, readsrc.ky)
+				separation = guiglass.separation*math.min(readsrc.kx, readsrc.ky)
 			end
 		end
 	end
@@ -733,11 +773,11 @@ function guiglass.panel(x, y, w, h, r, o)
 	setu(3, tr, tg, tb, tint)
 	setu(4, rr, rg, rb, rimstrength)
 	setu(5, margin, r or 0, aa, refraction)
-	--the bent edge: about a third of a small panel, but never more than 6 game pixels (a big panel bends at its edge,
+	--the bent edge: about 0.4 of a small panel, but never more than 8 game pixels (a big panel bends at its edge,
 	--and its middle is cheap to draw)
-	local bezel = math.min(math.max(3*scale, math.min(w, h)*0.35), math.min(w, h)*0.5, 6*scale)
+	local bezel = math.min(math.max(3*scale, math.min(w, h)*0.4), math.min(w, h)*0.5, 8*scale)
 	setu(6, bezel, shadowamount, glassalpha, hasbackdrop)
-	setu(7, uvoffset[1], uvoffset[2], 0, 0)
+	setu(7, uvoffset[1], uvoffset[2], separation, 0)
 	local shader = glassshader
 	local image = dummy
 	if backdrop then
