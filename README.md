@@ -57,7 +57,6 @@ The project covers a broad range of Mari0 AE systems, including:
 # What's New?
 
 * 🔍 Liquid glass is clear now: no blur, but shaded like real glass, with a lit curved edge that bends what's behind it, splits its colours along the sides and corners (the same red and blue offset as the separator shader, `seperator.frag`) and bends harder in the corners (see **Clear Liquid Glass** and **Liquid Glass Edges** under v1.8.0). `guiglass.blur` brings the frosted look back
-* 🫧 Liquid glass that touches other glass merges with it, like drops of water: panels within 1 pixel of each other (`guiglass.mergeradius`) become one shape with a smooth neck and no seam (see **Merging Glass** under v1.8.0)
 * 🫧 The Android touch buttons are now liquid glass, like the rest of the GUI: they blur what's behind them, squash and wobble when pressed, and turn white while they're on
 * 🪟 Online play, the lobby, the options menu, utils and the Course Maker's tool descriptions sit on liquid glass windows instead of see-through black boxes
 * 🧊 With `noliquidglass` (or **Reduce transparency**), panes are drawn at 150 of 255 opacity instead of fully opaque
@@ -436,24 +435,6 @@ For anyone working with the GUI code:
 * `guiglass.blur` is now 0 by default (clear glass). New settings `guiglass.backblur` (2, the blur `guiglass.blurbehind` draws over a whole canvas) and `guiglass.separation` (2, the colour split at the edge, in game pixels, 0 turns it off). `guiglass.separation` and `guiglass.refraction` are scaled the same way, so with `guiglass.readfrom` they're in pixels of the canvas being read.
 * The glass shader's seventh setting, `u[6]`, also holds the split in its third value (`u[6].z`, in target pixels). Its first two values are still the uv offset of the backdrop copy.
 * In the shader, `corner` is 0 along a straight side and 1 in a corner's curve, and `cornerboost` (1 to 1.6) scales the bend, the split, the edge shading and the inner glow with it. `bodylight()` is the reflection and thickness shading.
-
-#### 🫧 Merging Glass
-
-Glass that touches other glass is one piece of glass. Two buttons that touch, or come within 1 pixel of each other, join into one shape with a smooth neck between them, and the rim, the lens and the shadow run around the outside of the whole shape, like drops of water that run together. The seam between them disappears. This is the same idea as smoothly uniting two shapes' distance fields, so the joined shape is made of both rounded rectangles, and a glow, a light streak and a shadow cover it as one.
-
-* **What merges:** two panels merge when one's edge is within 1 game pixel of the other's (`guiglass.mergeradius`), with a stretch along the edge that they share, or when they overlap. Two corners that only just meet don't count. A panel merges with up to 3 others at once, so a row of touching buttons, or a T of them, becomes one shape.
-* **What doesn't:** windows and popups (`guiglass.window`, `guiglass.box`, the dropdown lists), panels that sit inside another panel (a button on a window, a slider's handle on its track) and pills (highlights and dividers) don't merge, so they still sit on top of what's under them. Neither do panels that are turned, only panels that stay upright merge. Plain panes (**Reduce transparency**, `noliquidglass`) never merge.
-* **The neck:** the join is smoothed over 2 game pixels (twice the merge radius), so a gap of up to 1 pixel closes. Round corners that meet leave their usual small notches at the ends of the seam.
-* **No seam:** where one panel's edge is covered by the other, there is no edge: no lens, no colour split, no rim and no shine, so the glass looks like one sheet. The edges that stay open keep all of them, and they carry on across the join. The light streak and the sheen are worked out for the whole joined shape, so they don't restart at the seam.
-* **While they move:** panels are drawn one at a time, so the first one drawn doesn't yet know about the second. Each panel also looks at where every panel was in the last frame. A button that appears next to another merges from its second frame on, and a button that moves away stops merging the frame after it parts.
-* **Cost:** a panel with no neighbours costs what it did before. A merged one reads its neighbours' shapes in the shader, a few extra distance checks along its edge band.
-* **Colours:** each panel keeps its own tint and rim colour, and draws the part of the joined shape that's nearest to it, so two panels of different colours meet along their seam without blending.
-
-For anyone working with the GUI code:
-
-* New setting `guiglass.mergeradius` (1 by default), at the top of `guiglass.lua`: how many game pixels apart two panels can be and still merge. `0` turns merging off.
-* New option `nomerge = true` for `guiglass.panel`: the panel never merges. `guiglass.box` and `guiglass.window` set it, and so do the three popup panels in `gui.lua` (`guielement.drawdroppanel` and the dropdown lists). `nobackdrop` panels and `base` panels never merge either.
-* The glass shader's eighth setting, `mg`, holds the neighbours: its first value is the count, then each neighbour's centre, half size and radius from the panel's own centre, then the group's bounding box. `guiglass.panel` fills it and sends it only while a panel merges.
 
 ## v1.7.1 (Sonic update)
 
