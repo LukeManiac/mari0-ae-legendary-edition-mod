@@ -629,7 +629,7 @@ function guielement.drawdroppanel(owner, open, x, y, w, h, rows, o)
 	love.graphics.translate(-pcx, -y*scale)
 
 	local grey = lerp(127, 255, o.highlight or 0)
-	guiglass.panel(x*scale, y*scale, w*scale, h*scale, math.min(11*scale*0.32, h*scale/2), {rim = {grey, grey, grey}, rimstrength = 0.6, alpha = palpha, tintstrength = 0.5})
+	guiglass.panel(x*scale, y*scale, w*scale, h*scale, math.min(11*scale*0.32, h*scale/2), {rim = {grey, grey, grey}, rimstrength = 0.6, alpha = palpha, tintstrength = 0.5, nomerge = true})
 
 	for i, row in ipairs(rows) do
 		local rsx, rsy, ralpha = drop_rowscale(owner, open, i-1, #rows)
@@ -906,7 +906,7 @@ function guielement:draw(a, offx, offy)
 				love.graphics.translate(-pcx, -pivoty*scale)
 
 				local pr = math.min(headh*scale*0.32, panelh*scale/2)
-				guiglass.panel(self.x*scale, panely*scale, fullw*scale, panelh*scale, pr, {rim = {bordergrey, bordergrey, bordergrey}, rimstrength = 0.6, alpha = panelalpha, tintstrength = 0.5})
+				guiglass.panel(self.x*scale, panely*scale, fullw*scale, panelh*scale, pr, {rim = {bordergrey, bordergrey, bordergrey}, rimstrength = 0.6, alpha = panelalpha, tintstrength = 0.5, nomerge = true})
 
 				--a long list repeats the header at its top
 				if self.cutoff then
@@ -1015,7 +1015,7 @@ function guielement:draw(a, offx, offy)
 			love.graphics.translate(-self.x*scale, -pivoty*scale)
 
 			local r = 11*scale*0.32
-			guiglass.panel(self.x*scale, top*scale, w*scale, (bottom-top)*scale, r, {rim = {255, 255, 255}, rimstrength = 0.6, alpha = alpha, tintstrength = 0.5})
+			guiglass.panel(self.x*scale, top*scale, w*scale, (bottom-top)*scale, r, {rim = {255, 255, 255}, rimstrength = 0.6, alpha = alpha, tintstrength = 0.5, nomerge = true})
 
 			--title
 			--a centred menu (centerentries) draws its title and options in the middle of their rows

@@ -8,6 +8,10 @@
 --copies that canvas at a third of its size and blurs it in two passes. Every panel after it reads the same copy by
 --screen position, unless something it covers was drawn as glass since the copy was made, then the copy is made again.
 --When nothing can be read (drawing straight to the window) the glass falls back to a tinted pane.
+--
+--Glass that touches other glass merges with it (guiglass.mergeradius): each panel is drawn as the smooth union of its own
+--shape and its neighbours', so two buttons that touch are one piece of glass with no seam between them. Panels are drawn
+--one at a time, so a panel learns about the ones still to come from where every panel was in the last frame.
 
 guiglass = {}
 
@@ -20,6 +24,9 @@ guiglass.backblur = 2        --the blur guiglass.blurbehind puts over a whole ca
 guiglass.downsample = nil    --the backdrop is blurred at 1/downsample size. nil: at the game's own resolution
                              --(1/scale), so it costs the same however big the window is
 guiglass.refraction = 2.4    --how far the edges bend the backdrop, in game pixels
+guiglass.mergeradius = 1     --glass that touches other glass, or comes within this many game pixels of it, merges with it into one
+                             --shape with a smooth neck, and the seam between them disappears (0: off). Windows, popups and
+                             --anything that sits inside another panel don't merge (see guiglass.panel's nomerge)
 guiglass.separation = 2      --the separator shader's colour split along the sides and corners, in game pixels: red is read this far
                              --out of line, blue this far the other way, green on the line (0: off)
 guiglass.tintstrength = 0.5  --how much of the element's fill colour is laid over the blurred backdrop
@@ -91,11 +98,47 @@ extern Image backdrop;
 //      separator split (target pixels)
 extern vec4 u[7];
 extern float shine;
+//Merging (see guiglass.mergeradius): glass that touches other glass is one shape with it.
+//mg[0]: how many neighbours (0: on its own), smoothing, ownership margin (local pixels)
+//mg[1+2i]: neighbour i's centre (xy) and half size (zw), from this element's centre   mg[2+2i].x: its radius
+//mg[7]: the whole group's bounding box (centre xy, half size zw), from this element's centre, for the light
+extern vec4 mg[8];
 
 float sdbox(vec2 p, vec2 b, float r)
 {
 	vec2 q = abs(p) - b + r;
 	return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+//smooth minimum: the union of two shapes with a smooth neck where they meet (k wide)
+float smin(float a, float b, float k)
+{
+	float h = max(k - abs(a - b), 0.0)/k;
+	return min(a, b) - h*h*k*0.25;
+}
+
+//how far p is from the nearest neighbour's shape
+float othersdf(vec2 p)
+{
+	float d = 1.0e4;
+	for (int i = 0; i < 3; i++) {
+		if (float(i) < mg[0].x) {
+			d = min(d, sdbox(p - mg[1 + 2*i].xy, mg[1 + 2*i].zw, mg[2 + 2*i].x));
+		}
+	}
+	return d;
+}
+
+//the shape's distance field: its own box, or, with neighbours, united with theirs
+float shapesdf(vec2 p, vec2 hb, float r)
+{
+	float d = sdbox(p, hb, r);
+	for (int i = 0; i < 3; i++) {
+		if (float(i) < mg[0].x) {
+			d = smin(d, sdbox(p - mg[1 + 2*i].xy, mg[1 + 2*i].zw, mg[2 + 2*i].x), mg[0].y);
+		}
+	}
+	return d;
 }
 
 //Light on the body of the glass, whatever is behind it: a soft window reflection streaking in from the top left and a
@@ -120,18 +163,46 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc)
 	float r = min(u[4].y, min(hb.x, hb.y));
 	vec2 q = abs(p) - hb + r;
 	float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+
+	//merged with neighbours: this element only draws what it's nearest to (the neighbours draw the rest), and the
+	//shape, its edge and its light are the whole group's
+	bool merged = mg[0].x > 0.5;
+	vec2 gp = p;
+	vec2 ghb = hb;
+	vec2 gsize = size;
+	if (merged) {
+		if (d > othersdf(p) + mg[0].z) {
+			return vec4(0.0);
+		}
+		d = shapesdf(p, hb, r);
+		gp = p - mg[7].xy;
+		ghb = mg[7].zw;
+		gsize = ghb*2.0;
+	}
 	float inside = clamp(0.5 - d/aa, 0.0, 1.0);
 
 	//outside the shape there's only the soft shadow
 	if (inside <= 0.0) {
-		float ds = sdbox(p - vec2(0.0, margin*0.3), hb, r);
+		float ds = shapesdf(p - vec2(0.0, margin*0.3), hb, r);
 		return vec4(0.0, 0.0, 0.0, u[5].y*exp(-max(ds, 0.0)/max(margin*0.4, 0.001)))*color;
 	}
 
 	float depth = max(-d, 0.0);
 	float bezel = u[5].x;
 	vec4 tint = u[2];
-	float sheen = 0.07*(1.0 - clamp((p.y + hb.y)/max(size.y, 1.0), 0.0, 1.0));
+	float sheen = 0.07*(1.0 - clamp((gp.y + ghb.y)/max(gsize.y, 1.0), 0.0, 1.0));
+
+	//where the nearest edge is covered by a neighbour (the seam between two merged panels) there's no edge: no lens, no
+	//rim. The edge's direction is the field's slope, and the edge is covered when just past it is inside the group
+	vec2 nm = vec2(0.0, -1.0);
+	if (merged && depth < bezel) {
+		vec2 h = vec2(aa*0.75, 0.0);
+		vec2 g = vec2(shapesdf(p + h, hb, r) - shapesdf(p - h, hb, r), shapesdf(p + h.yx, hb, r) - shapesdf(p - h.yx, hb, r));
+		nm = g/max(length(g), 0.0001);
+		vec2 past = p - nm*d + nm*(mg[0].y*0.5 + aa);
+		float open = smoothstep(-0.5*aa, aa, shapesdf(past, hb, r));
+		depth = mix(bezel*1.01, depth, open);
+	}
 
 	//the middle, past the bent edge: just the backdrop, tinted and lit (most of a big panel's pixels)
 	if (depth > bezel) {
@@ -143,7 +214,7 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc)
 		vec3 bd = sg.rgb/max(sg.a, 0.002);
 		float lum = dot(bd, vec3(0.299, 0.587, 0.114));
 		bd = clamp(mix(vec3(lum), bd, 1.15), 0.0, 1.0);
-		vec3 col = mix(tint.rgb, mix(bd, tint.rgb, tint.a), bda) + vec3(sheen) + bodylight(p, hb, size);
+		vec3 col = mix(tint.rgb, mix(bd, tint.rgb, tint.a), bda) + vec3(sheen) + bodylight(gp, ghb, gsize);
 		float a = mix(u[5].z, 1.0, bda);
 		return vec4(clamp(col, 0.0, 1.0), a*inside)*color;
 	}
@@ -152,14 +223,16 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc)
 	//(only on the antialiased rim: everywhere else inside is 1, so it would be multiplied away)
 	float sh = 0.0;
 	if (inside < 1.0) {
-		float ds = sdbox(p - vec2(0.0, margin*0.3), hb, r);
+		float ds = shapesdf(p - vec2(0.0, margin*0.3), hb, r);
 		sh = u[5].y*exp(-max(ds, 0.0)/max(margin*0.4, 0.001))*(1.0 - inside);
 	}
 
 	//the edge's direction, straight from the shape
 	vec2 sp = sign(p);
 	vec2 n;
-	if (q.x > 0.0 && q.y > 0.0) {
+	if (merged) {
+		n = nm;
+	} else if (q.x > 0.0 && q.y > 0.0) {
 		n = normalize(q)*sp;
 	} else if (q.x > q.y) {
 		n = vec2(sp.x, 0.0);
@@ -209,7 +282,7 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc)
 	//the bent edge of real glass throws light away from the eye, so the band just inside the rim is a little darker,
 	//the corners most. Then the body's light, the sheen from the top and the glow along the inside of the edge
 	col *= 1.0 - 0.15*lens*cornerboost;
-	col += vec3(sheen) + bodylight(p, hb, size);
+	col += vec3(sheen) + bodylight(gp, ghb, gsize);
 	col += vec3(0.10)*pow(edge, 4.0)*cornerboost;
 
 	//specular rim, lit from the top left, a softer bounce on the bottom right
@@ -316,8 +389,17 @@ guiglass.debug = false --true: shows the glass state in the top left corner
 local dbg = {with = 0, without = 0, nosrc = 0, src = "-"}
 local dbgshown = {}
 
+--Where each mergeable panel was drawn (target pixels, axis aligned), this frame and the last, for merging (see
+--guiglass.mergeradius). A panel merges with the ones it touches from both lists: the ones already drawn this frame, and
+--the ones from the last frame that this frame hasn't drawn yet
+local curshapes, prevshapes = {}, {} --{canvas, x0, y0, x1, y1, r}
+local ncur, nprev = 0, 0
+local MAXMERGE = 3 --neighbours one panel merges with (the shader's loops)
+
 local present = love.graphics.present
 function love.graphics.present(...)
+	curshapes, prevshapes = prevshapes, curshapes
+	nprev, ncur = ncur, 0
 	if guiglass.debug then
 		dbgshown.text = string.format("glass: %s  backdrop %d  none %d  nosrc %d  src %s  wantscanvas %s",
 			guiglass.mode(), dbg.with, dbg.without, dbg.nosrc, dbg.src, tostring(guiglass.wantscanvas()))
@@ -450,6 +532,85 @@ local function backdropsource(canvas)
 		depth = depth + 1
 	end
 	return canvas
+end
+
+--how much of two rectangles is shared, 0 to 1 (1: the same rectangle)
+local function overlapratio(a, b)
+	local ix = math.min(a.x1, b.x1) - math.max(a.x0, b.x0)
+	local iy = math.min(a.y1, b.y1) - math.max(a.y0, b.y0)
+	if ix <= 0 or iy <= 0 then
+		return 0
+	end
+	local inter = ix*iy
+	return inter/math.max((a.x1-a.x0)*(a.y1-a.y0) + (b.x1-b.x0)*(b.y1-b.y0) - inter, 0.000001)
+end
+
+--whether a holds b, give or take mr (a button on a window isn't part of it)
+local function holds(a, b, mr)
+	return a.x0 - mr <= b.x0 and a.y0 - mr <= b.y0 and a.x1 + mr >= b.x1 and a.y1 + mr >= b.y1
+end
+
+--whether a and b touch: one's edge is within mr of the other's, with a stretch along it that they share (two corners
+--that only just meet don't count), or they overlap. Gives how far apart they are (0: touching or overlapping)
+local function touching(a, b, mr)
+	local gx = math.max(a.x0 - b.x1, b.x0 - a.x1)
+	local gy = math.max(a.y0 - b.y1, b.y0 - a.y1)
+	if gx > mr or gy > mr then
+		return nil
+	end
+	local sharedx = math.min(a.x1, b.x1) - math.max(a.x0, b.x0)
+	local sharedy = math.min(a.y1, b.y1) - math.max(a.y0, b.y0)
+	local need = math.max(2*mr, 2)
+	if (gx <= mr and sharedy >= need) or (gy <= mr and sharedx >= need) then
+		return math.max(gx, gy, 0)
+	end
+	return nil
+end
+
+local mergeself = {canvas = false, x0 = 0, y0 = 0, x1 = 0, y1 = 0, r = 0}
+local neighbours, neighbourgaps = {}, {}
+local nneighbours = 0
+local mg = {{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}}
+local mgactive = false --whether the shader has neighbours now
+
+--finds what mergeself touches (up to MAXMERGE, nearest first): neighbours[1..nneighbours]
+local function findneighbours(mr)
+	nneighbours = 0
+	local target = mergeself.canvas
+	for pass = 1, 2 do
+		local list, n = curshapes, ncur
+		if pass == 2 then
+			list, n = prevshapes, nprev
+		end
+		for i = 1, n do
+			local e = list[i]
+			--(the cheap test first: nearly every panel is nowhere near)
+			local gap = e.canvas == target and touching(mergeself, e, mr)
+			if gap and overlapratio(mergeself, e) < 0.8 and not holds(mergeself, e, mr) and not holds(e, mergeself, mr) then
+				--a panel from the last frame that's drawn already this frame is the one in curshapes, not this one
+				local drawn = false
+				if pass == 2 then
+					for j = 1, ncur do
+						if curshapes[j].canvas == target and overlapratio(curshapes[j], e) >= 0.8 then
+							drawn = true
+							break
+						end
+					end
+				end
+				if not drawn then
+					local k = nneighbours + 1
+					while k > 1 and neighbourgaps[k-1] > gap do
+						neighbours[k], neighbourgaps[k] = neighbours[k-1], neighbourgaps[k-1]
+						k = k - 1
+					end
+					if k <= MAXMERGE then
+						neighbours[k], neighbourgaps[k] = e, gap
+						nneighbours = math.min(nneighbours + 1, MAXMERGE)
+					end
+				end
+			end
+		end
+	end
 end
 
 --the blurred copy of src for a panel drawn on it, or nil
@@ -617,6 +778,7 @@ end
 --	nobackdrop = true      just a tinted pane: cheaper, for things inside another panel (highlights, pills)
 --	glassalpha = 0-1       opacity of the pane where there is no backdrop to read
 --	solid = true           the tint is shown as it is, not made clearer by guiglass.clarity (colour swatches)
+--	nomerge = true         never merges with other glass (popups, windows: they sit on top of what's under them)
 --	base = true            other glass sits on it (a slider's track). Kept for the callers; every panel reads the
 --	                       blur from before any glass now, so it changes nothing
 function guiglass.panel(x, y, w, h, r, o)
@@ -761,6 +923,58 @@ function guiglass.panel(x, y, w, h, r, o)
 		else
 			dbg.without = dbg.without + 1
 		end
+	end
+
+	--merging: what this panel touches (an axis aligned panel only, and not a pill, a base, a popup or window)
+	local sxl, syl = ux-ox, vy-oy --target pixels per local pixel
+	local merged = false
+	if guiglass.mergeradius > 0 and not nobackdrop and not o.base and not o.nomerge and sxl > 0.001 and syl > 0.001
+	and math.abs(uy-oy) < 0.001 and math.abs(vx-ox) < 0.001 then
+		local mr = guiglass.mergeradius*(readsrc and math.min(readsrc.kx, readsrc.ky) or scale)
+		local rx0, ry0 = love.graphics.transformPoint(x, y)
+		local rx1, ry1 = love.graphics.transformPoint(x+w, y+h)
+		mergeself.canvas = love.graphics.getCanvas() or false
+		mergeself.x0, mergeself.y0 = math.min(rx0, rx1), math.min(ry0, ry1)
+		mergeself.x1, mergeself.y1 = math.max(rx0, rx1), math.max(ry0, ry1)
+		mergeself.r = (r or 0)*unit
+		findneighbours(mr)
+		if nneighbours > 0 then
+			merged = true
+			local cxl, cyl = x + w/2, y + h/2 --this panel's centre, local
+			local minx, miny, maxx, maxy = mergeself.x0, mergeself.y0, mergeself.x1, mergeself.y1
+			mg[1][1], mg[1][2], mg[1][3], mg[1][4] = nneighbours, 2*mr*aa, aa, 0
+			for i = 1, nneighbours do
+				local e = neighbours[i]
+				local hx, hy = (e.x1-e.x0)*0.5/sxl, (e.y1-e.y0)*0.5/syl
+				local a, b = mg[2*i], mg[2*i+1]
+				a[1], a[2] = ((e.x0+e.x1)*0.5 - ox)/sxl - cxl, ((e.y0+e.y1)*0.5 - oy)/syl - cyl
+				a[3], a[4] = hx, hy
+				b[1] = math.min(e.r*2/(sxl+syl), hx, hy)
+				minx, miny = math.min(minx, e.x0), math.min(miny, e.y0)
+				maxx, maxy = math.max(maxx, e.x1), math.max(maxy, e.y1)
+			end
+			local bb = mg[8]
+			bb[1], bb[2] = ((minx+maxx)*0.5 - ox)/sxl - cxl, ((miny+maxy)*0.5 - oy)/syl - cyl
+			bb[3], bb[4] = (maxx-minx)*0.5/sxl, (maxy-miny)*0.5/syl
+			--the mesh reaches far enough past this panel to draw the neck
+			margin = math.max(margin, (2*mr + 2)*aa)
+		end
+		--where this panel is, for the ones drawn after it (and next frame, for the ones drawn before it)
+		ncur = ncur + 1
+		local e = curshapes[ncur]
+		if not e then
+			e = {}
+			curshapes[ncur] = e
+		end
+		e.canvas = mergeself.canvas
+		e.x0, e.y0, e.x1, e.y1, e.r = mergeself.x0, mergeself.y0, mergeself.x1, mergeself.y1, mergeself.r
+	end
+	if merged or mgactive then
+		if not merged then
+			mg[1][1] = 0
+		end
+		glassshader:send("mg", mg[1], mg[2], mg[3], mg[4], mg[5], mg[6], mg[7], mg[8])
+		mgactive = merged
 	end
 
 	--every setting goes in one send (u in the shader), with its tables reused
@@ -1020,6 +1234,7 @@ function guiglass.box(x, y, w, h, r, alpha, o)
 		tintstrength = o.tintstrength or 0.55,
 		alpha = alpha or 1,
 		shadow = 0.35,
+		nomerge = true,
 	})
 end
 
