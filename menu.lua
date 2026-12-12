@@ -3683,10 +3683,9 @@ local function mappackmenu_drawpages()
 		properprint("no. " .. DCcompleted, 25*scale, 33*scale)
 		love.graphics.setColor(30, 30, 30, 150)
 		properprint("v." .. DCversion, (21+mappackhorscrollrange-5-(#("v." .. DCversion)*8))*scale, 33*scale)
-		love.graphics.setColor(0, 0, 0, 150)
-		love.graphics.rectangle("fill", 24*scale, 45*scale, 212*scale, 80*scale)
-		love.graphics.rectangle("fill", 24*scale, 129*scale, (utf8.len(TEXT["highscores"])*8+8)*scale, 13*scale)
-		love.graphics.rectangle("fill", 24*scale, 145*scale, 213*scale, 42*scale)
+		guiglass.window(24*scale, 45*scale, 212*scale, 80*scale)
+		guiglass.window(24*scale, 129*scale, (utf8.len(TEXT["highscores"])*8+8)*scale, 13*scale)
+		guiglass.window(24*scale, 145*scale, 213*scale, 42*scale)
 		love.graphics.setColor(160, 160, 160)
 		for i = 1, #DCchalobjectivet do
 			properprint(DCchalobjectivet[i], 106*scale, (75+((i-1)*10))*scale)
@@ -4150,16 +4149,13 @@ function menu_draw()
 		
 	elseif gamestate == "mappackmenu" then
 		--background
-		love.graphics.setColor(0, 0, 0, 100)
-		love.graphics.rectangle("fill", 21*scale, 16*scale, 218*scale, 200*scale)
+		guiglass.window(21*scale, 16*scale, 218*scale, 200*scale)
 		love.graphics.setColor(255, 255, 255, 255)
 		
 		--set scissor
 		love.graphics.setScissor(21*scale, 16*scale, 218*scale, 200*scale)
 		
 		if loadingonlinemappacks then
-			love.graphics.setColor(0, 0, 0, 200)
-			love.graphics.rectangle("fill", 21*scale, 16*scale, 218*scale, 200*scale)
 			love.graphics.setColor(255, 255, 255, 255)
 			properprint("a little patience..\ndownloading " .. currentdownload .. " of " .. downloadcount, 50*scale, 30*scale)
 			drawrectangle(50, 55, 152, 10)

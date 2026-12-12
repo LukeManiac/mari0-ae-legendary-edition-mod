@@ -417,7 +417,9 @@ local setcanvas = love.graphics.setCanvas
 function love.graphics.setCanvas(...)
 	local before = love.graphics.getCanvas()
 	local after = firstcanvas((...))
-	if after and after ~= before and not ownscratch[after] then
+	--switching back to the canvas before was entered from doesn't make before its parent
+	local returning = before and parentcanvas[before] == after
+	if after and after ~= before and not ownscratch[after] and not returning then
 		parentcanvas[after] = before
 	end
 	return setcanvas(...)

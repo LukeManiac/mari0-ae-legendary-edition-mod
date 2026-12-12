@@ -59,6 +59,7 @@ The project covers a broad range of Mari0 AE systems, including:
 * 🧭 The options menu's tab dropdown is now a row of icon buttons for **controls**, **skins**, **misc.**, **cheats** and **accessibility**, so any tab is one click away (see **Icon Tabs** under v1.8.0)
 * 🛠️ The level editor's tabs and subtabs are icon buttons too (see **Icon Tabs in the Editor** under v1.8.0)
 * 💧 Tab names and accessibility descriptions now pop up like drops of liquid glass, on real springs (see **Liquid Jelly Tooltips** under v1.8.0)
+* 🪟 The mappack menu sits on a liquid glass panel, like the other menus, in place of the see-through black boxes (see **Glass Mappack Menu** under v1.8.0)
 * 🔍 Liquid glass is clear now: no blur, but shaded like real glass, with a lit curved edge that bends what's behind it, splits its colours along the sides and corners (the same red and blue offset as the separator shader, `seperator.frag`) and bends harder in the corners (see **Clear Liquid Glass** and **Liquid Glass Edges** under v1.8.0). `guiglass.blur` brings the frosted look back
 * 🫧 The Android touch buttons are now liquid glass, like the rest of the GUI: they blur what's behind them, squash and wobble when pressed, and turn white while they're on
 * 🪟 Online play, the lobby, the options menu, utils and the Course Maker's tool descriptions sit on liquid glass windows instead of see-through black boxes
@@ -467,6 +468,14 @@ The names under the tab icons (in the options menu and the editor) and the acces
 For anyone working with the GUI code: `guiglass.popup(owner, key, stretch)` runs the springs and `guiglass.drawpopup(x, y, w, h, lines, sx, sy, alpha, anchor)` draws the box. The settings are `POPUP_OPEN_K`, `POPUP_OPEN_D`, `POPUP_CLOSE_K`, `POPUP_CLOSE_D` and `POPUP_KICK` in `guiglass.lua`.
 
 ### ✨ Improvements
+
+#### 🪟 Glass Mappack Menu
+
+The **local**, **dlc**, **daily challenge** and **minigames** pages now sit on a liquid glass panel, the same one the options menu uses. The lists are clipped to that panel's area.
+
+* The see-through black backing behind the pages is gone, and so is the extra one shown while DLC downloads.
+* On the daily challenge page, the challenge, **highscores** and score boxes are glass too.
+* Fixed: while a page slid across, glass on it could show the other page through itself.
 
 #### 🔍 Clear Liquid Glass
 
