@@ -422,10 +422,6 @@ Tracked objects now snap onto a track when the centre of their hitbox reaches th
 
 Sliders now glide to their new values when changed with the keyboard, including accessibility settings in the options and pause menus. Mouse dragging and typed values still apply straight away.
 
-#### 🖼️ Crash Screen Snapshot
-
-The crash screen now shows the last completed frame, with the black gradient drawn over the snapshot.
-
 #### 🎬 Intro Motion Graphics
 
 The intro texts now sit on top of 3D motion graphics, like an After Effects title background. A randomiser rolls one when the game boots, and it keeps moving for as long as the intro is up. It never changes into another one.

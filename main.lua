@@ -1309,9 +1309,6 @@ function love.update(dt)
 	end
 end
 
-local crashsnapshotdata
-local crashsnapshotpending = false
-
 function love.draw(donotupdate)
 	if resizable or android then
 		if letterboxfullscreen and (shaders.passes[1].on or shaders.passes[2].on) then
@@ -1379,14 +1376,6 @@ function love.draw(donotupdate)
 		memGraph:draw()
 		msperfGraph:draw()
 		drawGraph:draw()
-	end
-
-	if not crashsnapshotpending and love.graphics.captureScreenshot then
-		crashsnapshotpending = true
-		love.graphics.captureScreenshot(function(snapshot)
-			crashsnapshotdata = snapshot
-			crashsnapshotpending = false
-		end)
 	end
 end
 
@@ -3669,7 +3658,10 @@ function love.errorhandler(msg)
 			v:setVibration()
 		end
 	end
-	local screenshot = crashsnapshotdata and love.graphics.newImage(crashsnapshotdata) or false
+	local screenshot = false
+	if love.graphics.captureScreenshot then
+		love.graphics.captureScreenshot(function(s) screenshot = love.graphics.newImage(s) end)
+	end
 
     -- Load.
     if love.audio then love.audio.stop() end
