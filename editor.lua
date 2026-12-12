@@ -4777,6 +4777,7 @@ function createeditorsavedata(t) -- "testing", "menu", "changelevel"
 
 	editorsavedata["editorstate"] = editorstate
 	if PersistentEditorToolsLocal then
+		ensuremappackdirectory()
 		local data = JSON:encode_pretty(editorsavedata)
 		love.filesystem.write(mappackfolder .. "/" .. mappack .. "/editorsave.json", data)
 	end
@@ -4826,6 +4827,7 @@ function createnewanimation(name,dont_generate_gui)
 		name = "animation" .. i
 	end
 
+	ensuremappackdirectory()
 	love.filesystem.createDirectory(mappackfolder .. "/" .. mappack .. "/animations/")
 	love.filesystem.write(mappackfolder .. "/" .. mappack .. "/animations/" .. name .. ".json", JSON:encode_pretty(s))
 	animationcache_changed(mappackfolder .. "/" .. mappack .. "/animations/" .. name .. ".json")
@@ -4898,6 +4900,7 @@ function selectanimation(i, initial)
 end
 
 function saveanimation()
+	ensuremappackdirectory()
 	local out = {}
 	
 	local typelist = {"triggers", "conditions", "actions"}
@@ -7927,6 +7930,7 @@ function editor_filedropped(file)
 			if mousex > 151*scale and mousey > 146*scale and mousex < 203*scale and mousey < 198*scale then
 				local r, d = pcall(love.image.newImageData, file)
 				if r then
+					ensuremappackdirectory()
 					d:encode("png", mappackfolder .. "/" .. mappack .. "/icon.png")
 					editmappackicon = love.graphics.newImage(file)
 				end
@@ -8496,6 +8500,7 @@ function refreshcustomenemies()
 	notice.new("Refreshed enemy data", nil, 2)
 end
 function exportcustomimage(arg)
+	ensuremappackdirectory()
 	if customtabstate == "graphics" then
 		if not love.filesystem.getInfo( mappackfolder .. "/" .. mappack .. "/custom") then
 			love.filesystem.createDirectory( mappackfolder .. "/" .. mappack .. "/custom")
@@ -8662,6 +8667,7 @@ end
 function replacecustomimage(file)
 	local r, d = pcall(love.image.newImageData, file)
 	if r then
+		ensuremappackdirectory()
 		if customtabstate == "graphics" then
 			d:encode("png", mappackfolder .. "/" .. mappack .. "/custom/" .. currentcustomimage[3])
 			_G[currentcustomimage[2]] = love.graphics.newImage(file)
@@ -8886,8 +8892,7 @@ function savesettings()
 		s = s .. "disabletransition=t\n"
 	end
 	
-	love.filesystem.createDirectory( mappackfolder )
-	love.filesystem.createDirectory( mappackfolder .. "/" .. mappack )
+	ensuremappackdirectory()
 	
 	love.filesystem.write(mappackfolder .. "/" .. mappack .. "/settings.txt", s)
 	
@@ -8939,6 +8944,7 @@ function savemtobject(objecttable, name)
 	data = string.sub(data, 1, -2)
 	data = string.gsub(data, "mtobjsize", m .. " * " .. n)
 	data = data .. "\n"
+	ensuremappackdirectory()
 	love.filesystem.write(mappackfolder .. "/" .. mappack .. "/objects.txt", data)
 	mtjustsaved = true
 end
@@ -8964,6 +8970,7 @@ function changemtname(linenumber)
 			newdata = newdata .. multitileobjectnames[line] .. "=" .. s2[2] .. "\n"
 		end
 	end
+	ensuremappackdirectory()
 	love.filesystem.write(mappackfolder .. "/" .. mappack .. "/objects.txt", newdata)
 end
 
@@ -9279,6 +9286,7 @@ function levelrightclickmenuclick(i)
 		end
 	elseif i == 3 then --paste
 		if levelrightclickmenu.copy then
+			ensuremappackdirectory()
 			love.filesystem.write(mappackfolder .. "/" .. mappack .. "/" .. filename .. ".txt", levelrightclickmenu.copy)
 			levelrightclickmenu.copy = nil
 			collectgarbage()
@@ -9589,6 +9597,7 @@ function saveeditormetadata()
 	if NoEditorPreviews or not meta_data then
 		return false
 	end
+	ensuremappackdirectory()
 	love.filesystem.createDirectory(mappackfolder .. "/" .. mappack .. "/editor")
 	local w, h = 14, 13
 	if mariosublevel == 0 then

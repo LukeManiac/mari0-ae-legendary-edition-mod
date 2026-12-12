@@ -1,3 +1,20 @@
+function ensuremappackdirectory()
+	if not mappackfolder or not mappack then
+		error("Cannot save without an active mappack", 2)
+	end
+
+	local path = mappackfolder .. "/" .. mappack
+	if love.filesystem.getInfo(path, "directory") then
+		return true
+	end
+
+	local success, message = love.filesystem.createDirectory(path)
+	if not success then
+		error("Could not create mappack directory: " .. tostring(message), 2)
+	end
+	return true
+end
+
 function loadmappacksettings(suspended)
 	disabletransition = false
 	--local nitpick loading: the mappack's own nitpicks.json, over the global one
@@ -260,6 +277,7 @@ function savecustomtext()
 	end
 	s = s:sub(1, -2)
 	
+	ensuremappackdirectory()
 	love.filesystem.write(mappackfolder .. "/" .. mappack .. "/text.txt", s)
 	loadcustomtext()
 	notice.new("Saved custom text!", nil, 2)

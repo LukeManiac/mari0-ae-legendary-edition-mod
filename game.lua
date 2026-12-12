@@ -7915,8 +7915,7 @@ function savemap(filename)
 	
 	--tileset
 	
-	love.filesystem.createDirectory( mappackfolder )
-	love.filesystem.createDirectory( mappackfolder .. "/" .. mappack )
+	ensuremappackdirectory()
 	
 	local success, message = love.filesystem.write(mappackfolder .. "/" .. mappack .. "/" .. filename .. ".txt", s)
 	editormapcache_updatemap(filename) --only this map's entry in the editor's map cache changes

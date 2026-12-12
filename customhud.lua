@@ -2541,6 +2541,7 @@ function customhud_save()
 	table.insert(lines, table.concat(els, ",\n"))
 	table.insert(lines, "\t]")
 	table.insert(lines, "}")
+	ensuremappackdirectory()
 	local ok = love.filesystem.write(path, table.concat(lines, "\n") .. "\n")
 	if ok then
 		customhud_editor.dirty = false
@@ -5119,6 +5120,7 @@ function customhud_filedropped(file)
 	end
 	local name = file:getFilename():gsub("\\", "/"):match("([^/]+)$") or "image.png"
 	name = imagename(name:gsub("%.[^%.]+$", ""))
+	ensuremappackdirectory()
 	if not love.filesystem.getInfo(customhud_folder(), "directory") then
 		love.filesystem.createDirectory(customhud_folder())
 	end

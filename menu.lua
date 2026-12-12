@@ -5738,7 +5738,7 @@ function createmappack()
 	
 	mappack = "custom_mappack_" .. i
 	
-	love.filesystem.createDirectory(mappackfolder .. "/" .. mappack .. "/")
+	ensuremappackdirectory()
 	
 	love.filesystem.createDirectory(mappackfolder .. "/" .. mappack .. "/custom/")
 	love.filesystem.createDirectory(mappackfolder .. "/" .. mappack .. "/sounds/")
