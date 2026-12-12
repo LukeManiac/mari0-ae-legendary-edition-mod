@@ -402,7 +402,7 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 - `automaticanimationreload`: The Course Maker reads every animation again whenever a map is loaded or tested, like before v1.4.0, so you don't have to press the **Animations** tab's arrow button.
 - `automaticmapreload`: The Course Maker reads every map and preview again whenever a map is loaded or tested, or the editor panel is opened, so you don't have to press **refresh data** in the **Maps** tab.
 - `unlockallworldspersistently`: Unlocks every world in every mappack when the game starts, for good, the same as typing the Konami code in a mappack whose worlds are all unlocked already. Only read from the global `nitpicks.json`.
-- `noliquidglass`: Opaque liquid glass. GUI elements, popup boxes and the Android touch buttons are plain panes at 150 of 255 opacity (`guiglass.opaquealpha`), black unless they have a colour of their own, with a flat outline instead of the blur, the shine and the shadow. They still lean, grow, squash and wobble. It's where **Reduce transparency** (accessibility) starts.
+- `noliquidglass`: Opaque liquid glass. GUI elements, popup boxes and the Android touch buttons are plain panes at 150 of 255 opacity (`guiglass.opaquealpha`), black unless they have a colour of their own, with a flat outline instead of the blur, the shine and the shadow. They still lean, grow, squash and wobble. The accessibility menu offers **No liquid glass** right below **Reduce transparency**; both options control this setting.
 
 ---
 
@@ -423,6 +423,10 @@ Tracked objects now snap onto a track when the centre of their hitbox reaches th
 #### 🎚️ Animated Keyboard Sliders
 
 Sliders now glide to their new values when changed with the keyboard, including accessibility settings in the options and pause menus. Mouse dragging and typed values still apply straight away.
+
+#### 🧊 No Liquid Glass in Accessibility
+
+The `noliquidglass` nitpick now has its own **No liquid glass** option, directly below **Reduce transparency** in the accessibility menus. Both options control the same setting.
 
 #### 🎬 Intro Motion Graphics
 
