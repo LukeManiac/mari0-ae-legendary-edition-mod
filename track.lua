@@ -611,6 +611,10 @@ function trackcontroller:update(dt)
 		end
 		self.v = remainder
 	end
+	if dt > 0 then
+		self.trackvelocityx = (b.x-oldx)/dt
+		self.trackvelocityy = (b.y-oldy)/dt
+	end
 end
 
 function trackcontroller:initialhold()
@@ -681,18 +685,8 @@ function trackcontroller:release(dir, soft)
 		self.b.static = false
 		self.b.gravity = self.b.trackgravity or trackgravity
 		self.b.maxyspeed = trackmaxyspeed
-		if dir == "u" or dir == "lu" or dir == "ru" then
-			self.b.speedy = -math.max(self.speed, math.abs(self.b.speedy))-8
-			self.b.speedx = 0
-		elseif dir == "d" or dir == "ld" or dir == "rd" then
-			self.b.speedy = math.abs(self.b.speedy)
-			self.b.speedx = 0
-		end
-		if dir == "l" or dir == "lu" or dir == "ld" then
-			self.b.speedx = -math.max(self.speed, math.abs(self.b.speedx))
-		elseif dir == "r" or dir == "ru" or dir == "rd" then
-			self.b.speedx = math.max(self.speed, math.abs(self.b.speedx))
-		end
+		self.b.speedx = self.trackvelocityx or 0
+		self.b.speedy = self.trackvelocityy or 0
 	
 		if self.b.mask then
 			self.b.mask[33] = not self.b.mask[1] --collide with tracks

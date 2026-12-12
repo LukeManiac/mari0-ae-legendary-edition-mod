@@ -418,6 +418,8 @@ All notable releases and updates to **Legendary Edition** are documented here.
 
 Tracked objects now snap onto a track when the centre of their hitbox reaches the track hitbox, rather than as soon as any part of the object collides with it. This makes the hand-off smoother.
 
+* When an object reaches the end of a track, it keeps the exact `speedx` and `speedy` it had while moving along it.
+
 #### 🎬 Intro Motion Graphics
 
 The intro texts now sit on top of 3D motion graphics, like an After Effects title background. A randomiser rolls one when the game boots, and it keeps moving for as long as the intro is up. It never changes into another one.
