@@ -106,6 +106,7 @@ local function editor_drawtabrow(names)
 end
 
 --the name of the tab button under the mouse, out of the rows on screen
+local editor_tabtip = {}
 local function editor_tabtooltip()
 	local rows = {EDITOR_MAINTABS}
 	if editorstate == "tiles" then
@@ -116,11 +117,13 @@ local function editor_tabtooltip()
 			table.insert(rows, EDITOR_TEXTTABS)
 		end
 	end
+	local buttons = {}
 	for _, names in ipairs(rows) do
 		for _, name in ipairs(names) do
-			tabicons.tooltip(guielements[name], 2, width*16-2)
+			table.insert(buttons, guielements[name])
 		end
 	end
+	tabicons.tooltip(editor_tabtip, buttons, 2, width*16-2)
 end
 
 function editor_load(player_position) --{x, y, xscroll, yscroll}
