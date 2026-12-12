@@ -2705,7 +2705,7 @@ function game_draw()
 		for j, w in kpairs(objects, objectskeys) do	
 			if j ~= "tile" then
 				for i, v in pairs(w) do
-					if v.drawable and not v.drawback then
+					if v.drawable and not v.drawback and not (j == "player" and v.dead) then
 						love.graphics.setColor(255, 255, 255)
 						drawentity(j,w,i,v,currentscissor)
 					end
@@ -2806,7 +2806,7 @@ function game_draw()
 					for j, w in kpairs(objects, objectskeys) do	
 						if j ~= "tile" then
 							for i, v in pairs(w) do
-								if v.drawable and (not v.nodropshadow) then--and not v.drawback then
+								if v.drawable and (not v.nodropshadow) and not (j == "player" and v.dead) then--and not v.drawback then
 									love.graphics.setColor(color)
 									if j == "player" then
 										drawplayer(v.playernumber, nil, nil, nil, nil)--, "dropshadow")
@@ -3242,6 +3242,12 @@ function game_draw()
 		
 		--custom foreground
 		rendercustomforeground(xscroll, yscroll, scrollfactor2, scrollfactor2y)
+
+		for _, player in pairs(objects["player"]) do
+			if player.dead and player.drawable then
+				drawplayer(player.playernumber)
+			end
+		end
 		
 		--UI over everything
 		love.graphics.scale(1/screenzoom,1/screenzoom)

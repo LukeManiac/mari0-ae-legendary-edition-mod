@@ -4153,6 +4153,7 @@ function mario:jump(force)
 				end
 
 				self.jumping = true
+				self.landed = false
 				if self.characterdata.swimpushframes > 0 then
 					if (not self.swimpush) then 
 						self.swimpush = 1

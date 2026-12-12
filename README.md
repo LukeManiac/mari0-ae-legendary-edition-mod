@@ -498,6 +498,10 @@ For anyone working with the GUI code: `guiglass.popup(owner, key, stretch)` runs
 
 ### ✨ Improvements
 
+* `updateangle` now runs during modern size-change animations, so the player's aim keeps updating.
+* Fixed an extra mid-air jump when jumping out of rising water while wearing a Dry Bones shell.
+* Dead players are now drawn above the world layers, in front of foreground tiles and objects.
+
 #### 💬 Glass Dialog Box
 
 The dialog box that an animation's `dialogbox` action shows at the bottom of the screen is liquid glass now, the same as the menus' windows. Before, it was a see-through black box with a white outline.
