@@ -495,6 +495,7 @@ Every string drawn with the game's `properprint`, `properprintF`, `properprintf`
 
 * Letters are drawn into a mask, blurred into soft blobs, then shaded with a lit rim and optional bend of whatever is behind them.
 * A wavy displacement runs through the blobs (two layered flows, stronger than the intro's wobble) so the text never sits still.
+* The active graphics colour tints the text, and the background printer variants' `color` argument is supported. The game frame supplies the refraction, so the text doesn't rely on the intro graphics.
 * **Reduce motion** (accessibility) stops the wave.
 * The frame is kept on a canvas when this nitpick is on, so the glass can sample the backdrop the same way the GUI glass does.
 * The fatal crash overlay stays plain text, so the error and traceback remain readable.

@@ -3352,7 +3352,7 @@ local function properprintbackground_raw(s, x, y, include, color, size)
 	end
 end
 
-local function properprint_glass(draw, s, size)
+local function properprint_glass(draw, s, size, color)
 	if not s or not LiquidGlassText or liquidglasstext.isdrawing() then
 		return draw()
 	end
@@ -3372,6 +3372,7 @@ local function properprint_glass(draw, s, size)
 		bottom = love.graphics.getHeight(),
 		alpha = 1,
 		wobble = 0.32,
+		color = color,
 		preserveTransform = true
 	})
 end
@@ -3395,19 +3396,19 @@ function properprintf(s, x, y, size)
 	return properprint_glass(function() properprintf_raw(s, x, y, size) end, s, size)
 end
 function properprintfbackground(s, x, y, include, color, size)
-	return properprint_glass(function() properprintfbackground_raw(s, x, y, include, color, size) end, s, size)
+	return properprint_glass(function() properprintfbackground_raw(s, x, y, include, color, size) end, s, size, color)
 end
 function properprintF(s, x, y, size)
 	return properprint_glass(function() properprintF_raw(s, x, y, size) end, s, size)
 end
 function properprintFbackground(s, x, y, include, color, size)
-	return properprint_glass(function() properprintFbackground_raw(s, x, y, include, color, size) end, s, size)
+	return properprint_glass(function() properprintFbackground_raw(s, x, y, include, color, size) end, s, size, color)
 end
 function properprint(s, x, y, size)
 	return properprint_glass(function() properprint_raw(s, x, y, size) end, s, size)
 end
 function properprintbackground(s, x, y, include, color, size)
-	return properprint_glass(function() properprintbackground_raw(s, x, y, include, color, size) end, s, size)
+	return properprint_glass(function() properprintbackground_raw(s, x, y, include, color, size) end, s, size, color)
 end
 
 function bool2int(theboolean)

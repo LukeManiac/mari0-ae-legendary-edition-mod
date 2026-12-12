@@ -61,6 +61,8 @@ local glasscode = [[
 
 		vec3 through = Texel(scenery, (screen_coords - normal.xy*px*3.0)/size).rgb;
 		vec3 glass = mix(through, overlay, 0.82);
+		float tintstrength = 0.65*(1.0 - min(color.r, min(color.g, color.b)));
+		glass = mix(glass, color.rgb, tintstrength);
 		vec3 light = normalize(vec3(-0.5, -0.7, 0.55));
 		glass *= 0.9 + 0.25*max(dot(normal, light), 0.0);
 		glass += (1.0 - depth)*0.28*mix(overlay, vec3(1.0), 0.5);
@@ -204,7 +206,8 @@ function liquidglasstext.draw(printtext, settings)
 	love.graphics.draw(buffers.across)
 	love.graphics.pop()
 
-	local fallback = normalizedfallback(settings.fallback or {r, g, b})
+	local textcolor = settings.color or {r, g, b, a}
+	local fallback = normalizedfallback(settings.fallback or textcolor)
 	glassshader:send("scenery", target)
 	glassshader:send("backdrop", backdrop)
 	glassshader:send("size", {w, h})
@@ -227,7 +230,7 @@ function liquidglasstext.draw(printtext, settings)
 	end
 	love.graphics.setScissor(left, top, right-left, bottom-top)
 	love.graphics.setBlendMode("alpha")
-	love.graphics.setColor(255, 255, 255, a*(settings.alpha or 1))
+	love.graphics.setColor(textcolor[1], textcolor[2], textcolor[3], (textcolor[4] or a)*(settings.alpha or 1))
 	love.graphics.setShader(glassshader)
 	love.graphics.draw(buffers.field)
 	love.graphics.pop()
