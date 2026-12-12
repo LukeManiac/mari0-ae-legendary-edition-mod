@@ -421,6 +421,7 @@ The intro texts now sit on top of 3D motion graphics, like an After Effects titl
 * The middle is darkened and the intro texts are always outlined, so they stay readable.
 * **Reduce motion** (accessibility) slows it right down.
 * **Skip intro** skips it along with the rest of the intro.
+* The intro now lasts at least 10 seconds instead of 5.
 * The intro text about GTA 6 coming out is gone, now that the game has had its release date.
 
 It all lives in the new `intromotion.lua`.

@@ -7,7 +7,7 @@ function intro_load()
 	introtypewriteduration = 1
 
 	introtimer = 0
-	introduration = 5
+	introduration = 10
 	introscaletimer = 0
 	introscaleduration = 1
 	introtypewritetimer = 0
