@@ -5795,7 +5795,7 @@ local function rrr_generatelayout(theme)
 	end
 	--the highest row the last middle platform can be in: the rare block goes 3 tiles over it,
 	--with its own 3 clear tiles over it, under the ceiling if there is one
-	local toprow = ((style == "cave" or style == "lab") and 2 or 1) + 6
+	local toprow = bool2int(style == "cave" or style == "lab")+7
 
 	--ground and walls (and a ceiling underground and in the test chamber)
 	for x = 1, W/2 do

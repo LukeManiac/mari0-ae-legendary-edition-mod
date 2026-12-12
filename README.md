@@ -58,6 +58,7 @@ The project covers a broad range of Mari0 AE systems, including:
 
 * 🧭 The options menu's tab dropdown is now a row of icon buttons for **controls**, **skins**, **misc.**, **cheats** and **accessibility**, so any tab is one click away (see **Icon Tabs** under v1.8.0)
 * 🛠️ The level editor's tabs and subtabs are icon buttons too (see **Icon Tabs in the Editor** under v1.8.0)
+* 💧 Tab names and accessibility descriptions now pop up like drops of liquid glass, on real springs (see **Liquid Jelly Tooltips** under v1.8.0)
 * 🔍 Liquid glass is clear now: no blur, but shaded like real glass, with a lit curved edge that bends what's behind it, splits its colours along the sides and corners (the same red and blue offset as the separator shader, `seperator.frag`) and bends harder in the corners (see **Clear Liquid Glass** and **Liquid Glass Edges** under v1.8.0). `guiglass.blur` brings the frosted look back
 * 🫧 The Android touch buttons are now liquid glass, like the rest of the GUI: they blur what's behind them, squash and wobble when pressed, and turn white while they're on
 * 🪟 Online play, the lobby, the options menu, utils and the Course Maker's tool descriptions sit on liquid glass windows instead of see-through black boxes
@@ -427,6 +428,8 @@ The options menu no longer picks its tabs from a dropdown. A row of five icon bu
 * Hovering a button shows the tab's name under it. The `disabletooltips` nitpick hides it.
 * With the keyboard on the tab row, the open tab's button looks hovered. Left and Right (or A and D) switch tabs, as before. Enter and Space no longer do anything there, since there's no list to open.
 * The icons are drawn with strokes, like the checkbox's tick mark, so they stay sharp at any scale.
+* The **cheat** tab is now called **cheats**.
+* The buttons ignore the mouse while you're binding a key, and while the language menu or the reset warning is open.
 
 #### 🛠️ Icon Tabs in the Editor
 
@@ -448,6 +451,19 @@ For anyone working with the GUI code:
 
 * The icons live in the new `tabicons.lua`, along with `tabicons.button`, `tabicons.drawbutton` and `tabicons.tooltip`. `tabicons.draw(name, x, y)` draws one on a 9x9 grid of game pixels in the current colour.
 * In `menu.lua`, `options_tabbar_update` replaces `options_tabdropdown_update`, and the widgets are `guielements["tabbutton_1"]` to `guielements["tabbutton_5"]` instead of `guielements["optionstabdropdown"]`.
+
+#### 💧 Liquid Jelly Tooltips
+
+The names under the tab icons (in the options menu and the editor) and the accessibility setting descriptions (in the options and pause menus) now move like liquid glass.
+
+* A box pops out from its middle, overshoots and wobbles until it settles. Its width and height are on two different springs, so it squashes and stretches on the way.
+* Closing, it swells a little and then shrinks away.
+* Moving to another tab or setting, the old box goes before the new one pops out.
+* Wide boxes, like the descriptions, wobble by less, so they stay near their place.
+* **Reduce motion** (accessibility) turns all of this into a plain fade.
+* Descriptions still wait a second before showing. Tab names still show straight away.
+
+For anyone working with the GUI code: `guiglass.popup(owner, key)` runs the springs and `guiglass.drawpopup(x, y, w, h, lines, sx, sy, alpha)` draws the box. The settings are `POPUP_OPEN`, `POPUP_CLOSE` and `POPUP_KICK` in `guiglass.lua`.
 
 ### ✨ Improvements
 

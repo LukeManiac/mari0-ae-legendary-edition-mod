@@ -4978,7 +4978,7 @@ function customhud_editormousepressed(x, y, button)
 		if not editor_gui_interaction_enabled() or guielement.getopendropdown() then
 			return false
 		end
-		local dir = (love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl")) and 0 or -1
+		local dir = bool2int(love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl"))-1
 		for i = 1, ED.ifrows or 0 do
 			local _, _, _, _, _, _, _, op, cl = COND.ifnames(i)
 			for _, name in ipairs({op, cl}) do

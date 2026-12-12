@@ -2675,22 +2675,17 @@ function options_tabbar_update()
 end
 
 --the buttons, and under the one the mouse is on, its tab's name
+local options_tabtip = {} --(see tabicons.tooltip)
 local function options_tabbar_draw()
-	local mx, my = love.mouse.getPosition()
-	local hovered
+	local buttons = {}
 	for tab = 1, #OPTIONS_TABNAMES do
 		local button = guielements["tabbutton_" .. tab]
 		if button then
 			button:draw()
-			if button.active and button:inhighlight(mx, my) then
-				hovered = button
-			end
+			table.insert(buttons, button)
 		end
 	end
-
-	if hovered then
-		tabicons.tooltip(hovered, OPTIONS_BOX_X+2, OPTIONS_BOX_X+OPTIONS_BOX_W-2)
-	end
+	tabicons.tooltip(options_tabtip, buttons, OPTIONS_BOX_X+2, OPTIONS_BOX_X+OPTIONS_BOX_W-2)
 end
 
 --switches to another tab, sliding the old one out and the new one in
@@ -6063,7 +6058,7 @@ TITLEMENU_ARROWTIME = 0.25 --how long → takes to appear or go away
 --(ease_out_quad) from wherever it is to the other end over TITLEMENU_ARROWTIME, so a change midway never jumps
 local arrowanim = {}
 local function titlemenu_rightarrowshown()
-	local target = (players < 4) and 1 or 0
+	local target = bool2int(players < 4)
 	local now = love.timer.getTime()
 	if arrowanim.to == nil then
 		arrowanim.value, arrowanim.to = target, target --the first frame shows it as it is

@@ -1009,6 +1009,106 @@ function guiglass.jellywidth(sy, amount)
 	return math.max(0.8, math.min(1.45, 1 - (amount or 0.6)*(sy-1)))
 end
 
+--Liquid popups (tooltips and setting descriptions). Their size is on two real springs rather than a fixed curve: the
+--width and the height are a little different, so a box overshoots, squashes and wobbles like a drop of liquid
+local POPUP_OPEN = {kx = 300, dx = 13, ky = 460, dy = 14} --stiffness and damping, across and down
+local POPUP_CLOSE = {kx = 450, dx = 22, ky = 520, dy = 23}
+local POPUP_KICK = 14       --a closing popup is pushed outwards first, so it swells before it goes
+local POPUP_GONE = 0.05     --a closing popup this small is gone
+local POPUP_FADETIME = 0.2  --reduce motion: seconds to fade in or out
+local POPUP_OVERSHOOT = 40  --wider or taller popups than this (game pixels) wobble by less, so they stay near their place
+local popups = setmetatable({}, {__mode = "k"})
+
+local function springstep(value, velocity, target, k, d, dt)
+	local steps = 4
+	local h = dt/steps
+	for _ = 1, steps do
+		velocity = velocity + (-k*(value - target) - d*velocity)*h
+		value = value + velocity*h
+	end
+	return value, velocity
+end
+
+--Call every frame while the popup's owner is on screen. key is what it should be about now (anything, or nil for
+--nothing). A popup about something else shrinks away before the new one pops out.
+--Returns the key to draw (nil: nothing to draw), the scale (sx, sy) and the opacity (0-1)
+function guiglass.popup(owner, key)
+	local now = love.timer.getTime()
+	local st = popups[owner]
+	--new, or not drawn for a while: start from nothing
+	if not st or frame - st.frame > 2 then
+		st = {sx = 0, sy = 0, vx = 0, vy = 0, last = now}
+		popups[owner] = st
+	end
+	local dt = math.min(math.max(now - st.last, 0), 1/20)
+	st.last, st.frame = now, frame
+
+	if not st.key then
+		st.key = key
+		st.open = key ~= nil
+	end
+	if not st.key then
+		return nil
+	end
+
+	local open = key == st.key
+	if st.open and not open and not (accessibility and accessibility.reducemotion) then
+		local kick = POPUP_KICK*math.min(st.sx, st.sy, 1)
+		st.vx, st.vy = st.vx + kick, st.vy + kick
+	end
+	st.open = open
+
+	local target = bool2int(open)
+	if accessibility and accessibility.reducemotion then
+		--no springs: motion_scale shows the size as a fade
+		local step = dt/POPUP_FADETIME
+		st.sx = open and math.min(1, st.sx + step) or math.max(0, st.sx - step)
+		st.sy, st.vx, st.vy = st.sx, 0, 0
+	else
+		local p = open and POPUP_OPEN or POPUP_CLOSE
+		st.sx, st.vx = springstep(st.sx, st.vx, target, p.kx, p.dx, dt)
+		st.sy, st.vy = springstep(st.sy, st.vy, target, p.ky, p.dy, dt)
+	end
+
+	if not open and math.min(st.sx, st.sy) <= POPUP_GONE then
+		st.key, st.sx, st.sy, st.vx, st.vy = nil, 0, 0, 0, 0
+		return nil
+	end
+
+	local alpha = 1
+	if not (accessibility and accessibility.reducemotion) then
+		alpha = math.max(0, math.min(1, math.min(st.sx, st.sy)*1.6))
+	end
+	return st.key, st.sx, st.sy, alpha
+end
+
+--draws a popup's box and its lines of text, scaled from its middle. x, y, w, h in game pixels, sx, sy and alpha from
+--guiglass.popup
+function guiglass.drawpopup(x, y, w, h, lines, sx, sy, alpha)
+	if alpha <= 0 then
+		return
+	end
+	if sx > 1 then
+		sx = 1 + (sx-1)*math.min(1, POPUP_OVERSHOOT/w)
+	end
+	if sy > 1 then
+		sy = 1 + (sy-1)*math.min(1, POPUP_OVERSHOOT/h)
+	end
+	local cx, cy = (x + w/2)*scale, (y + h/2)*scale
+	love.graphics.push()
+	love.graphics.translate(cx, cy)
+	motion_scale(math.max(sx, 0.001), math.max(sy, 0.001))
+	love.graphics.translate(-cx, -cy)
+	guiglass.box(x*scale, y*scale, w*scale, h*scale, 4*scale, alpha, {rimstrength = 0.55})
+	love.graphics.setColor(255, 255, 255, 255*alpha)
+	local top = (h - (#lines*10 - 2))/2 --the lines in the middle of the box
+	for i, line in ipairs(lines) do
+		properprintF(line, (x + 3)*scale, (y + top + (i-1)*10)*scale)
+	end
+	love.graphics.pop()
+	love.graphics.setColor(255, 255, 255, 255)
+end
+
 --A popup box: glass with a bright rim, where the game used to draw a black box with a white outline (prompts, the
 --pause menu, notices...). Same arguments as love.graphics.rectangle("fill", x, y, w, h, r), alpha fades it (0-1).
 --o (optional): rim, rimstrength, tintstrength like guiglass.panel
