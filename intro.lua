@@ -21,6 +21,7 @@ function intro_load()
 	if SkipIntro then
 		startwarpfade(intro_finish_menu, false, true)
 	else
+		intromotion.load()
 		playsound(introsound)
 	end
 end
@@ -29,6 +30,7 @@ function intro_update(dt)
 	introtimer = introtimer + dt
 	introscaletimer = introscaletimer + dt --not clamped here, each character clamps its own progress in intro_draw
 	introtypewritetimer = math.min(introtypewritetimer + dt, introtypewriteduration)
+	intromotion.update(dt)
 
 	-- Transition once the sound finishes.
 	if introtimer >= introduration and not (introtransition or introsound:isPlaying()) then
@@ -72,17 +74,17 @@ local function intro_printcolour(text, x, y, scalemult, spacingmult)
 		local charx = (centerx - 5 * charscale) * scale
 		local chary = (y - 5 * charscale) * scale
 
-		if hudoutline then
-			properprintFbackground(char, charx, chary, nil, nil, charscale)
-		else
-			properprintF(char, charx, chary, charscale)
-		end
+		--always outlined: the motion graphics behind can be any colour
+		properprintFbackground(char, charx, chary, nil, nil, charscale)
 
 		::continue::
 	end
 end
 
 function intro_draw()
+	--the endless motion graphics behind the texts (intromotion.lua)
+	intromotion.draw(introalpha/255)
+
 	-- Author name.
 	-- Each character zooms in on its own, one after another, introoffsetmult seconds apart.
 	local function authorcharscale(i)
@@ -113,6 +115,7 @@ end
 
 function intro_finish_menu()
 	introalpha = 0
+	intromotion.unload()
 	renderoverlay("loading menu...")
 	menu_load()
 end

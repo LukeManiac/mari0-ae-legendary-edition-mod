@@ -60,6 +60,7 @@ The project covers a broad range of Mari0 AE systems, including:
 * 🛠️ The level editor's tabs and subtabs are icon buttons too (see **Icon Tabs in the Editor** under v1.8.0)
 * 💧 Tab names and accessibility descriptions now pop up like drops of liquid glass, on real springs (see **Liquid Jelly Tooltips** under v1.8.0)
 * 🪟 The mappack menu sits on a liquid glass panel, like the other menus, in place of the see-through black boxes (see **Glass Mappack Menu** under v1.8.0)
+* 🎬 The intro now plays over endless, randomly made 3D motion graphics (see **Intro Motion Graphics** under v1.8.0)
 * 🔍 Liquid glass is clear now: no blur, but shaded like real glass, with a lit curved edge that bends what's behind it, splits its colours along the sides and corners (the same red and blue offset as the separator shader, `seperator.frag`) and bends harder in the corners (see **Clear Liquid Glass** and **Liquid Glass Edges** under v1.8.0). `guiglass.blur` brings the frosted look back
 * 🫧 The Android touch buttons are now liquid glass, like the rest of the GUI: they blur what's behind them, squash and wobble when pressed, and turn white while they're on
 * 🪟 Online play, the lobby, the options menu, utils and the Course Maker's tool descriptions sit on liquid glass windows instead of see-through black boxes
@@ -411,6 +412,18 @@ All notable releases and updates to **Legendary Edition** are documented here.
 ## v1.8.0
 
 ### 🧩 New Features
+
+#### 🎬 Intro Motion Graphics
+
+The intro texts now sit on top of 3D motion graphics, like an After Effects title background. The game makes them up as it goes, so no two launches look the same and they never run out.
+
+* Every few seconds a new scene eases in as the old one flies past the camera.
+* There are six kinds of scene: tumbling shapes, a twisting tunnel, linked points, a wire landscape, a floor of rippling blocks and glowing ribbons. Colours, camera and layout are random each time, and the same kind never comes twice in a row. A randomiser starts rolling when the game boots, so a launch can open like the one before by chance.
+* The middle is darkened and the intro texts are always outlined, so they stay readable.
+* **Reduce motion** (accessibility) slows it right down and drops the zoom between scenes.
+* **Skip intro** skips it along with the rest of the intro.
+
+It all lives in the new `intromotion.lua`. `SCENE_MIN`, `SCENE_MAX` and `CROSSFADE` at the top set the pace.
 
 #### 🧭 Icon Tabs
 
