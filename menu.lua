@@ -3594,7 +3594,7 @@ local function mappackmenu_drawpages()
 	
 		if mappackhorscrollsmooth <= 0.01 then
 			love.graphics.setScissor()
-			guiglass.box(241*scale, 125*scale, 150*scale, 75*scale, 4*scale, 1, {rimstrength = 0.55})
+			guiglass.box(241*scale, 125*scale, 150*scale, 64*scale, 4*scale, 1, {rimstrength = 0.55})
 			love.graphics.setColor(255, 255, 255, 255)
 			if savefolderfailed then
 				properprintF(TEXT["mappack folder fail"], 244*scale, 129*scale)
