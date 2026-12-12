@@ -456,14 +456,15 @@ For anyone working with the GUI code:
 
 The names under the tab icons (in the options menu and the editor) and the accessibility setting descriptions (in the options and pause menus) now move like liquid glass.
 
-* A box pops out from its middle, overshoots and wobbles until it settles. Its width and height are on two different springs, so it squashes and stretches on the way.
+* A box grows out of its anchor, then stretches one way while squashing the other until it settles. It's the same spring the glass buttons wobble on.
+* An accessibility description comes out of its left side in the options menu, and out of its bottom in the pause menu. Tab names grow from their middle.
 * Closing, it swells a little and then shrinks away.
 * Moving to another tab or setting, the old box goes before the new one pops out.
-* Wide boxes, like the descriptions, wobble by less, so they stay near their place.
+* Wide boxes, like the descriptions, stretch outwards by less, so they stay near their place.
 * **Reduce motion** (accessibility) turns all of this into a plain fade.
-* Descriptions still wait a second before showing. Tab names still show straight away.
+* Descriptions still wait a second before showing. Tab names still show straight away, for the mouse or the keyboard, whichever you used last.
 
-For anyone working with the GUI code: `guiglass.popup(owner, key)` runs the springs and `guiglass.drawpopup(x, y, w, h, lines, sx, sy, alpha)` draws the box. The settings are `POPUP_OPEN`, `POPUP_CLOSE` and `POPUP_KICK` in `guiglass.lua`.
+For anyone working with the GUI code: `guiglass.popup(owner, key, stretch)` runs the springs and `guiglass.drawpopup(x, y, w, h, lines, sx, sy, alpha, anchor)` draws the box. The settings are `POPUP_OPEN_K`, `POPUP_OPEN_D`, `POPUP_CLOSE_K`, `POPUP_CLOSE_D` and `POPUP_KICK` in `guiglass.lua`.
 
 ### ✨ Improvements
 

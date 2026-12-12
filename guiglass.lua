@@ -1009,14 +1009,15 @@ function guiglass.jellywidth(sy, amount)
 	return math.max(0.8, math.min(1.45, 1 - (amount or 0.6)*(sy-1)))
 end
 
---Liquid popups (tooltips and setting descriptions). Their size is on two real springs rather than a fixed curve: the
---width and the height are a little different, so a box overshoots, squashes and wobbles like a drop of liquid
-local POPUP_OPEN = {kx = 300, dx = 13, ky = 460, dy = 14} --stiffness and damping, across and down
-local POPUP_CLOSE = {kx = 450, dx = 22, ky = 520, dy = 23}
-local POPUP_KICK = 14       --a closing popup is pushed outwards first, so it swells before it goes
+--Liquid popups (tooltips and setting descriptions), moved by real springs. One grows the box out of its anchor. The
+--other is the jelly the buttons use (SPRING_K, SPRING_D): it stretches the box one way while squashing it the other,
+--back and forth until it settles, so it wobbles like a drop of liquid
+local POPUP_OPEN_K, POPUP_OPEN_D = 420, 24   --growing: stiffness and damping
+local POPUP_CLOSE_K, POPUP_CLOSE_D = 500, 24 --shrinking away
+local POPUP_KICK = 9        --a closing popup is pushed outwards first, so it swells before it goes
 local POPUP_GONE = 0.05     --a closing popup this small is gone
 local POPUP_FADETIME = 0.2  --reduce motion: seconds to fade in or out
-local POPUP_OVERSHOOT = 40  --wider or taller popups than this (game pixels) wobble by less, so they stay near their place
+local POPUP_OVERSHOOT = 24  --wider or taller popups than this (game pixels) stretch by less, so they stay near their place
 local popups = setmetatable({}, {__mode = "k"})
 
 local function springstep(value, velocity, target, k, d, dt)
@@ -1031,60 +1032,64 @@ end
 
 --Call every frame while the popup's owner is on screen. key is what it should be about now (anything, or nil for
 --nothing). A popup about something else shrinks away before the new one pops out.
+--stretch: the shape it comes out with, above 1 wide and flat, below 1 tall and narrow (default 0.7).
 --Returns the key to draw (nil: nothing to draw), the scale (sx, sy) and the opacity (0-1)
-function guiglass.popup(owner, key)
+function guiglass.popup(owner, key, stretch)
 	local now = love.timer.getTime()
 	local st = popups[owner]
 	--new, or not drawn for a while: start from nothing
 	if not st or frame - st.frame > 2 then
-		st = {sx = 0, sy = 0, vx = 0, vy = 0, last = now}
+		st = {p = 0, vp = 0, s = 1, vs = 0, last = now}
 		popups[owner] = st
 	end
 	local dt = math.min(math.max(now - st.last, 0), 1/20)
 	st.last, st.frame = now, frame
 
-	if not st.key then
-		st.key = key
-		st.open = key ~= nil
+	if not st.key and key then
+		st.key, st.open = key, true
+		st.s, st.vs = stretch or 0.7, 0
 	end
 	if not st.key then
 		return nil
 	end
 
+	local reduce = accessibility and accessibility.reducemotion
 	local open = key == st.key
-	if st.open and not open and not (accessibility and accessibility.reducemotion) then
-		local kick = POPUP_KICK*math.min(st.sx, st.sy, 1)
-		st.vx, st.vy = st.vx + kick, st.vy + kick
+	if st.open and not open then
+		st.vp = st.vp + POPUP_KICK*math.min(st.p, 1)
+		st.vs = st.vs + (((stretch or 0.7) > 1) and 3 or -3)
 	end
 	st.open = open
 
-	local target = bool2int(open)
-	if accessibility and accessibility.reducemotion then
+	if reduce then
 		--no springs: motion_scale shows the size as a fade
 		local step = dt/POPUP_FADETIME
-		st.sx = open and math.min(1, st.sx + step) or math.max(0, st.sx - step)
-		st.sy, st.vx, st.vy = st.sx, 0, 0
+		st.p = open and math.min(1, st.p + step) or math.max(0, st.p - step)
+		st.vp, st.s, st.vs = 0, 1, 0
 	else
-		local p = open and POPUP_OPEN or POPUP_CLOSE
-		st.sx, st.vx = springstep(st.sx, st.vx, target, p.kx, p.dx, dt)
-		st.sy, st.vy = springstep(st.sy, st.vy, target, p.ky, p.dy, dt)
+		local k, d = POPUP_CLOSE_K, POPUP_CLOSE_D
+		if open then
+			k, d = POPUP_OPEN_K, POPUP_OPEN_D
+		end
+		st.p, st.vp = springstep(st.p, st.vp, bool2int(open), k, d, dt)
+		st.s, st.vs = springstep(st.s, st.vs, 1, SPRING_K, SPRING_D, dt)
 	end
 
-	if not open and math.min(st.sx, st.sy) <= POPUP_GONE then
-		st.key, st.sx, st.sy, st.vx, st.vy = nil, 0, 0, 0, 0
+	if not open and st.p <= POPUP_GONE then
+		st.key, st.p, st.vp = nil, 0, 0
 		return nil
 	end
 
-	local alpha = 1
-	if not (accessibility and accessibility.reducemotion) then
-		alpha = math.max(0, math.min(1, math.min(st.sx, st.sy)*1.6))
+	if reduce then
+		return st.key, st.p, st.p, 1
 	end
-	return st.key, st.sx, st.sy, alpha
+	local squash = math.max(st.s, 0.2)
+	return st.key, st.p*squash, st.p/squash, math.max(0, math.min(1, st.p*1.6))
 end
 
---draws a popup's box and its lines of text, scaled from its middle. x, y, w, h in game pixels, sx, sy and alpha from
---guiglass.popup
-function guiglass.drawpopup(x, y, w, h, lines, sx, sy, alpha)
+--draws a popup's box and its lines of text. x, y, w, h in game pixels, sx, sy and alpha from guiglass.popup. anchor is
+--the point it grows out of and wobbles around: "leftcenter", "bottomcenter", or the middle of the box
+function guiglass.drawpopup(x, y, w, h, lines, sx, sy, alpha, anchor)
 	if alpha <= 0 then
 		return
 	end
@@ -1094,11 +1099,16 @@ function guiglass.drawpopup(x, y, w, h, lines, sx, sy, alpha)
 	if sy > 1 then
 		sy = 1 + (sy-1)*math.min(1, POPUP_OVERSHOOT/h)
 	end
-	local cx, cy = (x + w/2)*scale, (y + h/2)*scale
+	local ax, ay = x + w/2, y + h/2
+	if anchor == "leftcenter" then
+		ax = x
+	elseif anchor == "bottomcenter" then
+		ay = y + h
+	end
 	love.graphics.push()
-	love.graphics.translate(cx, cy)
+	love.graphics.translate(ax*scale, ay*scale)
 	motion_scale(math.max(sx, 0.001), math.max(sy, 0.001))
-	love.graphics.translate(-cx, -cy)
+	love.graphics.translate(-ax*scale, -ay*scale)
 	guiglass.box(x*scale, y*scale, w*scale, h*scale, 4*scale, alpha, {rimstrength = 0.55})
 	love.graphics.setColor(255, 255, 255, 255*alpha)
 	local top = (h - (#lines*10 - 2))/2 --the lines in the middle of the box

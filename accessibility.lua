@@ -1784,7 +1784,6 @@ end
 --pausemenu_descpan)
 
 local DESC_DELAY = 1 --seconds the same setting has to stay hovered or selected before its description pops up
-local DESC_TIME = 0.2 --seconds the box takes to pop in or out
 PAUSEMENU_DESCPAN = 40 --game pixels the top of the pause box moves down on the accessibility page
 
 local function desctext(key)
@@ -1812,13 +1811,13 @@ local function hoveredkey(page)
 	return nil
 end
 
---every frame: which setting the description is about, and how far its box has popped in.
+--every frame: which setting the description is about, once it has waited long enough.
 --active: the page can be used. selected: the setting the keyboard is on. Whichever of the mouse and the keyboard was
 --used last decides: the setting under the mouse, or the selected one
 local function updatedesc(page, active, selected, dt)
 	local d = page.desc
 	if not d then
-		d = {key = nil, timer = 0, shownkey = nil, progress = 0, source = "keyboard"}
+		d = {key = nil, timer = 0, want = nil, source = "keyboard"}
 		page.desc = d
 	end
 	local mx, my = love.mouse.getPosition()
@@ -1846,23 +1845,8 @@ local function updatedesc(page, active, selected, dt)
 		d.timer = d.timer + (dt or 0)
 	end
 
-	local want = current ~= nil and d.timer >= DESC_DELAY
-	if want then
-		if d.shownkey ~= current and d.progress > 0 then
-			want = false --another setting's box is still going: it pops out first
-		else
-			d.shownkey = current
-		end
-	end
-	local step = (dt or 0)/DESC_TIME
-	if want then
-		d.progress = math.min(1, d.progress + step)
-	else
-		d.progress = math.max(0, d.progress - step)
-		if d.progress == 0 then
-			d.shownkey = nil
-		end
-	end
+	--the setting to show a box for. guiglass.popup pops it in and out (one setting's box goes before the next comes)
+	d.want = (current ~= nil and d.timer >= DESC_DELAY) and current or nil
 end
 
 local function resetdesc(page)
@@ -1870,40 +1854,25 @@ local function resetdesc(page)
 end
 
 --draws a page's description box (game pixels): left edge x, width w, its middle at centery, at most maxlines lines.
---It pops in and out from its middle, fading with it
-local function drawdesc(page, x, w, centery, maxlines, alpha)
+--It pops in and out of anchor with a liquid jelly (see guiglass.popup and guiglass.drawpopup)
+local function drawdesc(page, x, w, centery, maxlines, alpha, anchor)
 	local d = page.desc
-	if not d or not d.shownkey or d.progress <= 0 then
+	if not d then
 		return
 	end
-	local pop = ease_in_out_quad(d.progress)
-	--it scales in and fades with it. With reduce motion, motion_scale already turns the scale into a fade
-	local p = (alpha or 1)
-	if not accessibility.reducemotion then
-		p = p*pop
-	end
-	if pop <= 0 or p <= 0 then
+	--out of its left side it starts wide and flat, out of its bottom tall and narrow
+	local key, sx, sy, popalpha = guiglass.popup(d, d.want, anchor == "leftcenter" and 1.4 or 0.7)
+	if not key then
 		return
 	end
-	local lines = wraptext(desctext(d.shownkey), math.floor((w - 6)/8))
+	local lines = wraptext(desctext(key), math.floor((w - 6)/8))
 	if maxlines then
 		while #lines > maxlines do
 			table.remove(lines)
 		end
 	end
 	local h = #lines*10 + 4
-	local y = centery - h/2
-	love.graphics.push()
-	love.graphics.translate((x + w/2)*scale, centery*scale)
-	motion_scale(math.max(pop, 0.0001), math.max(pop, 0.0001))
-	love.graphics.translate(-(x + w/2)*scale, -centery*scale)
-	guiglass.box(x*scale, y*scale, w*scale, h*scale, 4*scale, p, {rimstrength = 0.55})
-	love.graphics.setColor(255, 255, 255, 255*p)
-	for i, line in ipairs(lines) do
-		properprintF(line, (x + 3)*scale, (y + 3 + (i-1)*10)*scale)
-	end
-	love.graphics.pop()
-	love.graphics.setColor(255, 255, 255, 255)
+	guiglass.drawpopup(x, centery - h/2, w, h, lines, sx, sy, popalpha*(alpha or 1), anchor)
 end
 
 ------------------------------------------------------------
@@ -1953,7 +1922,7 @@ function accessibility_optionsdrawdescription()
 		return
 	end
 	local w = width*16 - OPTIONS_DESC_X - 9
-	drawdesc(optionspage, OPTIONS_DESC_X, w, height*16/2)
+	drawdesc(optionspage, OPTIONS_DESC_X, w, height*16/2, nil, nil, "leftcenter")
 end
 
 --the last optionsselection of the tab (1 is the tab row)
@@ -2404,7 +2373,7 @@ function accessibility_pausedrawdescription()
 	local w = width*16*PAUSEMENU_WIDTHFRACTION
 	local x = (width*16 - w)/2
 	local maxlines = math.max(1, math.floor((boxtop - 12)/10)) --(4 above it, 4 below it and the box's own 4)
-	drawdesc(pausepage, x, w, boxtop/2, maxlines, pausemenu_pageprogress())
+	drawdesc(pausepage, x, w, boxtop/2, maxlines, pausemenu_pageprogress(), "bottomcenter")
 end
 
 --the accessibility page, offy game pixels down (it slides up from below)

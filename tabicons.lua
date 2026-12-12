@@ -227,17 +227,41 @@ function tabicons.drawbutton(button, picked)
 	button.fillcolor = fillcolor
 end
 
---the button's name under it while the mouse is on it, kept between left and right (game pixels)
-function tabicons.tooltip(button, left, right)
-	if DisableToolTips or not button.active or guielement.getopendropdown()
-		or not button:inhighlight(love.mouse.getPosition()) then
+--the name of the button the mouse or the keyboard is on (whichever was used last), under it, popping in and out with a
+--liquid jelly (guiglass.popup). Call it every
+--frame with all of the menu's buttons on screen. owner is a table kept for that menu, and the box is kept between left
+--and right (game pixels)
+function tabicons.tooltip(owner, buttons, left, right)
+	local mx, my = love.mouse.getPosition()
+	local hovered, selected
+	for _, button in ipairs(buttons) do
+		if button.active and button:inhighlight(mx, my) then
+			hovered = button
+		end
+		if button.active and button.forcehover then --selected with the keys
+			selected = button
+		end
+	end
+	--moving the mouse hands the name to the mouse, a new key selection hands it to the keyboard
+	if owner.mx and (mx ~= owner.mx or my ~= owner.my) then
+		owner.keys = false
+	elseif owner.mx and selected ~= owner.selected then
+		owner.keys = true
+	end
+	owner.mx, owner.my, owner.selected = mx, my, selected
+	if owner.keys then
+		hovered = selected
+	end
+	if DisableToolTips or guielement.getopendropdown() then
+		hovered = nil
+	end
+
+	local button, sx, sy, alpha = guiglass.popup(owner, hovered)
+	if not button then
 		return
 	end
 	local w = utf8.len(button.tablabel)*8 + 6
 	local x = button.x + (tabicons.buttonwidth - w)/2
 	x = math.max(left or 0, math.min(x, (right or width*16) - w))
-	local y = button.y + 13 + button.space*2
-	guiglass.box(x*scale, y*scale, w*scale, 12*scale, 4*scale, 1, {rimstrength = 0.55})
-	love.graphics.setColor(255, 255, 255)
-	properprintF(button.tablabel, (x+3)*scale, (y+2)*scale)
+	guiglass.drawpopup(x, button.y + 13 + button.space*2, w, 12, {button.tablabel}, sx, sy, alpha)
 end
