@@ -412,6 +412,10 @@ All notable releases and updates to **Legendary Edition** are documented here.
 
 ### 🧩 New Features
 
+#### 📁 Saving Mappack Content
+
+The mappack directory is now created before saving any content to it, not only when saving a map.
+
 #### 🛤️ Smoother Track Grabbing
 
 Tracked objects now snap onto a track when the centre of their hitbox reaches the track hitbox, rather than as soon as any part of the object collides with it. This makes the hand-off smoother.

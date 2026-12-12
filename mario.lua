@@ -499,6 +499,9 @@ function mario:update(dt)
 		if self.sizefx.timer >= self:sizefxtime() then
 			self:endsizefx()
 		else
+			if self:modernsizeplaying() then
+				self:updateangle()
+			end
 			return
 		end
 	end
@@ -2046,6 +2049,7 @@ function mario:update(dt)
 		else
 			self:modernsizeframe(part, true)
 		end
+		self:updateangle()
 		return
 	elseif self.animation == "shrink" then
 		self.animationtimer = self.animationtimer + dt
