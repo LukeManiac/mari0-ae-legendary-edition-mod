@@ -1,6 +1,6 @@
 --Endless 3D motion graphics behind the intro texts, in the style of an After Effects title background.
---Every few seconds a new scene is made up from scratch (its type, colours, camera and layout are all random)
---and eases in over the old one, for as long as the intro is on screen.
+--One scene is rolled when the game boots (its type, colours, camera and layout are all random) and it runs
+--for as long as the intro is on screen. Nothing remembers the last launch, so a type can come up twice in a row.
 --Everything is drawn in game pixels with a tiny perspective camera: no shaders and no assets.
 intromotion = {}
 
@@ -8,20 +8,17 @@ local W, H = 400, 224
 local CX, CY = W/2, H/2
 local FOCAL = 240
 local NEAR = 24
-local FADEIN = 0.6 --the first scene comes up out of black
-local CROSSFADE = 0.7
-local SCENE_MIN, SCENE_MAX = 2.2, 3.4
+local FADEIN = 0.6 --the scene comes up out of black
 local REDUCED_SPEED = 0.15 --accessibility: reduce motion
 
 local sin, cos, floor, min, max, sqrt, pi = math.sin, math.cos, math.floor, math.min, math.max, math.sqrt, math.pi
 local lg = love.graphics
 
 local rng
-local current, previous
-local clock, transition
+local scene
+local clock
 local bokeh
-local gradientmesh, glowmesh, shademesh
-local lastkind
+local gradientmesh, glowmesh
 
 local function random(a, b)
 	return a + (b-a)*rng:random()
@@ -472,19 +469,12 @@ local kindnames = {"shapes", "tunnel", "plexus", "terrain", "blocks", "ribbons"}
 -- the generator
 ----------------------------------------------------------------
 
-local function newscene(start)
-	local kind
-	repeat
-		kind = kindnames[rng:random(#kindnames)]
-	until kind ~= lastkind
-	lastkind = kind
-
+local function newscene()
+	local kind = kindnames[rng:random(#kindnames)]
 	local hue = rng:random()
 	local hue2 = hue + random(0.12, 0.4)*randomsign()
-	local scene = {
+	local s = {
 		kind = kind,
-		start = start,
-		duration = random(SCENE_MIN, SCENE_MAX),
 		color1 = hsv(hue, 0.75, 1),
 		color2 = hsv(hue2, 0.7, 1),
 		accent = hsv(hue2 + 0.08, 0.3, 1),
@@ -493,8 +483,8 @@ local function newscene(start)
 		ground = hsv(hue, 0.8, 0.07),
 		roll = random(-0.12, 0.12),
 	}
-	kinds[kind].new(scene)
-	return scene
+	kinds[kind].new(s)
+	return s
 end
 
 --a disc that fades out from its centre to its edge
@@ -525,17 +515,13 @@ end
 function intromotion.load(seed)
 	rng = love.math.newRandomGenerator(seed or (os.time() + floor(love.timer.getTime()*1000)))
 	clock = 0
-	lastkind = nil
-	previous = nil
-	transition = 0
-	current = newscene(0)
+	scene = newscene()
 
 	gradientmesh = lg.newMesh({
 		{0, 0, 0, 0, 1, 1, 1, 1}, {W, 0, 0, 0, 1, 1, 1, 1},
 		{W, H, 0, 0, 1, 1, 1, 0}, {0, H, 0, 0, 1, 1, 1, 0},
 	}, "fan", "static")
 	glowmesh = softdisc(0.25)
-	shademesh = softdisc(0.6)
 
 	bokeh = {}
 	for i = 1, 36 do
@@ -544,51 +530,32 @@ function intromotion.load(seed)
 end
 
 function intromotion.unload()
-	current, previous, bokeh = nil, nil, nil
-	gradientmesh, glowmesh, shademesh = nil, nil, nil
+	scene, bokeh = nil, nil
+	gradientmesh, glowmesh = nil, nil
 end
 
 function intromotion.update(dt)
-	if not current then
+	if not scene then
 		return
 	end
-	dt = min(dt, 1/20) --a slow first frame shouldn't skip a scene
+	dt = min(dt, 1/20) --a slow first frame shouldn't make the scene jump
 	if accessibility_reducemotion() then
 		dt = dt*REDUCED_SPEED
 	end
 	clock = clock + dt
-	if clock - current.start >= current.duration then
-		previous = current
-		current = newscene(clock)
-		transition = clock
-	end
-	if previous and clock - transition >= CROSSFADE then
-		previous = nil
-	end
 end
 
 --the background colours: the bottom one, with the top one fading down over it
-local function drawbackdrop(scene, alpha)
-	setcolor(scene.bottom, alpha)
+local function drawbackdrop()
+	setcolor(scene.bottom, 1)
 	lg.rectangle("fill", 0, 0, W, H)
-	setcolor(scene.top, alpha)
+	setcolor(scene.top, 1)
 	lg.draw(gradientmesh)
-end
-
-local function drawscene(scene, alpha, zoom)
-	lg.push()
-	lg.translate(CX, CY)
-	lg.scale(zoom, zoom)
-	lg.translate(-CX, -CY)
-	lg.setLineWidth(0.8)
-	kinds[scene.kind].draw(scene, clock - scene.start, alpha)
-	lg.setBlendMode("alpha")
-	lg.pop()
 end
 
 --alpha 0-1
 function intromotion.draw(alpha)
-	if not current or alpha <= 0 then
+	if not scene or alpha <= 0 then
 		return
 	end
 	lg.push("all")
@@ -596,25 +563,17 @@ function intromotion.draw(alpha)
 	lg.setLineStyle("smooth")
 	lg.setLineJoin("none")
 
-	local p = previous and ease((clock - transition)/CROSSFADE) or 1
-	local reduced = accessibility_reducemotion()
-
-	drawbackdrop(previous or current, 1)
-	if previous then
-		drawbackdrop(current, p)
-		--the old scene flies past the camera as the new one comes up from behind it
-		drawscene(previous, 1-p, reduced and 1 or 1 + p*0.6)
-		drawscene(current, p, reduced and 1 or 0.7 + p*0.3)
-	else
-		drawscene(current, 1, 1)
-	end
+	drawbackdrop()
+	lg.setLineWidth(0.8)
+	kinds[scene.kind].draw(scene, clock, 1)
+	lg.setBlendMode("alpha")
 
 	--soft specks of light floating past, all the way through
 	lg.setBlendMode("add")
 	for _, b in ipairs(bokeh) do
 		local z = (b.z - clock*45) % 520 + 50
 		local x, y, k = project(b.x, b.y, z)
-		drawglow(x, y, b.size*k, b.size*k, mix(current.color1, current.color2, b.mix), depthfade(z, 570)*0.35)
+		drawglow(x, y, b.size*k, b.size*k, mix(scene.color1, scene.color2, b.mix), depthfade(z, 570)*0.35)
 	end
 	lg.setBlendMode("alpha")
 

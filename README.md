@@ -415,15 +415,15 @@ All notable releases and updates to **Legendary Edition** are documented here.
 
 #### 🎬 Intro Motion Graphics
 
-The intro texts now sit on top of 3D motion graphics, like an After Effects title background. The game makes them up as it goes, so no two launches look the same and they never run out.
+The intro texts now sit on top of 3D motion graphics, like an After Effects title background. A randomiser rolls one when the game boots, and it keeps moving for as long as the intro is up. It never changes into another one.
 
-* Every few seconds a new scene eases in as the old one flies past the camera.
-* There are six kinds of scene: tumbling shapes, a twisting tunnel, linked points, a wire landscape, a floor of rippling blocks and glowing ribbons. Colours, camera and layout are random each time, and the same kind never comes twice in a row. A randomiser starts rolling when the game boots, so a launch can open like the one before by chance.
+* There are six kinds of scene: tumbling shapes, a twisting tunnel, linked points, a wire landscape, a floor of rippling blocks and glowing ribbons. Colours, camera and layout are random each time. Nothing remembers the last launch, so the same kind of scene can come up twice in a row.
 * The middle is darkened and the intro texts are always outlined, so they stay readable.
-* **Reduce motion** (accessibility) slows it right down and drops the zoom between scenes.
+* **Reduce motion** (accessibility) slows it right down.
 * **Skip intro** skips it along with the rest of the intro.
+* The intro text about GTA 6 coming out is gone, now that the game has had its release date.
 
-It all lives in the new `intromotion.lua`. `SCENE_MIN`, `SCENE_MAX` and `CROSSFADE` at the top set the pace.
+It all lives in the new `intromotion.lua`.
 
 #### 🧭 Icon Tabs
 
