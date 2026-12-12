@@ -1040,7 +1040,6 @@ function game_update(dt)
 		end
 
 		--the slider follows the volume unless it is being dragged or is animating from a key press
-		volumeslider_animate(volumeslider)
 		if not volumeslider.dragging and not volumeslider.valueanim and volumeslider.value ~= volume then
 			volumeslider.value = volume
 			volumeslider.savedvalue = volume
@@ -1067,7 +1066,6 @@ function game_update(dt)
 			deadzoneslider.presszoom = 1
 			deadzoneslider_commit(deadzoneslider)
 		end
-		volumeslider_animate(deadzoneslider)
 		if not deadzoneslider.dragging and not deadzoneslider.valueanim and not deadzoneslider.inputting and deadzoneslider.value ~= joystickdeadzone then
 			deadzoneslider.value = joystickdeadzone
 			deadzoneslider.savedvalue = joystickdeadzone

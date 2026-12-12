@@ -1602,7 +1602,7 @@ local function updatepage(page, active, selected, dt)
 					end
 				end
 			end
-		elseif not (el.dragging or el.inputting) then
+		elseif not (el.dragging or el.inputting or (el.valueanim and el.valueanim.common)) then
 			el.value = slidervalue(item, accessibility[key])
 		end
 		if item.kind == "dropdown" and el.extended and not el.active then
@@ -1721,7 +1721,7 @@ local function activate(page, key)
 end
 
 --Left and Right on a setting: a step of a slider, the next or previous entry of a dropdown, a checkbox flips
-local function adjust(key, dir)
+local function adjust(page, key, dir)
 	local item = ITEMS[key]
 	if not item or isdisabled(key) then
 		return
@@ -1729,7 +1729,12 @@ local function adjust(key, dir)
 	if item.kind == "checkbox" then
 		accessibility_set(key, not accessibility[key])
 	elseif item.kind == "slider" or item.kind == "number" then
+		local slider = item.kind == "slider" and guielements[pagename(page, key)]
+		local from = slider and slider.value
 		accessibility_set(key, accessibility[key] + dir*item.step)
+		if slider then
+			slider:animatevalue(slidervalue(item, accessibility[key]), from)
+		end
 	else
 		local index = 1
 		for i, entry in ipairs(item.entries) do
@@ -1939,7 +1944,7 @@ function accessibility_optionsactivate(selection)
 end
 
 function accessibility_optionsadjust(selection, dir)
-	adjust(optionskey(selection), dir)
+	adjust(optionspage, optionskey(selection), dir)
 end
 
 ------------------------------------------------------------
@@ -2429,9 +2434,9 @@ function accessibility_pausekeypressed(key)
 			pausemenu_setpage(1) --the pause menu is above
 		end
 	elseif key == "right" or key == "d" then
-		adjust(selectedkey, 1)
+		adjust(pausepage, selectedkey, 1)
 	elseif key == "left" or key == "a" then
-		adjust(selectedkey, -1)
+		adjust(pausepage, selectedkey, -1)
 	elseif key == "return" or key == "enter" or key == "kpenter" or key == " " then
 		if pausea11yselected > count then
 			pausemenu_setpage(1)

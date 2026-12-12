@@ -813,36 +813,11 @@ function volumeslider_step(slider, delta)
 	end
 	local target = math.min(math.max(round(base + delta, 3), 0), 1)
 
-	slider.valueanim = nil
 	slider.value = target
 	local commit = slider.commit or volumeslider_commit --the deadzone slider steps the same way
 	commit(slider)
 
-	if from ~= target then
-		slider.value = from --show the handle where it was, then slide it
-		slider.valueanim = {from = from, to = target, start = love.timer.getTime()}
-	end
-end
-
---moves the handle along the key animation, call every frame with slider.back
---back: true if the last key moved the value back (left/a), anything else counts as forward (right/d)
-function volumeslider_animate(slider)
-	local anim = slider.valueanim
-	if not anim then
-		return
-	end
-
-	if slider.dragging then
-		slider.valueanim = nil --grabbing the handle cancels the animation
-		return
-	end
-
-	local t = (love.timer.getTime() - anim.start) / 0.25
-	slider.value = lerp(anim.from, anim.to, ease_out_quad(t))
-	if t >= 1 then
-		slider.value = anim.to
-		slider.valueanim = nil
-	end
+	slider:animatevalue(target, from)
 end
 
 --joystick deadzone slider (options > misc.): 0 to 1, shown in percent, saved as joydeadzone
@@ -1338,14 +1313,12 @@ local function optionsmisc_sync()
 	end
 
 	local deadzone = guielements["opt_deadzone"]
-	volumeslider_animate(deadzone)
 	if not deadzone.dragging and not deadzone.valueanim and not deadzone.inputting and deadzone.value ~= joystickdeadzone then
 		deadzone.value = joystickdeadzone
 		deadzone.savedvalue = joystickdeadzone
 	end
 
 	--the slider follows the volume unless it is being dragged or is animating from a key press
-	volumeslider_animate(guielements["opt_volume"])
 	if not guielements["opt_volume"].dragging and not guielements["opt_volume"].valueanim and guielements["opt_volume"].value ~= volume then
 		guielements["opt_volume"].value = volume
 		guielements["opt_volume"].savedvalue = volume

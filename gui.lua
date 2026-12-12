@@ -218,7 +218,58 @@ end
 
 local doubleinput = false
 local doubleinputcheck = false
+
+function guielement:animatevalue(target, from)
+	if self.type ~= "scrollbar" then
+		return false
+	end
+
+	from = from or self.value
+	target = math.min(math.max(target, 0), 1)
+	self.wheelanim = nil
+	if from == target then
+		self.value = target
+		self.valueanim = nil
+		return false
+	end
+
+	self.value = from
+	self.valueanim = {
+		from = from,
+		to = target,
+		start = love.timer.getTime(),
+		common = true,
+		current = from
+	}
+	return true
+end
+
+function guielement:updatevalueanimation()
+	local anim = self.valueanim
+	if not anim or not anim.common then
+		return false
+	end
+	if self.dragging or self.inputting or self.value ~= anim.current then
+		self.valueanim = nil
+		return false
+	end
+
+	local t = (love.timer.getTime() - anim.start) / 0.25
+	if t >= 1 then
+		self.value = anim.to
+		self.valueanim = nil
+	else
+		self.value = lerp(anim.from, anim.to, ease_out_quad(t))
+		anim.current = self.value
+	end
+	return true
+end
+
 function guielement:update(dt)
+	if self.type == "scrollbar" then
+		self:updatevalueanimation()
+	end
+
 	if self.active then
 		if self.type == "scrollbar" then
 			--typing cursor: the same animation as text inputs

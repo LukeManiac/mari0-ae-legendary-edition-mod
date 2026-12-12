@@ -420,6 +420,10 @@ Tracked objects now snap onto a track when the centre of their hitbox reaches th
 
 * When an object reaches the end of a track, it keeps the exact `speedx` and `speedy` it had while moving along it.
 
+#### 🎚️ Animated Keyboard Sliders
+
+Sliders now glide to their new values when changed with the keyboard, including accessibility settings in the options and pause menus. Mouse dragging and typed values still apply straight away.
+
 #### 🎬 Intro Motion Graphics
 
 The intro texts now sit on top of 3D motion graphics, like an After Effects title background. A randomiser rolls one when the game boots, and it keeps moving for as long as the intro is up. It never changes into another one.
