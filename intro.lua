@@ -41,7 +41,7 @@ function intro_update(dt)
 	end
 end
 
---prints a single line of text centered on x, y (game pixels), coloured from the graphics behind it
+--prints a single line of text centered on x, y (game pixels), into the glass text's mask
 --scalemult can be a number (same scale for every character) or a function(i) returning the scale of character i, or nil to skip it entirely
 local function intro_printcolour(text, x, y, scalemult, spacingmult)
 	spacingmult = spacingmult or scalemult
@@ -60,7 +60,8 @@ local function intro_printcolour(text, x, y, scalemult, spacingmult)
 			goto continue
 		end
 
-		love.graphics.setColor(255, 255, 255, introalpha*charalpha)
+		--a mask for the glass (intromotion.glasstext): red is the letter, green is how solid it is
+		love.graphics.setColor(255, 255*charalpha, 0, 255)
 
 		--centre of this character's cell (game pixels), spacing stays fixed while the character itself scales
 		--the glyph's own centre is (5, 5), so that is the point anchored to centerx / y
@@ -68,13 +69,7 @@ local function intro_printcolour(text, x, y, scalemult, spacingmult)
 		local charx = (centerx - 5 * charscale) * scale
 		local chary = (y - 5 * charscale) * scale
 
-		--always outlined: the motion graphics behind can be any colour
-		properprintFbackground(char, charx, chary, false, nil, charscale)
-		--the white letter itself (not its outline) is coloured by what's behind it
-		local previousshader = love.graphics.getShader()
-		love.graphics.setShader(intromotion.textshader())
 		properprintF(char, charx, chary, charscale)
-		love.graphics.setShader(previousshader)
 
 		::continue::
 	end
@@ -100,7 +95,9 @@ function intro_draw()
 		return curve * 2.5
 	end
 
-	intro_printcolour(authorname, 200, 112, authorcharscale, 2.5)
+	intromotion.glasstext(112, 2.5, introalpha/255, function()
+		intro_printcolour(authorname, 200, 112, authorcharscale, 2.5)
+	end)
 
 	-- Typewriter effect.
 	local charcount = utf8.len(loadingtext) or #loadingtext
@@ -109,7 +106,9 @@ function intro_draw()
 
 	local visibletext = visiblechars >= charcount and loadingtext or loadingtext:sub(1, (byteend or (#loadingtext + 1)) - 1)
 
-	intro_printcolour(visibletext, 200, 168, 1)
+	intromotion.glasstext(168, 1, introalpha/255, function()
+		intro_printcolour(visibletext, 200, 168, 1)
+	end)
 end
 
 function intro_finish_menu()

@@ -1,8 +1,8 @@
 --Endless 3D motion graphics behind the intro texts, in the style of an After Effects title background.
 --One scene is rolled when the game boots (its type, colours, camera and layout are all random) and it runs
 --for as long as the intro is on screen. Nothing remembers the last launch, so a type can come up twice in a row.
---Everything is drawn in game pixels with a tiny perspective camera and no assets. The one shader colours the intro
---texts from the picture behind them (intromotion.textshader).
+--Everything is drawn in game pixels with a tiny perspective camera and no assets. The shaders turn the intro
+--texts into liquid glass coloured from the picture behind them (intromotion.glasstext).
 intromotion = {}
 
 local W, H = 400, 224
@@ -22,7 +22,7 @@ local bokeh
 local gradientmesh, glowmesh
 local canvas --the scene without the darkening behind the texts
 local blurred --ever smaller copies of canvas; the last one is what the texts take their colour from
-local textshader
+local mask, across, field --the letters, blurred one way, then both ways
 
 local function random(a, b)
 	return a + (b-a)*rng:random()
@@ -1426,30 +1426,98 @@ function intromotion.unload()
 	scene, bokeh = nil, nil
 	gradientmesh, glowmesh = nil, nil
 	canvas, blurred = nil, nil
+	mask, across, field = nil, nil, nil
 end
 
---white text takes the hue of what's behind it (like a "hue" blend mode, which LOVE hasn't got): bright and solid,
---never plain white, and never see-through. Black stays black
-local textcode = [[
-	uniform Image backdrop;
-	uniform vec2 size;
-	uniform vec3 fallback; //the hue to use where the backdrop has none
+--the intro texts are liquid glass: the letters are drawn into a mask, blurred and cut off again, which rounds them into
+--blobs. The blur's slope says which way the glass's surface leans, for its lit rim and the bend in what shows through.
+--Over that goes a vibrant colour overlay in the hue of what's behind, with a thin dark edge to read it by
+
+--a gaussian blur in one direction (run across, then down)
+local blurcode = [[
+	uniform vec2 direction; //the step between samples, a third of the blur's sigma
 
 	vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
 	{
-		vec3 behind = Texel(backdrop, screen_coords/size).rgb;
-		float high = max(behind.r, max(behind.g, behind.b));
-		float low = min(behind.r, min(behind.g, behind.b));
-		vec3 hue = (behind - low)/max(high - low, 0.001);
-		hue = mix(fallback, hue, smoothstep(0.02, 0.06, high - low));
-		return Texel(tex, texture_coords)*color*vec4(mix(vec3(1.0), hue, 0.65), 1.0);
+		vec4 sum = vec4(0.0);
+		float total = 0.0;
+		for (int i = -8; i <= 8; i++) {
+			float weight = exp(-float(i*i)/18.0);
+			sum += Texel(tex, texture_coords + direction*float(i))*weight;
+			total += weight;
+		}
+		return sum/total;
 	}
 ]]
+
+--drawn with the blurred mask as its texture: red is how much letter is here, green/red how solid that letter is
+local glasscode = [[
+	uniform Image scenery;  //the scene, for what shows through
+	uniform Image backdrop; //a blurred copy of it, for the colour
+	uniform vec2 size;
+	uniform vec3 fallback;  //the hue to use where the backdrop has none
+	uniform float px;       //one pixel of the font, on screen
+	uniform float time;
+	uniform float wobble;
+
+	vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+	{
+		//the blobs never sit quite still
+		vec2 flow = vec2(sin(screen_coords.y/(px*2.6) + time*2.4), cos(screen_coords.x/(px*3.1) + time*1.9))*px*wobble;
+		vec2 p = texture_coords + flow/size;
+
+		vec2 here = Texel(tex, p).rg;
+		float v = here.r;
+		float aa = 0.7/px;
+		float body = smoothstep(0.42 - aa, 0.42 + aa, v);
+		float edge = smoothstep(0.17 - aa, 0.17 + aa, v);
+		float shadow = smoothstep(0.1, 0.6, Texel(tex, p - vec2(0.45, 0.8)*px/size).r);
+
+		//the surface: flat in the middle of a stroke, rolling off at its sides
+		vec2 across = vec2(px*0.4/size.x, 0.0);
+		vec2 down = vec2(0.0, px*0.4/size.y);
+		vec2 slope = vec2(Texel(tex, p + across).r - Texel(tex, p - across).r, Texel(tex, p + down).r - Texel(tex, p - down).r);
+		vec3 normal = normalize(vec3(-slope*2.2, 0.45));
+		float depth = smoothstep(0.42, 0.82, v);
+
+		//colour: the hue behind, at full saturation
+		vec3 behind = Texel(backdrop, screen_coords/size).rgb;
+		float low = min(behind.r, min(behind.g, behind.b));
+		vec3 tint = behind - low + fallback*0.01;
+		float high = max(tint.r, max(tint.g, tint.b));
+		low = min(tint.r, min(tint.g, tint.b));
+		vec3 hue = (tint - low)/max(high - low, 0.001);
+		//only the hues too dark to read on a dark scene (deep blue) are lifted a little
+		float brightness = dot(hue, vec3(0.299, 0.587, 0.114));
+		vec3 overlay = mix(hue, vec3(1.0), max(0.0, 0.42 - brightness)/(1.0 - brightness));
+
+		//glass: the scene bent through it under the overlay, lit from the top left, with a bounce at the bottom right
+		vec3 through = Texel(scenery, (screen_coords - normal.xy*px*3.0)/size).rgb;
+		vec3 glass = mix(through, overlay, 0.82);
+		vec3 light = normalize(vec3(-0.5, -0.7, 0.55));
+		glass *= 0.9 + 0.25*max(dot(normal, light), 0.0);
+		glass += (1.0 - depth)*0.28*mix(overlay, vec3(1.0), 0.5);
+		glass += pow(max(dot(normal, normalize(light + vec3(0.0, 0.0, 1.0))), 0.0), 24.0)*0.75*(1.0 - depth*0.6);
+		glass += pow(max(dot(normal, normalize(vec3(0.5, 0.7, 0.5))), 0.0), 10.0)*0.3*overlay*(1.0 - depth);
+
+		//the glass over its dark edge, over its shadow
+		float under = 1.0 - (1.0 - 0.45*shadow)*(1.0 - 0.72*edge);
+		float alpha = body + under*(1.0 - body);
+		float solid = clamp(here.g/max(v, 0.001), 0.0, 1.0);
+		return vec4(glass*body/max(alpha, 0.001), alpha*solid*color.a);
+	}
+]]
+
+local blurshader, glassshader
 
 local function newcanvases()
 	local w, h = W*scale, H*scale
 	canvas = lg.newCanvas(w, h)
 	canvas:setFilter("linear", "linear")
+	mask, across, field = lg.newCanvas(w, h), lg.newCanvas(w, h), lg.newCanvas(w, h)
+	for _, c in ipairs({mask, across, field}) do
+		c:setFilter("linear", "linear")
+	end
 	blurred = {}
 	--halved until it's 50 pixels wide or less, so every pixel of the last one is an average of its surroundings
 	while w > 50 do
@@ -1460,18 +1528,64 @@ local function newcanvases()
 	end
 end
 
---the shader for text drawn over this frame's scene, or nil while there's no scene
-function intromotion.textshader()
-	if not (scene and blurred) then
-		return nil
+--draws one line of text as liquid glass over this frame's scene. y: the line's middle (game pixels), size: its text
+--scale, alpha 0-1, and print draws its letters, in red 255 with green as each letter's own opacity
+function intromotion.glasstext(y, size, alpha, print)
+	if not (scene and blurred) or alpha <= 0 then
+		return
 	end
-	textshader = textshader or lg.newShader(textcode)
+	blurshader = blurshader or lg.newShader(blurcode)
+	glassshader = glassshader or lg.newShader(glasscode)
+
+	local w, h = canvas:getDimensions()
+	local px = size*scale
+	local sigma = px*0.45
+	--only the line's own strip of the screen is worked on
+	local top, bottom = floor((y - 8*size - 8)*scale), floor((y + 8*size + 8)*scale)
+
+	lg.push("all")
+	lg.origin()
+	lg.setScissor()
+	lg.setShader()
+	lg.setCanvas(mask)
+	lg.clear(0, 0, 0, 0)
+	lg.setBlendMode("alpha")
+	print()
+
+	lg.setColor(255, 255, 255, 255)
+	lg.setBlendMode("replace", "premultiplied")
+	lg.setShader(blurshader)
+	lg.setCanvas(across)
+	lg.clear(0, 0, 0, 0)
+	lg.setScissor(0, top, w, bottom - top)
+	blurshader:send("direction", {sigma/3/w, 0})
+	lg.draw(mask)
+	lg.setScissor()
+	lg.setCanvas(field)
+	lg.clear(0, 0, 0, 0)
+	lg.setScissor(0, top, w, bottom - top)
+	blurshader:send("direction", {0, sigma/3/h})
+	lg.draw(across)
+	lg.pop()
+
 	local c = scene.color1
 	local high, low = max(c[1], c[2], c[3]), min(c[1], c[2], c[3])
-	textshader:send("backdrop", blurred[#blurred])
-	textshader:send("size", {canvas:getPixelDimensions()})
-	textshader:send("fallback", {(c[1]-low)/(high-low), (c[2]-low)/(high-low), (c[3]-low)/(high-low)})
-	return textshader
+	glassshader:send("scenery", canvas)
+	glassshader:send("backdrop", blurred[#blurred])
+	glassshader:send("size", {w, h})
+	glassshader:send("fallback", {(c[1]-low)/(high-low), (c[2]-low)/(high-low), (c[3]-low)/(high-low)})
+	glassshader:send("px", px)
+	glassshader:send("time", clock)
+	glassshader:send("wobble", accessibility_reducemotion() and 0 or 0.16)
+
+	lg.push("all")
+	lg.origin()
+	lg.setScissor(0, top, w, bottom - top)
+	lg.setBlendMode("alpha")
+	lg.setColor(255, 255, 255, 255*alpha)
+	lg.setShader(glassshader)
+	lg.draw(field)
+	lg.pop()
 end
 
 function intromotion.update(dt)
