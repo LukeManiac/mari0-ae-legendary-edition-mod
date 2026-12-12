@@ -69,6 +69,7 @@ function door:link()
 	end
 end
 
+
 function door:update(dt)	
 	if self.targetopen ~= self.open then
 		if self.forceclose then

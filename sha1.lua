@@ -56,6 +56,7 @@
 ------------------------------------------------------------------------------------------
 ------------------------------------------------------------------------------------------
 
+
 --
 -- Return a W32 object for the number zero
 --
@@ -249,6 +250,7 @@ local function ROTATE(bits, a)
 
 end
 
+
 local binary_to_hex = {
    ["0000"] = "0",
    ["0001"] = "1",
@@ -301,6 +303,7 @@ local x6ED9EBA1 = from_hex("6ED9EBA1")
 local x8F1BBCDC = from_hex("8F1BBCDC")
 local xCA62C1D6 = from_hex("CA62C1D6")
 
+
 function sha1(msg)
 
    assert(type(msg) == 'string')
@@ -331,6 +334,8 @@ function sha1(msg)
 
    local L64 = string.char( 0) .. string.char( 0) .. string.char( 0) .. string.char( 0) -- high 32 bits
             .. string.char(B1) .. string.char(B2) .. string.char(B3) .. string.char(B4) --  low 32 bits
+
+
 
    msg = msg .. first_append .. second_append .. L64         
 
@@ -687,6 +692,7 @@ local xor_with_0x36 = {
    [string.char(254)] = string.char(200),   [string.char(255)] = string.char(201),
 }
 
+
 local blocksize = 64 -- 512 bits
 
 function hmac_sha1(key, text)
@@ -706,6 +712,8 @@ end
 function hmac_sha1_binary(key, text)
    return hex_to_binary(hmac_sha1(key, text))
 end
+
+
 
 --[[------------ VALIDATION TESTS -- uncomment to execute  ------------------------------------
 
@@ -812,6 +820,8 @@ print(97) assert("98a9dd7b57418937cbd42f758baac4754d5a4a4b" == sha1(string.char(
 print(98) assert("578487979de082f69e657d165df5031f1fa84030" == sha1(string.char(189,240,198,207,102,142,241,154):rep(684)), 98)
 print(99) assert("3e6667b40afb6bcc052654dd64a653ad4b4f9689" == sha1(string.char(85,82,55,80,43,17,57,20,157,10,148,85,154,58,254,254,221,132,53,105,43,234,251,110,111):rep(712)), 99)
 
+
+
 --
 -- now tests for the HMAC-SHA1 computation
 --
@@ -819,6 +829,7 @@ print(99) assert("3e6667b40afb6bcc052654dd64a653ad4b4f9689" == sha1(string.char(
 assert("31285f3fa3c6a086d030cf0f06b07e7a96b5cbd0" == hmac_sha1("63xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",   "data"), 100)
 assert("2d183212abc09247e21282d366eeb14d0bc41fb4" == hmac_sha1("64xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",  "data"), 101)
 assert("ff825333e64e696fc13d82c19071fa46dc94a066" == hmac_sha1("65xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "data"),  102)
+
 
 print(103) assert("ecc8b5d3abb5182d3d570a6f060fef2ee6c11a44" == hmac_sha1(string.char(220,58,17,206,77,234,240,187,69,25,179,182,186,38,57,83,120,107,198,148,234,246,46,96,83,28,231,89,3,169,42,62,125,235,137), string.char(1,225,98,83,100,71,237,241,239,170,244,215,3,254,14,24,216,66,69,30,124,126,96,177,241,20,44,3,92,111,243,169,100,119,198,167,146,242,30,124,7,22,251,52,235,95,211,145,56,204,236,37,107,139,17,184,65,207,245,101,241,12,50,149,19,118,208,133,198,33,80,94,87,133,146,202,27,89,201,218,171,206,21,191,43,77,127,30,187,194,166,39,191,208,42,167,77,202,186,225,4,86,218,237,157,117,175,106,63,166,132,136,153,243,187)), 103)
 

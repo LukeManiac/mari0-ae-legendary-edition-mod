@@ -454,20 +454,6 @@ function love.load()
 	end
 	print("done loading .luas!")
 
-	--liquidglasstext nitpick: route the main printers through liquid glass blobs + wave
-	if liquidglasstext then
-		properprintfast = liquidglasstext.wrap(properprintfast)
-		properprintfastbackground = liquidglasstext.wrap(properprintfastbackground)
-		properprintFast = liquidglasstext.wrap(properprintFast)
-		properprintFastbackground = liquidglasstext.wrap(properprintFastbackground)
-		properprintf = liquidglasstext.wrap(properprintf)
-		properprintfbackground = liquidglasstext.wrap(properprintfbackground)
-		properprintF = liquidglasstext.wrap(properprintF)
-		properprintFbackground = liquidglasstext.wrap(properprintFbackground)
-		properprint = liquidglasstext.wrap(properprint)
-		properprintbackground = liquidglasstext.wrap(properprintbackground)
-	end
-
 	love.graphics.clear(0, 0, 0)
 	love.graphics.present()
 
@@ -1243,9 +1229,6 @@ function love.update(dt)
 	if music then
 		music:update()
 	end
-	if liquidglasstext then
-		liquidglasstext.update(dt)
-	end
 	dt = math.min(0.01666667, dt)
 
 	--axes and hats bound to button controls press and release them like buttons
@@ -1355,7 +1338,7 @@ function love.draw(donotupdate)
 			androidDraw()
 		end
 	elseif (guiglass and guiglass.wantscanvas()) or (liquidglasstext and liquidglasstext.wantscanvas()) then
-		--the liquid glass GUI (and liquidglasstext) reads what's behind each element, and the window itself can't be read back,
+		--the liquid glass GUI reads what's behind each element, and the window itself can't be read back,
 		--so the frame is drawn into a canvas first and then put on the window
 		local ww, wh = love.graphics.getDimensions()
 		if not glassrootcanvas or glassrootcanvas:getWidth() ~= ww or glassrootcanvas:getHeight() ~= wh then
@@ -1933,6 +1916,7 @@ function loadconfig(nodefaultconfig)
 	end
 	players = 1
 end
+
 
 function defaultconfig()
 	--------------
@@ -3180,7 +3164,7 @@ function getupdate()
 end
 
 --TTF Printing
-function properprintfast(s, x, y, size)
+local function properprintfast_raw(s, x, y, size)
 	if s == nil then
 		return
 	end
@@ -3189,7 +3173,7 @@ function properprintfast(s, x, y, size)
 	love.graphics.setFont(font)
 	love.graphics.print(s, x, y-scale, 0, size*scale, size*scale)
 end
-function properprintfastbackground(s, x, y, size)
+local function properprintfastbackground_raw(s, x, y, size)
 	--outlines
 	if s == nil then
 		return
@@ -3200,7 +3184,7 @@ function properprintfastbackground(s, x, y, size)
 	love.graphics.setFont(font)
 	love.graphics.print(s, x, y-scale, 0, size*scale, size*scale)
 end
-function properprintfastf(s, x, y, w, size) --word wrap
+local function properprintfastf_raw(s, x, y, w, size) --word wrap
 	if s == nil then
 		return
 	end
@@ -3208,7 +3192,7 @@ function properprintfastf(s, x, y, w, size) --word wrap
 	love.graphics.setFont(font)
 	love.graphics.printf(s, x, y-scale, w, "left", 0, size*scale, size*scale)
 end
-function properprintFast(s, x, y, size)
+local function properprintFast_raw(s, x, y, size)
 	--CAPITALS
 	if s == nil then
 		return
@@ -3217,7 +3201,7 @@ function properprintFast(s, x, y, size)
 	love.graphics.setFont(fontCAP)
 	love.graphics.print(s, x, y-scale, 0, size*scale, size*scale)
 end
-function properprintFastbackground(s, x, y, size)
+local function properprintFastbackground_raw(s, x, y, size)
 	if s == nil then
 		return
 	end
@@ -3228,7 +3212,7 @@ function properprintFastbackground(s, x, y, size)
 	love.graphics.print(s, x, y-scale, 0, size*scale, size*scale)
 end
 --UTF-8 Printing
-function properprintf(s, x, y, size)
+local function properprintf_raw(s, x, y, size)
 	--UTF-8
 	if s then
 		local size = size or 1
@@ -3244,7 +3228,7 @@ function properprintf(s, x, y, size)
 		end
 	end
 end
-function properprintfbackground(s, x, y, include, color, size)
+local function properprintfbackground_raw(s, x, y, include, color, size)
 	--UTF-8 outline
 	if s then
 		local size = size or 1
@@ -3261,13 +3245,17 @@ function properprintfbackground(s, x, y, include, color, size)
 		
 		if include ~= false then
 			if color then
-				love.graphics.setColor(color)
+				if liquidglasstext.isdrawing() then
+					love.graphics.setColor(255, color[4] or 255, 0, 255)
+				else
+					love.graphics.setColor(color)
+				end
 			end
-			properprintf(s, startx, starty, size)
+			properprintf_raw(s, startx, starty, size)
 		end
 	end
 end
-function properprintF(s, x, y, size)
+local function properprintF_raw(s, x, y, size)
 	--UTF-8 CAPITALS
 	if s then
 		local contrast = accessibility_contrasttext() --increase contrast: grey text is drawn brighter
@@ -3285,7 +3273,7 @@ function properprintF(s, x, y, size)
 		accessibility_restoretext(contrast)
 	end
 end
-function properprintFbackground(s, x, y, include, color, size)
+local function properprintFbackground_raw(s, x, y, include, color, size)
 	--UTF-8 CAPITALS OUTLINE
 	if s then
 		local size = size or 1
@@ -3302,14 +3290,18 @@ function properprintFbackground(s, x, y, include, color, size)
 		
 		if include ~= false then
 			if color then
-				love.graphics.setColor(color)
+				if liquidglasstext.isdrawing() then
+					love.graphics.setColor(255, color[4] or 255, 0, 255)
+				else
+					love.graphics.setColor(color)
+				end
 			end
-			properprintF(s, startx, starty, size)
+			properprintF_raw(s, startx, starty, size)
 		end
 	end
 end
 --Normal Mari0 Printing (no utf-8, Capitals may be displayed as a special character)
-function properprint(s, x, y, size)
+local function properprint_raw(s, x, y, size)
 	if s == nil then
 		return
 	end
@@ -3329,7 +3321,7 @@ function properprint(s, x, y, size)
 	end
 	accessibility_restoretext(contrast)
 end
-function properprintbackground(s, x, y, include, color, size)
+local function properprintbackground_raw(s, x, y, include, color, size)
 	local size = size or 1
 	local startx, starty = x, y
 	local skip = 0
@@ -3350,10 +3342,105 @@ function properprintbackground(s, x, y, include, color, size)
 	
 	if include ~= false then
 		if color then
-			love.graphics.setColor(color)
+			if liquidglasstext.isdrawing() then
+				love.graphics.setColor(255, color[4] or 255, 0, 255)
+			else
+				love.graphics.setColor(color)
+			end
 		end
-		properprint(s, startx, starty, size)
+		properprint_raw(s, startx, starty, size)
 	end
+end
+
+local function properprint_glass(draw, s, x, y, size, wrapwidth, measurefont)
+	if not s or not LiquidGlassText or liquidglasstext.isdrawing() then
+		return draw()
+	end
+
+	size = size or 1
+	local px = size*scale
+	local text = tostring(s)
+	local linecount = 1 + select(2, text:gsub("\n", ""))
+	local maxwidth = 0
+	for line in (text .. "\n"):gmatch("(.-)\n") do
+		local linewidth
+		if measurefont then
+			linewidth = measurefont:getWidth(line)
+		else
+			linewidth = (utf8.len(line) or #line)*8
+		end
+		maxwidth = math.max(maxwidth, linewidth)
+		if wrapwidth and wrapwidth > 0 then
+			linecount = linecount + math.max(0, math.ceil(linewidth/wrapwidth)-1)
+		end
+	end
+
+	local width = (wrapwidth and wrapwidth > 0 and wrapwidth or maxwidth)*px
+	local height = (linecount*10 + 8)*px
+	local transform = love.graphics.getTransform()
+	local corners = {
+		{x-4*px, y-4*px},
+		{x+width+4*px, y-4*px},
+		{x-4*px, y+height+4*px},
+		{x+width+4*px, y+height+4*px}
+	}
+	local top, bottom
+	for _, point in ipairs(corners) do
+		local _, screeny = transform:transformPoint(point[1], point[2])
+		top = top and math.min(top, screeny) or screeny
+		bottom = bottom and math.max(bottom, screeny) or screeny
+	end
+	local transformedx, transformedy = transform:transformPoint(x, y)
+	local transformedx2, transformedy2 = transform:transformPoint(x+px, y)
+	local actualpx = math.sqrt((transformedx2-transformedx)^2 + (transformedy2-transformedy)^2)
+	if actualpx <= 0 then
+		return draw()
+	end
+	return liquidglasstext.draw(function()
+		love.graphics.setColor(255, 255, 255, 255)
+		draw()
+	end, {
+		pixelSize = actualpx,
+		top = top,
+		bottom = bottom,
+		alpha = 1,
+		wobble = 0.32,
+		preserveTransform = true
+	})
+end
+
+function properprintfast(s, x, y, size)
+	return properprint_glass(function() properprintfast_raw(s, x, y, size) end, s, x, y, size, nil, font)
+end
+function properprintfastbackground(s, x, y, size)
+	return properprint_glass(function() properprintfastbackground_raw(s, x, y, size) end, s, x, y, size, nil, font)
+end
+function properprintfastf(s, x, y, w, size)
+	return properprint_glass(function() properprintfastf_raw(s, x, y, w, size) end, s, x, y, size, w, font)
+end
+function properprintFast(s, x, y, size)
+	return properprint_glass(function() properprintFast_raw(s, x, y, size) end, s, x, y, size, nil, fontCAP)
+end
+function properprintFastbackground(s, x, y, size)
+	return properprint_glass(function() properprintFastbackground_raw(s, x, y, size) end, s, x, y, size, nil, fontCAP)
+end
+function properprintf(s, x, y, size)
+	return properprint_glass(function() properprintf_raw(s, x, y, size) end, s, x, y, size)
+end
+function properprintfbackground(s, x, y, include, color, size)
+	return properprint_glass(function() properprintfbackground_raw(s, x, y, include, color, size) end, s, x, y, size)
+end
+function properprintF(s, x, y, size)
+	return properprint_glass(function() properprintF_raw(s, x, y, size) end, s, x, y, size)
+end
+function properprintFbackground(s, x, y, include, color, size)
+	return properprint_glass(function() properprintFbackground_raw(s, x, y, include, color, size) end, s, x, y, size)
+end
+function properprint(s, x, y, size)
+	return properprint_glass(function() properprint_raw(s, x, y, size) end, s, x, y, size)
+end
+function properprintbackground(s, x, y, include, color, size)
+	return properprint_glass(function() properprintbackground_raw(s, x, y, include, color, size) end, s, x, y, size)
 end
 
 function bool2int(theboolean)
@@ -3986,7 +4073,7 @@ function loadnitpicks(localpath)
 	AutomaticAnimationReload = t.automaticanimationreload
 	UnlockAllWorldsPersistently = t.unlockallworldspersistently
 	NoLiquidGlass = t.noliquidglass --opaque glass: no blur, no shine, black panes (guiglass.panel)
-	LiquidGlassText = t.liquidglasstext --every properprint* string is liquid glass with a wave (liquidglasstext.lua)
+	LiquidGlassText = t.liquidglasstext
 
 	if MarioMakerBlockPhysics then
 		mushroomtime = mmmushroomtime

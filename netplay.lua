@@ -634,6 +634,7 @@ function net_levelscreensync()
 	return false
 end
 
+
 function net_sendchat(s)
 	table.insert(chatmessages, {id = playerlist[1].id, message = s})
 	if SERVER then

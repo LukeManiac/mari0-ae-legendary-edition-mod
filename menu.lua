@@ -1278,7 +1278,8 @@ local nitpickkeys = {
 	"automaticmapreload",
 	"automaticanimationreload",
 	"unlockallworldspersistently",
-	"noliquidglass"
+	"noliquidglass",
+	"liquidglasstext"
 }
 
 function generatenitpicksfile()

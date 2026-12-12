@@ -156,6 +156,7 @@ function onlinemenu_draw()
 	end
 end
 
+
 --A player's card (online play and the lobby's player list): a glass pane with a bright rim, in place of the old black
 --box with a white outline. Your own card (focus) is lighter. It has no shadow, since it sits on a window and the
 --lobby's list cuts it at its edges

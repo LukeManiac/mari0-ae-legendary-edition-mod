@@ -78,7 +78,7 @@ The project covers a broad range of Mari0 AE systems, including:
 * 🎬 Replaced the intro graphic with the author's name (`authorname` in `variables.lua`), which scales in using a random motion curve
 * 🌈 Intro text is now drawn per character with an oscillating colour based on `authorcolour`, offset by character index
 * ⏭️ New `skipintro` nitpick, which skips the intro completely
-* 🔤 New `liquidglasstext` nitpick: every `properprint*` string is drawn as liquid glass (intro-style blobs) with a stronger wavy displacement
+* 🔤 New `liquidglasstext` nitpick: every `properprint*` string is drawn as liquid glass (intro-style blobs) with a stronger wavy displacement, except for the crash overlay
 * 🚫 Removed intro skipping and the intro fade-out; the intro now always plays to the end of its sound before transitioning to the menu
 * 〰️ Strengthened the `drift_pull`, `arch`, `tidal`, `dip`, `crest` and `hook` motion curves, which were previously almost indistinguishable from linear
 * 🧭 Toggleable player coordinate display with F9 and `showplayercoords`
@@ -405,7 +405,7 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 - `unlockallworldspersistently`: Unlocks every world in every mappack when the game starts, for good, the same as typing the Konami code in a mappack whose worlds are all unlocked already. Only read from the global `nitpicks.json`.
 - `noliquidglass`: Opaque liquid glass. GUI elements, popup boxes and the Android touch buttons are plain panes at 150 of 255 opacity (`guiglass.opaquealpha`), black unless they have a colour of their own, with a flat outline instead of the blur, the shine and the shadow. They still lean, grow, squash and wobble. It's where **Reduce transparency** (accessibility) starts.
 
-- `liquidglasstext`: Every string drawn with the game's `properprint*` printers becomes liquid glass, using the same blob-mask approach as the intro texts (`intromotion.glasstext` / `liquidglasstext.lua`). Letters are rounded into glass, lit on the rim, and displaced by a wavy flow (stronger than the intro). **Reduce motion** (accessibility) turns the wave off. The frame is drawn to a canvas when needed so the glass can sample what's behind the letters.
+- `liquidglasstext`: Every string drawn with the game's `properprint*` printers becomes liquid glass, using the same blob-mask approach as the intro texts (`liquidglasstext.lua`). Letters are rounded into glass, lit on the rim, and displaced by a wavy flow (stronger than the intro). **Reduce motion** (accessibility) turns the wave off. The frame is drawn to a canvas when needed so the glass can sample what's behind the letters. The fatal crash overlay keeps its plain text so errors remain readable.
 
 ---
 
@@ -430,7 +430,7 @@ The intro texts now sit on top of 3D motion graphics, like an After Effects titl
 * The intro now lasts as long as its sound, rounded up to a multiple of `introfactor` (5 seconds, set at the top of `intro.lua`): a sound of 5 seconds or less gives 5, anything longer up to 10 gives 10, and so on.
 * The intro text about GTA 6 coming out is gone, now that the game has had its release date.
 
-It all lives in the new `intromotion.lua`.
+The motion graphics live in `intromotion.lua`; their shared glass-text renderer lives in `liquidglasstext.lua`.
 
 #### 🧭 Icon Tabs
 
@@ -497,6 +497,7 @@ Every string drawn with the game's `properprint`, `properprintF`, `properprintf`
 * A wavy displacement runs through the blobs (two layered flows, stronger than the intro's wobble) so the text never sits still.
 * **Reduce motion** (accessibility) stops the wave.
 * The frame is kept on a canvas when this nitpick is on, so the glass can sample the backdrop the same way the GUI glass does.
+* The fatal crash overlay stays plain text, so the error and traceback remain readable.
 
 ### ✨ Improvements
 
@@ -548,7 +549,7 @@ For anyone working with the GUI code:
 * The glass shader's seventh setting, `u[6]`, also holds the split in its third value (`u[6].z`, in target pixels). Its first two values are still the uv offset of the backdrop copy.
 * In the shader, `corner` is 0 along a straight side and 1 in a corner's curve, and `cornerboost` (1 to 1.6) scales the bend, the split, the edge shading and the inner glow with it. `bodylight()` is the reflection and thickness shading.
 
-It lives in the new `liquidglasstext.lua`. The intro keeps its own path in `intromotion.lua`.
+The shared renderer lives in `liquidglasstext.lua`. `intromotion.lua` now uses it for the intro text as well.
 
 ## v1.7.1 (Sonic update)
 

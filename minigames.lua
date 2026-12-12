@@ -62,7 +62,7 @@ local function T(key)
 end
 
 local function rnd(a, b) --randomisers don't have to output whole numbers
-	return a + math.random()*(b-a)
+	return lerp(a, b, math.random())
 end
 
 local function randomsign()
