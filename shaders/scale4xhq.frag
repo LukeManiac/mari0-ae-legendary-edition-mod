@@ -19,7 +19,6 @@
 */
 // modified by slime73 for use with love pixeleffects
 
-
 const float mx = 1.00;      // start smoothing wt.
 const float k = -1.10;      // wt. decrease factor
 const float max_w = 0.75;   // max filter weigth

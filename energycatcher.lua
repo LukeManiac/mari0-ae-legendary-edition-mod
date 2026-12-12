@@ -91,7 +91,6 @@ function energycatcher:activate()
 	self.activated = true
 end
 
-
 function energycatcher:leftcollide(a, b)
 	if self:globalcollide(a, b) then
 		return false

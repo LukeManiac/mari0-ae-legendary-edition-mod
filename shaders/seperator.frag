@@ -4,7 +4,6 @@ const vec2 blueoffset = vec2(-2.0, 0.0);
 
 extern vec2 textureSize;
 
-
 vec4 effect(vec4 vcolor, Image texture, vec2 texture_coords, vec2 pixel_coords)
 {		
 	vec2 redzoomtvec = mod((texture_coords) + redoffset/textureSize, 1.0);
@@ -17,5 +16,4 @@ vec4 effect(vec4 vcolor, Image texture, vec2 texture_coords, vec2 pixel_coords)
 	
 	return vec4(redinput.r, greeninput.g, blueinput.b, 1.0);
 }
-
 

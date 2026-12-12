@@ -415,7 +415,6 @@ function plantcreeper:draw()
 	love.graphics.setStencilTest()
 end
 
-
 function plantcreeper:stomp(x, b)
 	self.stomped = true
 	self.movingdir = "backwards"

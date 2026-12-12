@@ -182,7 +182,6 @@ table.insert(toenter, {name = "switchblocktrigger",
 	}
 })
 
-
 table.insert(toenter, {name = "playerlandsonground",
 	t= {
 		t="trigger",
@@ -199,7 +198,6 @@ table.insert(toenter, {name = "playerlandsonground",
 		}
 	}
 })
-
 
 table.insert(toenter, {name = "playerhurt",
 	t= {
@@ -425,7 +423,6 @@ table.insert(toenter, {name = "playerissize",
 		}
 	}
 })
-
 
 table.insert(toenter, {name = "buttonhelddown",
 	t= {
@@ -1240,7 +1237,6 @@ table.insert(toenter, {name = "loadlevelinstant",
 	}
 })
 
-
 table.insert(toenter, {name = "nextlevel", 
 	t = {
 		t="action",
@@ -1870,7 +1866,6 @@ table.insert(toenter, {name = "waitforinput",
 		}
 	}
 })
-
 
 table.insert(toenter, {name = "waitfortrigger", 
 	t = {

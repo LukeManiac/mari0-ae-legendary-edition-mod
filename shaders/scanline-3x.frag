@@ -20,7 +20,6 @@ This shader works best at scale 3x or else the pixels don't match up correctly.
 */
 // modified by slime73 for use with love pixeleffects
 
-
 vec4 effect(vec4 vcolor, Image texture, vec2 texture_coords, vec2 pixel_coords)
 { 
 	vec4 rgb = Texel(texture, texture_coords);

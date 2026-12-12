@@ -938,7 +938,6 @@ function boomerang:ceilcollide(a, b)
 	return false
 end
 
-
 function boomerang:globalcollide(a, b)
 	if self.boomerangbrocollide == a then
 		--a player's boomerang only goes back into the hand of the one who threw it

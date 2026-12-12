@@ -15,7 +15,6 @@ extern vec2 inputSize;
 extern vec2 outputSize;
 extern vec2 textureSize;
 
-
 #define SCANLINES
 
 // Enable screen curvature.
@@ -35,7 +34,6 @@ const float outputGamma = 2.2;
 // Macros.
 #define TEX2D(tex, c) pow(checkTexelBounds(tex, (c)), vec4(inputGamma))
 const float PI = 3.141592653589;
-
 
 vec2 bounds = vec2(inputSize.x / textureSize.x, 1.0 - inputSize.y / textureSize.y);
 
@@ -68,7 +66,6 @@ vec4 checkTexelBounds(Image tex, vec2 coords)
 }
 #endif
 
-
 /*
 vec4 checkTexelBounds(Image tex, vec2 coords)
 {
@@ -83,7 +80,6 @@ vec4 checkTexelBounds(Image tex, vec2 coords)
 	return color;
 }
 */
-
 
 // Calculate the influence of a scanline on the current pixel.
 //

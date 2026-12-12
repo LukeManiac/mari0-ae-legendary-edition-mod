@@ -5,7 +5,6 @@
 */
 // modified by slime73 for use with love pixeleffects
 
-
 extern vec2 textureSize;
 
 const float gamma = 2.4;

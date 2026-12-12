@@ -6,7 +6,6 @@
     modified by slime73 for use with love2d and mari0
 */
 
-
 extern vec2 textureSize;
 
 vec3 grayscale(vec3 color)

@@ -1357,7 +1357,6 @@ function goomba:dotrack(track)
 	end
 end
 
-
 function goomba:dosupersize()
 	if (self.t == "goomba" or self.t == "biggoomba" or self.t == "goombrat") then
 		self.nostompsound = true

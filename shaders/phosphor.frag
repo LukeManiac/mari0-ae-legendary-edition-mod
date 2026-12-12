@@ -20,7 +20,6 @@
 
 extern vec2 textureSize;
 
-
 // 0.5 = the spot stays inside the original pixel
 // 1.0 = the spot bleeds up to the center of next pixel
 const float PHOSPHOR_WIDTH = 0.9;

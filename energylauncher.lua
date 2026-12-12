@@ -156,7 +156,6 @@ function energylauncher:floorcollide(a, b)
 	end
 end
 
-
 function energylauncher:globalcollide(a, b)
 
 end

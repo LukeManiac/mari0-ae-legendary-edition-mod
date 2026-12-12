@@ -41,7 +41,7 @@ function intro_update(dt)
 	end
 end
 
---prints a single line of text centered on x, y (game pixels), into the glass text's mask
+--prints a single line of text centered on x, y (game pixels), into the liquid glass mask
 --scalemult can be a number (same scale for every character) or a function(i) returning the scale of character i, or nil to skip it entirely
 local function intro_printcolour(text, x, y, scalemult, spacingmult)
 	spacingmult = spacingmult or scalemult
@@ -60,7 +60,7 @@ local function intro_printcolour(text, x, y, scalemult, spacingmult)
 			goto continue
 		end
 
-		--a mask for the glass (intromotion.glasstext): red is the letter, green is how solid it is
+		--a mask for liquidglasstext: red is the letter, green is how solid it is
 		love.graphics.setColor(255, 255*charalpha, 0, 255)
 
 		--centre of this character's cell (game pixels), spacing stays fixed while the character itself scales
@@ -95,6 +95,7 @@ function intro_draw()
 		return curve * 2.5
 	end
 
+	--liquid glass text (liquidglasstext.lua via intromotion.glasstext, coloured from the motion graphics)
 	intromotion.glasstext(112, 2.5, introalpha/255, function()
 		intro_printcolour(authorname, 200, 112, authorcharscale, 2.5)
 	end)

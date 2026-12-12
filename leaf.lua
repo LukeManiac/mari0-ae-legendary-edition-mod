@@ -150,7 +150,6 @@ function leaf:passivecollide(a, b)
 	end	
 end
 
-
 function leaf:jump(x)
 
 end

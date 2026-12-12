@@ -145,11 +145,9 @@ local OBJDEF = { VERSION = VERSION }
 --
 ---------------------------------------------------------------------------
 
-
 local author = "-[ JSON.lua package by Jeffrey Friedl (http://regex.info/blog/lua/json), version " .. tostring(VERSION) .. " ]-"
 local isArray  = { __tostring = function() return "JSON array"  end }    isArray.__index  = isArray
 local isObject = { __tostring = function() return "JSON object" end }    isObject.__index = isObject
-
 
 function OBJDEF:newArray(tbl)
    return setmetatable(tbl or {}, isArray)
@@ -320,7 +318,6 @@ local function grok_number(self, text, start, etc)
    return as_number, i
 end
 
-
 local function grok_string(self, text, start, etc)
 
    if text:sub(start,start) ~= '"' then
@@ -488,7 +485,6 @@ local function grok_array(self, text, start, etc)
    end
    self:onDecodeError("unclosed '['", text, start, etc)
 end
-
 
 grok_one = function(self, text, start, etc)
    -- Skip any whitespace
@@ -673,7 +669,6 @@ end
 --
 local encode_value -- must predeclare because it calls itself
 function encode_value(self, value, parents, etc)
-
 
    if value == nil then
       return 'null'

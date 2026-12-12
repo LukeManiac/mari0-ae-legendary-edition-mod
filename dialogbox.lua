@@ -73,10 +73,8 @@ function dialogbox:draw()
 	local boxheight = 45
 	local margin = 4
 	local lineheight = 10
-	love.graphics.setColor(0, 0, 0, 127)
-	love.graphics.rectangle("fill", scale*margin, (height*16-boxheight-margin)*scale, (width*16-margin*2)*scale, boxheight*scale)
+	guiglass.window(scale*margin, (height*16-boxheight-margin)*scale, (width*16-margin*2)*scale, boxheight*scale)
 	love.graphics.setColor(255, 255, 255)
-	drawrectangle(5, (height*16-margin-boxheight+1), (width*16-margin*2-2), boxheight-2)
 	
 	local availablepixelsx = width*16-margin*2-6
 	local availablepixelsy = boxheight-5
@@ -100,11 +98,7 @@ function dialogbox:draw()
 	end
 	
 	if self.speaker and #self.speaker ~= 0 then
-		love.graphics.setColor(0, 0, 0, 127)
-		love.graphics.rectangle("fill", scale*margin, (height*16-boxheight-margin-10)*scale, (5+#self.speaker*8)*scale, 10*scale)
-		
-		--love.graphics.setColor(255, 255, 255)
-		--drawrectangle(5, (height*16-margin-boxheight+1-10), (3+#self.speaker*8), 11)
+		guiglass.box(scale*margin, (height*16-boxheight-margin-10)*scale, (5+#self.speaker*8)*scale, 10*scale, 3*scale, 1, {rimstrength = 0.55})
 		
 		love.graphics.setColor(self.color or textcolors["orange"])
 		properprint(self.speaker, (margin+2)*scale, (height*16-margin-boxheight+1-9)*scale)

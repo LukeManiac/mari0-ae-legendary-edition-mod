@@ -60,6 +60,7 @@ The project covers a broad range of Mari0 AE systems, including:
 * 🛠️ The level editor's tabs and subtabs are icon buttons too (see **Icon Tabs in the Editor** under v1.8.0)
 * 💧 Tab names and accessibility descriptions now pop up like drops of liquid glass, on real springs (see **Liquid Jelly Tooltips** under v1.8.0)
 * 🪟 The mappack menu sits on a liquid glass panel, like the other menus, in place of the see-through black boxes (see **Glass Mappack Menu** under v1.8.0)
+* 💬 The dialog box and its speaker tag are liquid glass too, in place of the see-through black box with a white outline (see **Glass Dialog Box** under v1.8.0)
 * 🎬 The intro now plays over endless, randomly made 3D motion graphics (see **Intro Motion Graphics** under v1.8.0)
 * 🔍 Liquid glass is clear now: no blur, but shaded like real glass, with a lit curved edge that bends what's behind it, splits its colours along the sides and corners (the same red and blue offset as the separator shader, `seperator.frag`) and bends harder in the corners (see **Clear Liquid Glass** and **Liquid Glass Edges** under v1.8.0). `guiglass.blur` brings the frosted look back
 * 🫧 The Android touch buttons are now liquid glass, like the rest of the GUI: they blur what's behind them, squash and wobble when pressed, and turn white while they're on
@@ -77,6 +78,7 @@ The project covers a broad range of Mari0 AE systems, including:
 * 🎬 Replaced the intro graphic with the author's name (`authorname` in `variables.lua`), which scales in using a random motion curve
 * 🌈 Intro text is now drawn per character with an oscillating colour based on `authorcolour`, offset by character index
 * ⏭️ New `skipintro` nitpick, which skips the intro completely
+* 🔤 New `liquidglasstext` nitpick: every `properprint*` string is drawn as liquid glass (intro-style blobs) with a stronger wavy displacement
 * 🚫 Removed intro skipping and the intro fade-out; the intro now always plays to the end of its sound before transitioning to the menu
 * 〰️ Strengthened the `drift_pull`, `arch`, `tidal`, `dip`, `crest` and `hook` motion curves, which were previously almost indistinguishable from linear
 * 🧭 Toggleable player coordinate display with F9 and `showplayercoords`
@@ -403,6 +405,8 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 - `unlockallworldspersistently`: Unlocks every world in every mappack when the game starts, for good, the same as typing the Konami code in a mappack whose worlds are all unlocked already. Only read from the global `nitpicks.json`.
 - `noliquidglass`: Opaque liquid glass. GUI elements, popup boxes and the Android touch buttons are plain panes at 150 of 255 opacity (`guiglass.opaquealpha`), black unless they have a colour of their own, with a flat outline instead of the blur, the shine and the shadow. They still lean, grow, squash and wobble. It's where **Reduce transparency** (accessibility) starts.
 
+- `liquidglasstext`: Every string drawn with the game's `properprint*` printers becomes liquid glass, using the same blob-mask approach as the intro texts (`intromotion.glasstext` / `liquidglasstext.lua`). Letters are rounded into glass, lit on the rim, and displaced by a wavy flow (stronger than the intro). **Reduce motion** (accessibility) turns the wave off. The frame is drawn to a canvas when needed so the glass can sample what's behind the letters.
+
 ---
 
 # Changelog
@@ -483,7 +487,30 @@ The names under the tab icons (in the options menu and the editor) and the acces
 
 For anyone working with the GUI code: `guiglass.popup(owner, key, stretch)` runs the springs and `guiglass.drawpopup(x, y, w, h, lines, sx, sy, alpha, anchor)` draws the box. The settings are `POPUP_OPEN_K`, `POPUP_OPEN_D`, `POPUP_CLOSE_K`, `POPUP_CLOSE_D` and `POPUP_KICK` in `guiglass.lua`.
 
+#### 🔤 Liquid Glass Text
+
+A new nitpick, `liquidglasstext`. **Generate Nitpicks File** adds it to an existing file.
+
+Every string drawn with the game's `properprint`, `properprintF`, `properprintf` and related printers (including the outline/background variants) is rendered as liquid glass, following the intro texts in `intromotion.glasstext`:
+
+* Letters are drawn into a mask, blurred into soft blobs, then shaded with a lit rim and optional bend of whatever is behind them.
+* A wavy displacement runs through the blobs (two layered flows, stronger than the intro's wobble) so the text never sits still.
+* **Reduce motion** (accessibility) stops the wave.
+* The frame is kept on a canvas when this nitpick is on, so the glass can sample the backdrop the same way the GUI glass does.
+
 ### ✨ Improvements
+
+#### 💬 Glass Dialog Box
+
+The dialog box that an animation's `dialogbox` action shows at the bottom of the screen is liquid glass now, the same as the menus' windows. Before, it was a see-through black box with a white outline.
+
+* The box is a glass window (`guiglass.window`): rounded corners, a lit rim that bends what's behind it, and a soft shadow. The white outline is gone, since the rim takes its place.
+* The speaker's name tag above it is a small glass pane with the same rim strength, with rounder corners to suit its height. It still sits right on top of the box, and the name is still drawn in the speaker's colour.
+* The box keeps its size and place (45 game pixels tall, 4 pixels in from the screen's edges), and the text is where it was, so no animation needs changing.
+* **Reduce transparency** (accessibility) and the `noliquidglass` nitpick turn it into plain panes like every other glass panel. **Increase contrast** darkens it too.
+* Nothing about how the text types out has changed: the speed, the sound, the colours and the time before it goes away are all the same.
+
+For anyone working with the dialog code: `dialogbox:draw` in `dialogbox.lua` draws the box with `guiglass.window(x, y, w, h)` and the speaker tag with `guiglass.box(x, y, w, h, r, alpha, {rimstrength = 0.55})`. It doesn't draw a rectangle or an outline itself any more.
 
 #### 🪟 Glass Mappack Menu
 
@@ -520,6 +547,8 @@ For anyone working with the GUI code:
 * `guiglass.blur` is now 0 by default (clear glass). New settings `guiglass.backblur` (2, the blur `guiglass.blurbehind` draws over a whole canvas) and `guiglass.separation` (2, the colour split at the edge, in game pixels, 0 turns it off). `guiglass.separation` and `guiglass.refraction` are scaled the same way, so with `guiglass.readfrom` they're in pixels of the canvas being read.
 * The glass shader's seventh setting, `u[6]`, also holds the split in its third value (`u[6].z`, in target pixels). Its first two values are still the uv offset of the backdrop copy.
 * In the shader, `corner` is 0 along a straight side and 1 in a corner's curve, and `cornerboost` (1 to 1.6) scales the bend, the split, the edge shading and the inner glow with it. `bodylight()` is the reflection and thickness shading.
+
+It lives in the new `liquidglasstext.lua`. The intro keeps its own path in `intromotion.lua`.
 
 ## v1.7.1 (Sonic update)
 

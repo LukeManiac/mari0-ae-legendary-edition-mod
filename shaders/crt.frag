@@ -25,7 +25,6 @@ extern vec2 inputSize;
 extern vec2 outputSize;
 extern vec2 textureSize;
 
-
 #define SCANLINES
 
 // Comment the next line to disable interpolation in linear gamma (and gain speed).
@@ -64,9 +63,7 @@ const float PI = 3.141592653589;
 #	define TEX2D(tex, c) LEVELS(checkTexelBounds(tex, (c)))
 #endif
 
-
 vec2 bounds = vec2(inputSize.x / textureSize.x, 1.0 - inputSize.y / textureSize.y);
-
 
 vec2 radialDistortion(vec2 coord, const vec2 ratio)
 {
@@ -98,7 +95,6 @@ vec4 checkTexelBounds(Image tex, vec2 coords)
 	return Texel(tex, coords);
 }
 #endif
-
 
 // Calculate the influence of a scanline on the current pixel.
 //
@@ -218,7 +214,6 @@ vec4 effect(vec4 vcolor, Image tex, vec2 texCoord, vec2 pixel_coords)
 	vec3 mul_res = mul_res_f.rgb;
 	
 #endif
-
 
 	// dot-mask emulation:
 	// Output pixels are alternately tinted green and magenta.

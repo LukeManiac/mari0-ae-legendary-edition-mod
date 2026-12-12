@@ -248,7 +248,6 @@ function cappy:throw(dir)
 	end
 end
 
-
 function cappy:back()
 	if self.host then
 		return

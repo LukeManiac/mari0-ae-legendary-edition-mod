@@ -5949,7 +5949,6 @@ function loadmap(filename)
 		trackobject(w.cox, w.coy, w, "grinder")
 	end
 
-
 	--sort checkpoints
 	table.sort(checkpoints)
 	
@@ -6958,7 +6957,6 @@ function game_mousepressed(x, y, button)
 	end
 end
 
-
 function modifyportalwalls()
 	--Create and remove new stuff
 	for a, b in pairs(portals) do
@@ -7179,7 +7177,6 @@ function getportalposition(i, x, y, side, tendency) --returns the "optimal" posi
 	
 	return false
 end
-
 
 function getTile(x, y, portalable, portalcheck, facing, ignoregrates, dir) --returns masktable value of block (As well as the ID itself as second return parameter) also includes a portalcheck and returns false if a portal is on that spot.
 	if portalcheck then

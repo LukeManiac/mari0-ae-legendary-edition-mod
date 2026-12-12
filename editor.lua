@@ -8843,8 +8843,6 @@ function getentitylistpos(x, y)
 	return false
 end
 
-
-
 function savesettings()
 	local s = ""
 	s = s .. "name=" .. guielements["edittitle"].value .. "\n"

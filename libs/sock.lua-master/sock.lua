@@ -713,7 +713,6 @@ function Server:getClientCount()
     return #self.clients
 end
 
-
 --- Connects to servers.
 -- @type Client
 local Client = {}

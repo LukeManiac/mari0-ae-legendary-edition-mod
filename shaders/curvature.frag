@@ -1,7 +1,6 @@
 extern vec2 inputSize;
 extern vec2 textureSize;
 
-
 const float distortion = 0.2;
 
 /*

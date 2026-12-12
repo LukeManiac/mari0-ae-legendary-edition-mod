@@ -135,7 +135,6 @@ function cannonballcannon:draw()
 	love.graphics.setScissor()
 end
 
-
 function cannonballcannon:fire()
 	if self.clearpipe then
 		return false

@@ -3,7 +3,6 @@
 // License: GNU-GPL
 // modified by slime73 for use with love pixeleffects
 
-
 extern vec2 textureSize;
 
 const float mx = 0.325;    // start smoothing factor
@@ -11,7 +10,6 @@ const float k = -0.250;    // smoothing decrease factor
 const float max_w = 0.25;
 const float min_w =-0.10;  // min smoothing/sharpening weigth
 const float lum_add = 0.2; // effects smoothing
-
 
 vec4 effect(vec4 vcolor, Image texture, vec2 texcoord, vec2 pixel_coords)
 {
@@ -59,6 +57,4 @@ vec4 effect(vec4 vcolor, Image texture, vec2 texcoord, vec2 pixel_coords)
 
 	return vec4(w1*(i1+i3) + w2*(i2+i4) + (1.0-2.0*(w1+w2))*c, 1.0);
 }
-
-
 

@@ -5,7 +5,6 @@
 */
 // modified by slime73 for use with love pixeleffects
 
-
 extern vec2 textureSize;
 extern vec2 inputSize;
 extern vec2 outputSize;

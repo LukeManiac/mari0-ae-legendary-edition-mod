@@ -1806,7 +1806,6 @@ local function picturecolour(el)
 	return customhud_colour(el.imagecolor) or colour(el, {255, 255, 255, 255})
 end
 
-
 --whether a text element (or an image's concat text) is outlined: the element's own outline, or the HUD's
 local function textoutlined(el)
 	if el.outline ~= nil then

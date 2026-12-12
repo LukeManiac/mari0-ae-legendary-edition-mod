@@ -5,7 +5,6 @@
 */
 // modified by slime73 for use with love pixeleffects
 
-
 extern vec2 textureSize;
 
 vec3 to_focus(float pixel)

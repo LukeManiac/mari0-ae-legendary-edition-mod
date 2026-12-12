@@ -448,11 +448,25 @@ function love.load()
 	require "overlaytask"
 	require "languages"
 	
-	local luas = {"intro", "intromotion", "menu", "levelscreen", "game", "splitscreen", "editor", "physics", "online", "quad", "animatedquad", "entity", "dailychallenge", "portalwall", "tile", "mario", "mushroom", "hatconfigs", "flower", "star", "coinblockanimation", "scrollingscore", "platform", "platformspawner", "portalparticle", "portalprojectile", "box", "emancipationgrill", "door", "button", "groundlight", "wallindicator", "walltimer", "lightbridge", "faithplate", "laser", "laserdetector", "gel", "geldispenser", "cubedispenser", "pushbutton", "screenboundary", "fireball", "gui", "blockdebris", "firework", "vine", "spring", "seesaw", "seesawplatform", "bubble", "rainboom", "miniblock", "notgate", "musicloader", "smbsitem", "donut", "levelball", "leaf", "mariotail", "windleaf", "energylauncher", "energycatcher", "blocktogglebutton", "squarewave", "delayer", "coin", "funnel", "longfire", "pedestal", "portalent", "text", "regiontrigger", "tiletool",   "enemytool", "randomizer", "yoshi", "musicchanger", "mariohammer", "regiondrag", "flipblock", "characters", "checkpoint", "onlinemenu", "lobby", "magic", "doorsprite", "enemies", "enemy", "itemanimation", "cappy", "emancipationfizzle", "emancipateanimation", "ceilblocker", "belt", "hatloader", "poof", "animationguiline", "animation", "animationsystem", "animationtrigger", "dialogbox", "portal", "orgate", "andgate", "animatedtiletrigger", "rsflipflop", "animatedtimer", "collectable", "powblock", "smallspring", "risingwater", "redseesaw", "snakeblock", "frozencoin", "entitytooltip", "spawnanimation", "camerastop", "clearpipe", "track", "tilemoving", "laserfield", "checkpointflag", "ice", "pipe", "errorwindow", "filebrowser", "minigames", "utilsmenu", "customhud"}
+	local luas = {"liquidglasstext", "intro", "intromotion", "menu", "levelscreen", "game", "splitscreen", "editor", "physics", "online", "quad", "animatedquad", "entity", "dailychallenge", "portalwall", "tile", "mario", "mushroom", "hatconfigs", "flower", "star", "coinblockanimation", "scrollingscore", "platform", "platformspawner", "portalparticle", "portalprojectile", "box", "emancipationgrill", "door", "button", "groundlight", "wallindicator", "walltimer", "lightbridge", "faithplate", "laser", "laserdetector", "gel", "geldispenser", "cubedispenser", "pushbutton", "screenboundary", "fireball", "gui", "blockdebris", "firework", "vine", "spring", "seesaw", "seesawplatform", "bubble", "rainboom", "miniblock", "notgate", "musicloader", "smbsitem", "donut", "levelball", "leaf", "mariotail", "windleaf", "energylauncher", "energycatcher", "blocktogglebutton", "squarewave", "delayer", "coin", "funnel", "longfire", "pedestal", "portalent", "text", "regiontrigger", "tiletool",   "enemytool", "randomizer", "yoshi", "musicchanger", "mariohammer", "regiondrag", "flipblock", "characters", "checkpoint", "onlinemenu", "lobby", "magic", "doorsprite", "enemies", "enemy", "itemanimation", "cappy", "emancipationfizzle", "emancipateanimation", "ceilblocker", "belt", "hatloader", "poof", "animationguiline", "animation", "animationsystem", "animationtrigger", "dialogbox", "portal", "orgate", "andgate", "animatedtiletrigger", "rsflipflop", "animatedtimer", "collectable", "powblock", "smallspring", "risingwater", "redseesaw", "snakeblock", "frozencoin", "entitytooltip", "spawnanimation", "camerastop", "clearpipe", "track", "tilemoving", "laserfield", "checkpointflag", "ice", "pipe", "errorwindow", "filebrowser", "minigames", "utilsmenu", "customhud"}
 	for i = 1, #luas do
 		require(luas[i])
 	end
 	print("done loading .luas!")
+
+	--liquidglasstext nitpick: route the main printers through liquid glass blobs + wave
+	if liquidglasstext then
+		properprintfast = liquidglasstext.wrap(properprintfast)
+		properprintfastbackground = liquidglasstext.wrap(properprintfastbackground)
+		properprintFast = liquidglasstext.wrap(properprintFast)
+		properprintFastbackground = liquidglasstext.wrap(properprintFastbackground)
+		properprintf = liquidglasstext.wrap(properprintf)
+		properprintfbackground = liquidglasstext.wrap(properprintfbackground)
+		properprintF = liquidglasstext.wrap(properprintF)
+		properprintFbackground = liquidglasstext.wrap(properprintFbackground)
+		properprint = liquidglasstext.wrap(properprint)
+		properprintbackground = liquidglasstext.wrap(properprintbackground)
+	end
 
 	love.graphics.clear(0, 0, 0)
 	love.graphics.present()
@@ -1229,6 +1243,9 @@ function love.update(dt)
 	if music then
 		music:update()
 	end
+	if liquidglasstext then
+		liquidglasstext.update(dt)
+	end
 	dt = math.min(0.01666667, dt)
 
 	--axes and hats bound to button controls press and release them like buttons
@@ -1337,8 +1354,8 @@ function love.draw(donotupdate)
 		if android and not androidLowRes then
 			androidDraw()
 		end
-	elseif guiglass and guiglass.wantscanvas() then
-		--the liquid glass GUI reads what's behind each element, and the window itself can't be read back,
+	elseif (guiglass and guiglass.wantscanvas()) or (liquidglasstext and liquidglasstext.wantscanvas()) then
+		--the liquid glass GUI (and liquidglasstext) reads what's behind each element, and the window itself can't be read back,
 		--so the frame is drawn into a canvas first and then put on the window
 		local ww, wh = love.graphics.getDimensions()
 		if not glassrootcanvas or glassrootcanvas:getWidth() ~= ww or glassrootcanvas:getHeight() ~= wh then
@@ -1916,7 +1933,6 @@ function loadconfig(nodefaultconfig)
 	end
 	players = 1
 end
-
 
 function defaultconfig()
 	--------------
@@ -3970,6 +3986,7 @@ function loadnitpicks(localpath)
 	AutomaticAnimationReload = t.automaticanimationreload
 	UnlockAllWorldsPersistently = t.unlockallworldspersistently
 	NoLiquidGlass = t.noliquidglass --opaque glass: no blur, no shine, black panes (guiglass.panel)
+	LiquidGlassText = t.liquidglasstext --every properprint* string is liquid glass with a wave (liquidglasstext.lua)
 
 	if MarioMakerBlockPhysics then
 		mushroomtime = mmmushroomtime
