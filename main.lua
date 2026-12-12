@@ -3352,57 +3352,24 @@ local function properprintbackground_raw(s, x, y, include, color, size)
 	end
 end
 
-local function properprint_glass(draw, s, x, y, size, wrapwidth, measurefont)
+local function properprint_glass(draw, s, size)
 	if not s or not LiquidGlassText or liquidglasstext.isdrawing() then
 		return draw()
 	end
 
 	size = size or 1
 	local px = size*scale
-	local text = tostring(s)
-	local linecount = 1 + select(2, text:gsub("\n", ""))
-	local maxwidth = 0
-	for line in (text .. "\n"):gmatch("(.-)\n") do
-		local linewidth
-		if measurefont then
-			linewidth = measurefont:getWidth(line)
-		else
-			linewidth = (utf8.len(line) or #line)*8
-		end
-		maxwidth = math.max(maxwidth, linewidth)
-		if wrapwidth and wrapwidth > 0 then
-			linecount = linecount + math.max(0, math.ceil(linewidth/wrapwidth)-1)
-		end
-	end
-
-	local width = (wrapwidth and wrapwidth > 0 and wrapwidth or maxwidth)*px
-	local height = (linecount*10 + 8)*px
-	local transform = love.graphics.getTransform()
-	local corners = {
-		{x-4*px, y-4*px},
-		{x+width+4*px, y-4*px},
-		{x-4*px, y+height+4*px},
-		{x+width+4*px, y+height+4*px}
-	}
-	local top, bottom
-	for _, point in ipairs(corners) do
-		local _, screeny = transform:transformPoint(point[1], point[2])
-		top = top and math.min(top, screeny) or screeny
-		bottom = bottom and math.max(bottom, screeny) or screeny
-	end
-	local transformedx, transformedy = transform:transformPoint(x, y)
-	local transformedx2, transformedy2 = transform:transformPoint(x+px, y)
-	local actualpx = math.sqrt((transformedx2-transformedx)^2 + (transformedy2-transformedy)^2)
-	if actualpx <= 0 then
+	if px <= 0 then
 		return draw()
 	end
 	return liquidglasstext.draw(function()
 		love.graphics.setColor(255, 255, 255, 255)
 		draw()
 	end, {
-		pixelSize = actualpx,
-		top = top,
-		bottom = bottom,
+		pixelSize = px,
+		--LÖVE 11.5 has no current-transform getter, so keep transformed text unclipped.
+		top = 0,
+		bottom = love.graphics.getHeight(),
 		alpha = 1,
 		wobble = 0.32,
 		preserveTransform = true
@@ -3410,37 +3377,37 @@ local function properprint_glass(draw, s, x, y, size, wrapwidth, measurefont)
 end
 
 function properprintfast(s, x, y, size)
-	return properprint_glass(function() properprintfast_raw(s, x, y, size) end, s, x, y, size, nil, font)
+	return properprint_glass(function() properprintfast_raw(s, x, y, size) end, s, size)
 end
 function properprintfastbackground(s, x, y, size)
-	return properprint_glass(function() properprintfastbackground_raw(s, x, y, size) end, s, x, y, size, nil, font)
+	return properprint_glass(function() properprintfastbackground_raw(s, x, y, size) end, s, size)
 end
 function properprintfastf(s, x, y, w, size)
-	return properprint_glass(function() properprintfastf_raw(s, x, y, w, size) end, s, x, y, size, w, font)
+	return properprint_glass(function() properprintfastf_raw(s, x, y, w, size) end, s, size)
 end
 function properprintFast(s, x, y, size)
-	return properprint_glass(function() properprintFast_raw(s, x, y, size) end, s, x, y, size, nil, fontCAP)
+	return properprint_glass(function() properprintFast_raw(s, x, y, size) end, s, size)
 end
 function properprintFastbackground(s, x, y, size)
-	return properprint_glass(function() properprintFastbackground_raw(s, x, y, size) end, s, x, y, size, nil, fontCAP)
+	return properprint_glass(function() properprintFastbackground_raw(s, x, y, size) end, s, size)
 end
 function properprintf(s, x, y, size)
-	return properprint_glass(function() properprintf_raw(s, x, y, size) end, s, x, y, size)
+	return properprint_glass(function() properprintf_raw(s, x, y, size) end, s, size)
 end
 function properprintfbackground(s, x, y, include, color, size)
-	return properprint_glass(function() properprintfbackground_raw(s, x, y, include, color, size) end, s, x, y, size)
+	return properprint_glass(function() properprintfbackground_raw(s, x, y, include, color, size) end, s, size)
 end
 function properprintF(s, x, y, size)
-	return properprint_glass(function() properprintF_raw(s, x, y, size) end, s, x, y, size)
+	return properprint_glass(function() properprintF_raw(s, x, y, size) end, s, size)
 end
 function properprintFbackground(s, x, y, include, color, size)
-	return properprint_glass(function() properprintFbackground_raw(s, x, y, include, color, size) end, s, x, y, size)
+	return properprint_glass(function() properprintFbackground_raw(s, x, y, include, color, size) end, s, size)
 end
 function properprint(s, x, y, size)
-	return properprint_glass(function() properprint_raw(s, x, y, size) end, s, x, y, size)
+	return properprint_glass(function() properprint_raw(s, x, y, size) end, s, size)
 end
 function properprintbackground(s, x, y, include, color, size)
-	return properprint_glass(function() properprintbackground_raw(s, x, y, include, color, size) end, s, x, y, size)
+	return properprint_glass(function() properprintbackground_raw(s, x, y, include, color, size) end, s, size)
 end
 
 function bool2int(theboolean)
