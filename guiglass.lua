@@ -25,9 +25,8 @@ guiglass.separation = 2      --the separator shader's colour split along the sid
 guiglass.tintstrength = 0.5  --how much of the element's fill colour is laid over the blurred backdrop
 guiglass.clarity = 0.6       --scales the tint of every element except bases (the editor's background pane): lower is clearer
 guiglass.shine = 1           --how strongly the curved edge catches the light (0: off)
---Reduce transparency (accessibility, which starts as the noliquidglass nitpick and sets NoLiquidGlass) turns every
---panel into opaque glass: see guiglass.panel. Once it's fully faded in it counts as "flat" (guiglass.mode), so nothing is
---blurred and the frame is never drawn on a canvas for the glass to read
+--Reduce transparency (accessibility) turns every panel into opaque glass: see guiglass.panel. Once it's fully faded in
+--it counts as "flat" (guiglass.mode), so nothing is blurred and the frame is never drawn on a canvas for the glass to read
 guiglass.opaquealpha = 150   --the opacity (0-255) of an opaque glass pane's fill (see opaquepane)
 guiglass.fadetime = 0.25    --how long the glass takes to change when reduce transparency or increase contrast is toggled
 
@@ -366,10 +365,10 @@ local function fadeto(f, target)
 	return value
 end
 
---how opaque the glass is: 0 is liquid glass, 1 is opaque glass (reduce transparency, or the noliquidglass nitpick)
+--how opaque the glass is: 0 is liquid glass, 1 is opaque glass (reduce transparency)
 function guiglass.opaque()
 	local target = 0
-	if NoLiquidGlass then
+	if accessibility.reducetransparency then
 		target = 1
 	end
 	return fadeto(fades.opaque, target)
@@ -572,7 +571,7 @@ local function tocolor(c, fallback)
 	return (c[1] or 0)/255, (c[2] or 0)/255, (c[3] or 0)/255
 end
 
---Opaque glass (reduce transparency, or the noliquidglass nitpick): a plain pane in the element's own colour (black
+--Opaque glass (reduce transparency): a plain pane in the element's own colour (black
 --unless it has one), filled at guiglass.opaquealpha, with none of the glass: no blur, no lit rim, shine or sheen along
 --the edge, and no shadow. Its edge is a flat line a game pixel wide in its rim colour instead (at the rim's own
 --strength, not guiglass.opaquealpha), so a black element still shows on a black pane behind it. Pills (highlights and
@@ -653,7 +652,7 @@ function guiglass.panel(x, y, w, h, r, o)
 		end
 	end
 
-	--accessibility: reduce transparency (or the noliquidglass nitpick) makes the glass opaque (see opaquepane). While it
+	--accessibility: reduce transparency makes the glass opaque (see opaquepane). While it
 	--eases in or out, the glass fades out as the opaque pane fades in over it, and back
 	local opaque = guiglass.opaque()
 	local colours

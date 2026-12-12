@@ -65,7 +65,7 @@ The project covers a broad range of Mari0 AE systems, including:
 * 🔍 Liquid glass is clear now: no blur, but shaded like real glass, with a lit curved edge that bends what's behind it, splits its colours along the sides and corners (the same red and blue offset as the separator shader, `seperator.frag`) and bends harder in the corners (see **Clear Liquid Glass** and **Liquid Glass Edges** under v1.8.0). `guiglass.blur` brings the frosted look back
 * 🫧 The Android touch buttons are now liquid glass, like the rest of the GUI: they blur what's behind them, squash and wobble when pressed, and turn white while they're on
 * 🪟 Online play, the lobby, the options menu, utils and the Course Maker's tool descriptions sit on liquid glass windows instead of see-through black boxes
-* 🧊 With `noliquidglass` (or **Reduce transparency**), panes are drawn at 150 of 255 opacity instead of fully opaque
+* 🧊 With **Reduce transparency**, panes are drawn at 150 of 255 opacity instead of fully opaque
 * 🖼️ A mappack's custom HUD that replaces the default one (`replacedefault`, on by default) now hides all of the default HUD, including the collectables, keys, health and neurotoxin timer
 * ❓ Custom HUD elements can be shown only when their `if` rows pass, with equal, not equal, greater, less, greater/equal, less/equal, exists and not exists, joined with `and` and `or`
 * 📐 Custom HUD if value and compare inputs match the main value field width; if rows can be grouped with `(` / `)` tokens (Course Maker **(** / **)** buttons: left click steps the count up with no upper limit, right click steps it down and does nothing at 0, Ctrl+right click clears it to 0), and both offset rows and if rows can be rearranged with ↑ / ↓
@@ -402,8 +402,6 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 - `automaticanimationreload`: The Course Maker reads every animation again whenever a map is loaded or tested, like before v1.4.0, so you don't have to press the **Animations** tab's arrow button.
 - `automaticmapreload`: The Course Maker reads every map and preview again whenever a map is loaded or tested, or the editor panel is opened, so you don't have to press **refresh data** in the **Maps** tab.
 - `unlockallworldspersistently`: Unlocks every world in every mappack when the game starts, for good, the same as typing the Konami code in a mappack whose worlds are all unlocked already. Only read from the global `nitpicks.json`.
-- `noliquidglass`: Opaque liquid glass. GUI elements, popup boxes and the Android touch buttons are plain panes at 150 of 255 opacity (`guiglass.opaquealpha`), black unless they have a colour of their own, with a flat outline instead of the blur, the shine and the shadow. They still lean, grow, squash and wobble. The accessibility menu offers **No liquid glass** right below **Reduce transparency**; both options control this setting.
-
 ---
 
 # Changelog
@@ -424,9 +422,9 @@ Tracked objects now snap onto a track when the centre of their hitbox reaches th
 
 Sliders now glide to their new values when changed with the keyboard, including accessibility settings in the options and pause menus. Mouse dragging and typed values still apply straight away.
 
-#### 🧊 No Liquid Glass in Accessibility
+#### 🖼️ Crash Screen Snapshot
 
-The `noliquidglass` nitpick now has its own **No liquid glass** option, directly below **Reduce transparency** in the accessibility menus. Both options control the same setting.
+The crash screen now shows the last completed frame, with the black gradient drawn over the snapshot.
 
 #### 🎬 Intro Motion Graphics
 
@@ -507,7 +505,7 @@ The dialog box that an animation's `dialogbox` action shows at the bottom of the
 * The box is a glass window (`guiglass.window`): rounded corners, a lit rim that bends what's behind it, and a soft shadow. The white outline is gone, since the rim takes its place.
 * The speaker's name tag above it is a small glass pane with the same rim strength, with rounder corners to suit its height. It still sits right on top of the box, and the name is still drawn in the speaker's colour.
 * The box keeps its size and place (45 game pixels tall, 4 pixels in from the screen's edges), and the text is where it was, so no animation needs changing.
-* **Reduce transparency** (accessibility) and the `noliquidglass` nitpick turn it into plain panes like every other glass panel. **Increase contrast** darkens it too.
+* **Reduce transparency** (accessibility) turns it into plain panes like every other glass panel. **Increase contrast** darkens it too.
 * Nothing about how the text types out has changed: the speed, the sound, the colours and the time before it goes away are all the same.
 
 For anyone working with the dialog code: `dialogbox:draw` in `dialogbox.lua` draws the box with `guiglass.window(x, y, w, h)` and the speaker tag with `guiglass.box(x, y, w, h, r, alpha, {rimstrength = 0.55})`. It doesn't draw a rectangle or an outline itself any more.
@@ -540,7 +538,7 @@ The glass bends and splits what's behind it along its sides and corners, so it l
 * The split is now worked out for the whole edge band. Before, it only drew in the outer half of the bend, and it moved the colours by less than a pixel of the blurred backdrop, so it was close to invisible.
 * It costs 2 extra reads per pixel, only along the edge band (8 game pixels wide at most). The middle of a panel costs what it did before.
 * The Android touch buttons get both changes too, in the size of the game's own picture (they read the game's canvas, a fraction of the window's size).
-* **Reduce transparency** (accessibility) and the `noliquidglass` nitpick still turn the glass into plain panes, so they have no bend, no split and no shading, the same as before.
+* **Reduce transparency** (accessibility) still turns the glass into plain panes, so they have no bend, no split and no shading, the same as before.
 
 For anyone working with the GUI code:
 
@@ -607,7 +605,7 @@ The on-screen buttons on Android (the d-pad, **A**, **B**, **U**, **+**, **R**, 
 * **On:** a button that's switched on is a white pane with black text or icon and a lit rim, like the open tab in the mappack menu, and grows the same 1.03 times without leaning. That's **B** and **+** while run lock is on, the Course Maker's toggles (hide buttons, right click, tools, eyedropper, paint bucket, replace and background tiles) and the player button for the player you're controlling.
 * Portal buttons are tinted with your portal colours, as before.
 * Being held, switching on or off, and coming and going all ease with `ease_in_out_quad` over 0.25 seconds (`TOUCHGLASS_TIME` in `androidbutton.lua`), the same as the GUI. A button grows in from 0.85 of its size as it fades in, and shrinks back as it fades out, for example when the Course Maker's buttons are hidden.
-* **Reduce transparency** (accessibility) and the `noliquidglass` nitpick make them plain panes with a flat outline, the same as the rest of the GUI (see **No Liquid Glass Opacity** below). Portal buttons keep their colours, and buttons that are on are white.
+* **Reduce transparency** (accessibility) makes them plain panes with a flat outline, the same as the rest of the GUI (see **No Liquid Glass Opacity** below). Portal buttons keep their colours, and buttons that are on are white.
 * **Increase contrast** makes them darker with stronger rims, and **Reduce motion** stops the squash, jelly, lean and growing. Buttons then only fade in and out.
 * The glass reads the game's own picture (400x224), not the window's, so the blur costs the same however big the screen is. It's blurred again once a frame for the buttons, so they show everything under them, menus and the HUD included.
 * Where each button goes still comes from `android/skin.json`, so the layout hasn't changed.
@@ -639,12 +637,12 @@ The see-through black boxes behind these menus are now liquid glass windows, the
 * **Options menu:** the window behind every tab (controls, skins, misc., cheat and accessibility). The pages still slide inside it.
 * **Utils:** the hub, and the page of every tool in it (**Character Formatter**, **Font Renderer**, **Mappack Creator** and the error page).
 * The **Font Renderer**'s text box is now glass too, like the GUI's text inputs, with its rim lit while it's typed in or hovered.
-* **Reduce transparency** (accessibility) and the `noliquidglass` nitpick turn them into plain panes like every other glass panel.
+* **Reduce transparency** (accessibility) turns them into plain panes like every other glass panel.
 * For anyone working with the GUI code: `guiglass.window(x, y, w, h, alpha)` draws one (target pixels, `alpha` from 0 to 1, 1 by default). It's `guiglass.box` with a 4 pixel radius and a rim strength of 0.55, the same as the mappack menu's panels. Draw it before setting a scissor that's cut to its edges, so its shadow isn't cut off (see **Notices** under **Bug Fixes** below). The lobby's player list draws its window before its scissor for this reason.
 
 #### 🧊 No Liquid Glass Opacity
 
-With `noliquidglass` (or **Reduce transparency** in accessibility), panes are no longer fully opaque. Their fill is drawn at 150 of 255 opacity (about 59%), so a little of what's behind them shows through. Before, they were fully opaque (see **No Liquid Glass** under v1.6.0).
+With **Reduce transparency** in accessibility, panes are no longer fully opaque. Their fill is drawn at 150 of 255 opacity (about 59%), so a little of what's behind them shows through. Before, they were fully opaque (see **No Liquid Glass** under v1.6.0).
 
 * This covers every pane: buttons, checkboxes, dropdowns, text inputs, sliders, scrollbars, right-click menus, popup boxes like the pause menu, notices, the Course Maker's background and the Android touch buttons.
 * Coloured panes keep their colour at the same opacity: the red **save** button, the open mappack menu tab, the colour swatches and the portal buttons.
@@ -1358,19 +1356,19 @@ Both columns of the pause menu (everything but the buttons at the bottom) now si
 
 #### 🧊 No Liquid Glass
 
-A new nitpick, `noliquidglass`, turns the liquid glass opaque. **Generate Nitpicks File** adds it to an existing file.
+A nitpick made liquid glass opaque. **Generate Nitpicks File** added it to an existing file.
 
 * Every glass panel (buttons, checkboxes, dropdowns, text inputs, sliders, scrollbars, right-click menus, popup boxes like the pause menu, notices and the Course Maker's background) becomes a solid pane with the same rounded corners.
 * Nothing is blurred, behind a panel or behind the pause menu, and the frame is never drawn to a canvas for the glass to read, as with flat glass quality. The shine (lit rim, curve highlight, top sheen, inner glow) and the soft shadow are gone.
 * A pane is fully opaque black, or its own colour, fully opaque: the red **save** button stays red, the open mappack menu tab white, and the colour swatches keep their colours.
 * In place of the rim, each pane has a flat outline a game pixel wide, in the rim's colour and strength, so a black button still shows on a black pane. **Increase contrast** strengthens it. Highlights and dividers on a panel keep their own see-through colour, without an outline.
 * Everything still moves the same (lean, hover growth, squash and jelly, pop-ins), **Reduce motion** works as before, and hovering still goes by the shape as drawn.
-* It works from a mappack's own `nitpicks.json` too, while that mappack is open.
-* **Reduce transparency** (accessibility) is now this nitpick as a setting, and does exactly the same. Like **Smooth camera**, it starts as the nitpick on first start, then the setting decides, and **Reset All Settings** takes it from the nitpick again. A mappack's `nitpicks.json` with `noliquidglass` decides while it's open. Before, reduce transparency only removed the blur and made panels nearly solid, keeping the rim and shine.
+* It also worked from a mappack's own `nitpicks.json` while that mappack was open.
+* **Reduce transparency** (accessibility) later became the saved setting for this effect. It no longer starts from a nitpick or gets overridden by a mappack's `nitpicks.json`. **Reset All Settings** turns it off.
 * Toggling **Reduce transparency** or **Increase contrast** now eases the change with `ease_out_quad` over 0.25 seconds (`guiglass.fadetime` in `guiglass.lua`), in real time, so also while paused.
   * Reduce transparency fades the glass out as the opaque pane fades in (and back), with the pause menu's blur. The glass only stops reading what's behind it once the pane is fully in.
   * Increase contrast eases everything together: tint and opacity, rim colour and strength, highlights and the brighter grey text.
-  * Toggling again partway eases back from where it got to. The first draw shows the glass as it is. A mappack's `nitpicks.json` changing it eases the same way.
+  * Toggling again partway eases back from where it got to. The first draw shows the glass as it is.
 
 #### 🔍 Selected Buttons Grow
 

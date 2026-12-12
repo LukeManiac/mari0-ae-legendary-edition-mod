@@ -20,7 +20,6 @@ local ITEMS = {
 		display = {"shake vertical", "shake horizontal", "shake both"}},
 	camerasmoothing = {kind = "checkbox", label = "smooth camera"},
 	reducetransparency = {kind = "checkbox", label = "reduce transparency"},
-	noliquidglass = {kind = "checkbox", label = "no liquid glass", setting = "reducetransparency"},
 	increasecontrast = {kind = "checkbox", label = "increase contrast"},
 	colourfilter = {kind = "dropdown", label = "colour filter", entries = {"none", "protanopia", "deuteranopia", "tritanopia"},
 		display = {"filter none", "protanopia", "deuteranopia", "tritanopia"}},
@@ -80,7 +79,7 @@ end
 --the categories, in order (label is a TEXT key)
 local CATEGORIES = {
 	{label = "motion:", items = {"reducemotion", "shakeintensity", "shakedirection", "camerasmoothing", "backwardsmoothing"}},
-	{label = "display:", items = {"reducetransparency", "noliquidglass", "increasecontrast", "colourfilter", "hudoutline", "cursorsize",
+	{label = "display:", items = {"reducetransparency", "increasecontrast", "colourfilter", "hudoutline", "cursorsize",
 		"reduceflashing", "playerindicator", "aimline", "lowtimewarning"}},
 	{label = "gameplay:", items = {"gamespeed", "halfopaqueblink"}},
 	{label = "a11ycat physics", items = {"smwwaterphysics", "consistentvinespeed", "modernsizechangeanimation",
@@ -98,7 +97,7 @@ local DEFAULTS = {
 	shakeintensity = 100, --percent, 25 to 100 in steps of 5
 	shakedirection = "both",
 	camerasmoothing = nil, --nil until the nitpicks are read: it starts as the camerasmoothing nitpick
-	reducetransparency = nil, --nil until the nitpicks are read: it starts as the noliquidglass nitpick
+	reducetransparency = false,
 	increasecontrast = false,
 	colourfilter = "none",
 	hudoutline = false,
@@ -127,11 +126,6 @@ local DEFAULTS = {
 
 accessibility = {}
 
-local function settingkey(key)
-	local item = ITEMS[key]
-	return item and item.setting or key
-end
-
 --the settings that start as a nitpick, and the global the game reads them from. They're nil until the nitpicks
 --are read (unless options.txt has them), then they start as their nitpick
 local FROMNITPICKS = {
@@ -149,7 +143,6 @@ local FROMNITPICKS = {
 	dontfreezeonsizechange = "DontFreezeOnSizeChange",
 	noairspeedcap = "NoAirSpeedCap",
 	inertiaphysics = "InertiaPhysics",
-	reducetransparency = "NoLiquidGlass", --opaque glass (guiglass.panel)
 }
 
 local nitpicksread = false
@@ -211,7 +204,6 @@ end
 local NITPICKNAMES = {
 	infinitelives = "alwaysinfinitelives",
 	infinitetime = "alwaysinfinitetime",
-	reducetransparency = "noliquidglass",
 }
 
 --after a mappack's nitpicks.json was loaded (or the global one put back, with loc nil): a nitpick the mappack has
@@ -257,7 +249,7 @@ function accessibility_saveconfig()
 	local s = ""
 	for key, item in pairs(ITEMS) do
 		local value = accessibility[key]
-		if not item.setting and value ~= nil then
+		if value ~= nil then
 			s = s .. "a11y_" .. key .. ":" .. tostring(value) .. ";"
 		end
 	end
@@ -274,8 +266,6 @@ function accessibility_loadconfigvalue(name, value)
 	if not item or value == nil then
 		return true
 	end
-	key = settingkey(key)
-	item = ITEMS[key]
 	if item.kind == "checkbox" then
 		accessibility[key] = (value == "true")
 	elseif item.kind == "slider" or item.kind == "number" then
@@ -293,8 +283,6 @@ function accessibility_set(key, value, nosave)
 	if not item then
 		return
 	end
-	key = settingkey(key)
-	item = ITEMS[key]
 	if item.kind == "slider" or item.kind == "number" then
 		value = snap(item, value)
 	elseif item.kind == "checkbox" then
@@ -1428,11 +1416,11 @@ local function createwidget(page, key, row)
 	if item.kind == "checkbox" then
 		el = guielement:new("checkbox", row.wx, row.wy, function(v)
 			accessibility_set(key, v)
-		end, accessibility[settingkey(key)])
+		end, accessibility[key])
 	elseif item.kind == "dropdown" then
 		local start = 1
 		for i, entry in ipairs(item.entries) do
-			if entry == accessibility[settingkey(key)] then
+			if entry == accessibility[key] then
 				start = i
 			end
 		end
@@ -1452,14 +1440,14 @@ local function createwidget(page, key, row)
 			elseif not self.numdragging then
 				notice.new("that has to be a number!", notice.red, 3)
 			end
-			self.value = tostring(accessibility[settingkey(key)])
+			self.value = tostring(accessibility[key])
 			if not self.numdragging then
 				self.inputting = false
 			end
-		end, tostring(accessibility[settingkey(key)]), NUMBER_CHARS + 1) --(one more than shows, so a selected 3 digit number can be typed over)
+		end, tostring(accessibility[key]), NUMBER_CHARS + 1) --(one more than shows, so a selected 3 digit number can be typed over)
 		el.numdrag = {item.min, item.max}
 	else
-		el = guielement:new("scrollbar", row.wx, row.wy, row.ww, 33, 9, slidervalue(item, accessibility[settingkey(key)]), "hor")
+		el = guielement:new("scrollbar", row.wx, row.wy, row.ww, 33, 9, slidervalue(item, accessibility[key]), "hor")
 		el.backgroundcolor = {0, 0, 0}
 		el.buttonround = true
 		el.scrollstepdisabled = true
@@ -1474,7 +1462,7 @@ local function createwidget(page, key, row)
 		end
 		el.releasefunc = function(self, v)
 			accessibility_set(key, item.min + v*(item.max - item.min))
-			self.value = slidervalue(item, accessibility[settingkey(key)]) --onto the step it stands for
+			self.value = slidervalue(item, accessibility[key]) --onto the step it stands for
 		end
 	end
 	guielements[name] = el
@@ -1589,16 +1577,16 @@ local function updatepage(page, active, selected, dt)
 		el.nohover = not el.active
 		el.forcehover = el.active and selected == key
 		if item.kind == "checkbox" then
-			el.var = accessibility[settingkey(key)]
+			el.var = accessibility[key]
 		elseif item.kind == "number" then
 			if el.numdragging then
 				el.a11ydragged = true
 			elseif el.a11ydragged then
 				el.a11ydragged = nil
-				accessibility_set(key, tonumber(el.value) or accessibility[settingkey(key)]) --let go after dragging: save it
+				accessibility_set(key, tonumber(el.value) or accessibility[key]) --let go after dragging: save it
 			end
 			if not (el.inputting or el.numdragging) then
-				el.value = tostring(accessibility[settingkey(key)])
+				el.value = tostring(accessibility[key])
 			end
 			if not el.active and el.inputting then
 				el.inputting = false
@@ -1607,13 +1595,13 @@ local function updatepage(page, active, selected, dt)
 		elseif item.kind == "dropdown" then
 			if not el.extended then
 				for i, entry in ipairs(item.entries) do
-					if entry == accessibility[settingkey(key)] then
+					if entry == accessibility[key] then
 						el.var = i
 					end
 				end
 			end
 		elseif not (el.dragging or el.inputting or (el.valueanim and el.valueanim.common)) then
-			el.value = slidervalue(item, accessibility[settingkey(key)])
+			el.value = slidervalue(item, accessibility[key])
 		end
 		if item.kind == "dropdown" and el.extended and not el.active then
 			el:close()
@@ -1711,7 +1699,7 @@ local function activate(page, key)
 		return
 	end
 	if item.kind == "checkbox" then
-		accessibility_set(key, not accessibility[settingkey(key)])
+		accessibility_set(key, not accessibility[key])
 	elseif item.kind == "dropdown" then
 		local el = guielements[pagename(page, key)]
 		if el and el.active and not el.extended then
@@ -1737,18 +1725,18 @@ local function adjust(page, key, dir)
 		return
 	end
 	if item.kind == "checkbox" then
-		accessibility_set(key, not accessibility[settingkey(key)])
+		accessibility_set(key, not accessibility[key])
 	elseif item.kind == "slider" or item.kind == "number" then
 		local slider = item.kind == "slider" and guielements[pagename(page, key)]
 		local from = slider and slider.value
-		accessibility_set(key, accessibility[settingkey(key)] + dir*item.step)
+		accessibility_set(key, accessibility[key] + dir*item.step)
 		if slider then
-			slider:animatevalue(slidervalue(item, accessibility[settingkey(key)]), from)
+			slider:animatevalue(slidervalue(item, accessibility[key]), from)
 		end
 	else
 		local index = 1
 		for i, entry in ipairs(item.entries) do
-			if entry == accessibility[settingkey(key)] then
+			if entry == accessibility[key] then
 				index = i
 			end
 		end

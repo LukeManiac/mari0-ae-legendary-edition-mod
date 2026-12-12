@@ -1253,7 +1253,6 @@ local nitpickkeys = {
 	"automaticmapreload",
 	"automaticanimationreload",
 	"unlockallworldspersistently",
-	"noliquidglass",
 	"liquidglasstext"
 }
 
