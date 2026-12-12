@@ -821,8 +821,11 @@ end
 
 function tracksegment:globalcollide(a, b)
 	if (not b.tracked) and (b.trackable ~= false) then
-		local dir = "forward"
-		table.insert(objects["trackcontroller"], trackcontroller:new(self.cox, self.coy, a, b, nil, nil, self.parent.on))
+		local centerx = b.x+b.width/2-(b.trackoffsetx or 0)
+		local centery = b.y+b.height/2-(b.trackoffsety or 0)
+		if centerx >= self.x and centerx <= self.x+self.width and centery >= self.y and centery <= self.y+self.height then
+			table.insert(objects["trackcontroller"], trackcontroller:new(self.cox, self.coy, a, b, nil, nil, self.parent.on))
+		end
 	end
 end
 
