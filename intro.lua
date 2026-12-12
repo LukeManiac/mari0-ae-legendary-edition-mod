@@ -1,5 +1,6 @@
 local intro_finish_menu
 local introoffsetmult = 0.125 --offset seconds added per character index
+local introfactor = 5 --the intro's length is its sound's length, rounded up to a multiple of this (seconds)
 
 function intro_load()
 	gamestate = "intro"
@@ -7,13 +8,14 @@ function intro_load()
 	introtypewriteduration = 1
 
 	introtimer = 0
-	introduration = 10
 	introscaletimer = 0
 	introscaleduration = 1
 	introtypewritetimer = 0
 
 	introcurve = random_motion_curve()
 	introsound = newsound(randomitem(introsoundpaths))
+	--math.max keeps it at introfactor even if the sound's length can't be read (-1)
+	introduration = math.max(1, math.ceil(introsound:getDuration()/introfactor))*introfactor
 
 	introtransition = false
 	introalpha = 255

@@ -417,11 +417,11 @@ All notable releases and updates to **Legendary Edition** are documented here.
 
 The intro texts now sit on top of 3D motion graphics, like an After Effects title background. A randomiser rolls one when the game boots, and it keeps moving for as long as the intro is up. It never changes into another one.
 
-* There are six kinds of scene: tumbling shapes, a twisting tunnel, linked points, a wire landscape, a floor of rippling blocks and glowing ribbons. Colours, camera and layout are random each time. Nothing remembers the last launch, so the same kind of scene can come up twice in a row.
+* There are **100 scenes** to roll from: the six first ones (tumbling shapes, a twisting tunnel, linked points, a wire landscape, rippling blocks and glowing ribbons), 28 clouds of dots, 24 wire surfaces, 18 sets of glowing lines, 14 groups of tumbling solids and 10 polygon patterns. Colours, camera and layout are random each time. Nothing remembers the last launch, so the same kind of scene can come up twice in a row.
 * The middle is darkened and the intro texts are always outlined, so they stay readable.
 * **Reduce motion** (accessibility) slows it right down.
 * **Skip intro** skips it along with the rest of the intro.
-* The intro now lasts at least 10 seconds instead of 5.
+* The intro now lasts as long as its sound, rounded up to a multiple of `introfactor` (5 seconds, set at the top of `intro.lua`): a sound of 5 seconds or less gives 5, anything longer up to 10 gives 10, and so on.
 * The intro text about GTA 6 coming out is gone, now that the game has had its release date.
 
 It all lives in the new `intromotion.lua`.
