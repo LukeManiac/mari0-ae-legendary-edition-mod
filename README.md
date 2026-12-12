@@ -56,6 +56,8 @@ The project covers a broad range of Mari0 AE systems, including:
 
 # What's New?
 
+* 🧭 The options menu's tab dropdown is now a row of icon buttons for **controls**, **skins**, **misc.**, **cheats** and **accessibility**, so any tab is one click away (see **Icon Tabs** under v1.8.0)
+* 🛠️ The level editor's tabs and subtabs are icon buttons too (see **Icon Tabs in the Editor** under v1.8.0)
 * 🔍 Liquid glass is clear now: no blur, but shaded like real glass, with a lit curved edge that bends what's behind it, splits its colours along the sides and corners (the same red and blue offset as the separator shader, `seperator.frag`) and bends harder in the corners (see **Clear Liquid Glass** and **Liquid Glass Edges** under v1.8.0). `guiglass.blur` brings the frosted look back
 * 🫧 The Android touch buttons are now liquid glass, like the rest of the GUI: they blur what's behind them, squash and wobble when pressed, and turn white while they're on
 * 🪟 Online play, the lobby, the options menu, utils and the Course Maker's tool descriptions sit on liquid glass windows instead of see-through black boxes
@@ -405,6 +407,47 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 All notable releases and updates to **Legendary Edition** are documented here.
 
 ## v1.8.0
+
+### 🧩 New Features
+
+#### 🧭 Icon Tabs
+
+The options menu no longer picks its tabs from a dropdown. A row of five icon buttons sits along the top instead, so every tab is one click away.
+
+| Icon | Tab |
+| --- | --- |
+| Gamepad | **controls** |
+| T-shirt | **skins** |
+| Sliders | **misc.** |
+| Lightning bolt | **cheats** |
+| Person with arms out | **accessibility** |
+
+* All five buttons are the same size (38x11 game pixels) with the same 4 pixel gap between them, and the row is centred in the options box.
+* The open tab's button is green with a white icon. The others have grey icons that turn white when hovered.
+* Hovering a button shows the tab's name under it. The `disabletooltips` nitpick hides it.
+* With the keyboard on the tab row, the open tab's button looks hovered. Left and Right (or A and D) switch tabs, as before. Enter and Space no longer do anything there, since there's no list to open.
+* The icons are drawn with strokes, like the checkbox's tick mark, so they stay sharp at any scale.
+
+#### 🛠️ Icon Tabs in the Editor
+
+The editor's text tabs are now icon buttons as well, in all four rows.
+
+| Row | Icons, left to right |
+| --- | --- |
+| Main tabs | house (**main**), four tiles (**tiles**), hammer (**tools**), folded map (**maps**), pencil (**custom**), film strip (**animations**) |
+| Tiles | nine dots (**all**), bricks (**smb**), two portals (**portal**), pencil (**custom**), play (**animated**), cube (**objects**), star (**entities**) |
+| Custom | palette (**graphics**), four tiles (**tiles**), landscape (**backgrounds**), speaker (**sounds**), letter T (**text**), spiked ball (**enemies**) |
+| Custom > text | HUD screen (**hud**), flag (**ending**), tower (**castle**), monitor (**levelscreen**), screen with a plus (**custom hud**) |
+
+* Every button is 38 pixels wide with a 4 pixel gap, the same as in the options menu. Main tabs are 17 tall and subtabs 15, as before.
+* The open tab's button is green. Hovering a button shows its name, in the current language. The `disabletooltips` nitpick hides it.
+* **entities** used to sit on its own at the right of the tiles row. It's now last in the row, with the same gap as the others.
+* The editor's buttons are a bit darker than other glass buttons, so the level behind them doesn't hide the icons.
+
+For anyone working with the GUI code:
+
+* The icons live in the new `tabicons.lua`, along with `tabicons.button`, `tabicons.drawbutton` and `tabicons.tooltip`. `tabicons.draw(name, x, y)` draws one on a 9x9 grid of game pixels in the current colour.
+* In `menu.lua`, `options_tabbar_update` replaces `options_tabdropdown_update`, and the widgets are `guielements["tabbutton_1"]` to `guielements["tabbutton_5"]` instead of `guielements["optionstabdropdown"]`.
 
 ### ✨ Improvements
 

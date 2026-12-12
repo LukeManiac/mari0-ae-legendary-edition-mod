@@ -7,6 +7,8 @@ local RESET_SHAKE_MAX_TIME = 4 --hover time at which the shake reaches its 4 pix
 local RESET_SHAKE_DECAY = 1.5 --how many times slower than it builds up the shake fades out
 local menu_updatemouseselection
 
+require("tabicons")
+
 local previousmappackfolder
 local controlsbuttonpadding = 4
 local keybindpage = 1
@@ -2366,7 +2368,7 @@ function menu_update(dt)
 
 	updatecustombackgrounds(dt)
 	options_updatepageanimation()
-	options_tabdropdown_update()
+	options_tabbar_update()
 	optionscontrols_update()
 	optionsmisc_update()
 	optionscheats_update()
@@ -2615,33 +2617,80 @@ function options_tabshown(tab)
 	return optionstab == tab or (optionspageanimation ~= nil and optionspageanimation.from == tab)
 end
 
---the tab picker: a dropdown at the top left of the options box, where the tab names used to be. It sits 4 pixels in from
---the box's corner, where the controls tab's highlight was, and is 205 pixels wide (13 for the arrow, 24 characters).
---Its name has no tab prefix, so it's never frozen by a tab slide
-local OPTIONS_TABNAMES = {"controls", "skins", "misc.", "cheat", "accessibility"} --(accessibility: see accessibility.lua)
+--the tab bar: a row of icon buttons along the top of the options box, one per tab. They're all the same width with the
+--same gap between them, and the row is centred in the box. Their names have no tab prefix, so a tab slide never freezes them
+local OPTIONS_TABNAMES = {"controls", "skins", "misc.", "cheats", "accessibility"} --(accessibility: see accessibility.lua)
+local OPTIONS_TABICONS = {"controls", "skins", "misc", "cheats", "accessibility"} --(see tabicons.lua)
+local OPTIONS_TABBUTTON_W, OPTIONS_TABBUTTON_H, OPTIONS_TABBUTTON_GAP = 38, 11, 4
+local OPTIONS_TABBAR_X = OPTIONS_BOX_X + (OPTIONS_BOX_W - #OPTIONS_TABNAMES*(OPTIONS_TABBUTTON_W+OPTIONS_TABBUTTON_GAP) + OPTIONS_TABBUTTON_GAP)/2
+local OPTIONS_TABBAR_Y = OPTIONS_BOX_Y+4
+local OPTIONS_TABPICKEDCOLOR, OPTIONS_TABCOLOR = {0, 170, 0}, {0, 0, 0} --the open tab's button is green
 
-function options_tabdropdown_update()
-	local dropdown = guielements["optionstabdropdown"]
-	if gamestate ~= "options" then
-		if dropdown then
-			if dropdown.extended then
-				dropdown:close()
-			end
-			guielements["optionstabdropdown"] = nil
+local function options_tabbutton_drawicon(self, x, y, alpha)
+	--white on the open tab, grey on the others until they're hovered or selected
+	local grey = 255
+	if optionstab ~= self.tab then
+		grey = lerp(200, 255, self.hovermix or 0)
+	end
+	love.graphics.setColor(grey, grey, grey, alpha)
+	tabicons.draw(OPTIONS_TABICONS[self.tab], x + (OPTIONS_TABBUTTON_W-tabicons.size)/2, y + (OPTIONS_TABBUTTON_H-tabicons.size)/2)
+end
+
+local function options_tabbutton_create(tab)
+	local x = OPTIONS_TABBAR_X + (tab-1)*(OPTIONS_TABBUTTON_W+OPTIONS_TABBUTTON_GAP)
+	--a button's box is 3 pixels wider than its width, and one line of height makes it 11 tall
+	local button = guielement:new("button", x, OPTIONS_TABBAR_Y, "", function()
+		if tab ~= optionstab then
+			optionsselection = 1 --a row from the old tab could be past the end of the new one
+			options_switchtab(tab)
 		end
-		return
+	end, 0, nil, 1, OPTIONS_TABBUTTON_W-3)
+	button.tab = tab
+	local name = OPTIONS_TABNAMES[tab]
+	button.tablabel = TEXT[name] or name
+	button.forcehoverscale = true
+	button.drawcontent = options_tabbutton_drawicon
+	return button
+end
+
+function options_tabbar_update()
+	for tab = 1, #OPTIONS_TABNAMES do
+		local name = "tabbutton_" .. tab
+		if gamestate ~= "options" then
+			guielements[name] = nil
+		else
+			local button = guielements[name]
+			if not button then
+				button = options_tabbutton_create(tab)
+				guielements[name] = button
+			end
+			local picked = (tab == optionstab)
+			local blocked = languagemenuopen or resetwarningopen or keyprompt
+			button.fillcolor = picked and OPTIONS_TABPICKEDCOLOR or OPTIONS_TABCOLOR
+			button.forcehover = picked and optionsselection == 1 --looks selected while the keyboard is on the tab row
+			button.active = not blocked
+			button.nohover = blocked
+		end
 	end
-	if not dropdown then
-		dropdown = guielement:new("dropdown", OPTIONS_BOX_X+8, OPTIONS_BOX_Y+4, 24, function(i)
-			options_switchtab(i)
-			guielements["optionstabdropdown"].var = optionstab
-		end, optionstab, unpack(OPTIONS_TABNAMES))
-		guielements["optionstabdropdown"] = dropdown
+end
+
+--the buttons, and under the one the mouse is on, its tab's name
+local function options_tabbar_draw()
+	local mx, my = love.mouse.getPosition()
+	local hovered
+	for tab = 1, #OPTIONS_TABNAMES do
+		local button = guielements["tabbutton_" .. tab]
+		if button then
+			button:draw()
+			if button.active and button:inhighlight(mx, my) then
+				hovered = button
+			end
+		end
 	end
-	dropdown.var = optionstab --keys switch tabs too: the new name slides into the header
-	dropdown.forcehover = (optionsselection == 1) --looks selected while the keyboard is on the tab row
-	dropdown.active = not (languagemenuopen or resetwarningopen)
-	dropdown.nohover = languagemenuopen or resetwarningopen
+
+	if hovered then
+		tabicons.tooltip(hovered, OPTIONS_BOX_X+2, OPTIONS_BOX_X+OPTIONS_BOX_W-2)
+	end
 end
 
 --switches to another tab, sliding the old one out and the new one in
@@ -4149,10 +4198,8 @@ function menu_draw()
 		--the open tab, or the two tabs sliding past each other
 		options_drawpages()
 
-		--Settings tab picker (see options_tabdropdown_update), drawn after the pages so its list opens over them
-		if guielements["optionstabdropdown"] then
-			guielements["optionstabdropdown"]:draw()
-		end
+		--the tab buttons (see options_tabbar_update), drawn after the pages so their names show over them
+		options_tabbar_draw()
 		optionscontrols_drawresetnote()
 		accessibility_optionsdrawdescription() --(accessibility.lua)
 	end
@@ -4994,7 +5041,7 @@ function menu_keypressed(key, unicode)
 			dropdown:close()
 			return
 		end
-		if dropdown and (optionstab == 2 or optionstab == ACCESSIBILITY_OPTIONSTAB or dropdown == guielements["optionstabdropdown"]) then
+		if dropdown and (optionstab == 2 or optionstab == ACCESSIBILITY_OPTIONSTAB) then
 			--the other keys would change what's under the open list
 			return
 		end
@@ -5052,9 +5099,8 @@ function menu_keypressed(key, unicode)
 		end
 		
 		if (key == "return" or key == "enter" or key == "kpenter" or key == " ") then
-			local tabdropdown = guielements["optionstabdropdown"]
-			if optionsselection == 1 and tabdropdown and tabdropdown.active and not tabdropdown.extended then
-				tabdropdown:open(true) --the tab row: open the tab picker
+			if optionsselection == 1 then
+				--the tab row: left and right pick the tab, there's nothing to open
 			elseif optionstab == 1 then
 				optionscontrols_activate(optionsselection)
 			elseif optionstab == 2 then

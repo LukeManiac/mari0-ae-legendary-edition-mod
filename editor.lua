@@ -75,6 +75,54 @@ local editorsavedata = false
 
 local trackgenerationid
 
+--the editor's tab rows are icon buttons (see tabicons.lua). Each list holds the guielements of one row, left to right
+local EDITOR_MAINTABS = {"tabmain", "tabtiles", "tabtools", "tabmaps", "tabcustom", "tabanimations"}
+local EDITOR_TILETABS = {"tilesall", "tilessmb", "tilesportal", "tilescustom", "tilesanimated", "tilesobjects", "tilesentities"}
+local EDITOR_CUSTOMTABS = {"graphicscustomtab", "tilescustomtab", "backgroundscustomtab", "soundscustomtab", "textcustomtab", "enemiescustomtab"}
+local EDITOR_TEXTTABS = {"hudtexttab", "endingtexttab", "castletexttab", "levelscreentexttab", "customhudtexttab"}
+
+--makes a row's buttons from {icon, name, function, argument}
+local function editor_tabrow(names, x, y, space, tabs)
+	for i, tab in ipairs(tabs) do
+		local icon, label, func, argument = unpack(tab, 1, 4)
+		guielements[names[i]] = tabicons.button(x + (i-1)*(tabicons.buttonwidth+tabicons.buttongap), y, space,
+			icon, label, func, argument and {argument})
+	end
+end
+
+--draws a row. A main tab is the open one when it's black (maintab, tilestab...), a subtab when its text colour is white
+--(tilesall, customtabtab...)
+local function editor_drawtabrow(names)
+	for _, name in ipairs(names) do
+		local button = guielements[name]
+		local picked
+		if names == EDITOR_MAINTABS then
+			picked = button.fillcolor[1] == 0
+		else
+			picked = button.textcolor[1] == 255
+		end
+		tabicons.drawbutton(button, picked)
+	end
+end
+
+--the name of the tab button under the mouse, out of the rows on screen
+local function editor_tabtooltip()
+	local rows = {EDITOR_MAINTABS}
+	if editorstate == "tiles" then
+		table.insert(rows, EDITOR_TILETABS)
+	elseif editorstate == "custom" then
+		table.insert(rows, EDITOR_CUSTOMTABS)
+		if customtabstate == "text" then
+			table.insert(rows, EDITOR_TEXTTABS)
+		end
+	end
+	for _, names in ipairs(rows) do
+		for _, name in ipairs(names) do
+			tabicons.tooltip(guielements[name], 2, width*16-2)
+		end
+	end
+end
+
 function editor_load(player_position) --{x, y, xscroll, yscroll}
 	editormenuopen = false
 	editorMenuAnimation = nil
@@ -210,18 +258,17 @@ function editor_load(player_position) --{x, y, xscroll, yscroll}
 	selectiontoolclick = {{false, false}, {false, false}}
 	selectiontoolselection = {}
 	
-	guielements["tabmain"] = guielement:new("button", 1, 1, TEXT["main"], maintab, 3)
-	guielements["tabmain"].fillcolor = {63, 63, 63}
-	guielements["tabtiles"] = guielement:new("button", guielements["tabmain"].x+guielements["tabmain"].width+10, 1, TEXT["tiles"], tilestab, 3)
-	guielements["tabtiles"].fillcolor = {63, 63, 63}
-	guielements["tabtools"] = guielement:new("button", guielements["tabtiles"].x+guielements["tabtiles"].width+10, 1, TEXT["tools"], toolstab, 3)
-	guielements["tabtools"].fillcolor = {63, 63, 63}
-	guielements["tabmaps"] = guielement:new("button", guielements["tabtools"].x+guielements["tabtools"].width+10, 1, TEXT["maps"], mapstab, 3)
-	guielements["tabmaps"].fillcolor = {63, 63, 63}
-	guielements["tabcustom"] = guielement:new("button", guielements["tabmaps"].x+guielements["tabmaps"].width+10, 1, TEXT["custom"], customtab, 3)
-	guielements["tabcustom"].fillcolor = {63, 63, 63}
-	guielements["tabanimations"] = guielement:new("button", guielements["tabcustom"].x+guielements["tabcustom"].width+10, 1, TEXT["animations"], animationstab, 3)
-	guielements["tabanimations"].fillcolor = {63, 63, 63}
+	editor_tabrow(EDITOR_MAINTABS, 1, 1, 3, {
+		{"main", TEXT["main"], maintab},
+		{"tiles", TEXT["tiles"], tilestab},
+		{"tools", TEXT["tools"], toolstab},
+		{"maps", TEXT["maps"], mapstab},
+		{"custom", TEXT["custom"], customtab},
+		{"animations", TEXT["animations"], animationstab},
+	})
+	for _, name in ipairs(EDITOR_MAINTABS) do
+		guielements[name].fillcolor = {63, 63, 63}
+	end
 	
 	--MAIN
 	if android then
@@ -351,13 +398,15 @@ function editor_load(player_position) --{x, y, xscroll, yscroll}
 	guielements["mapwidthcancel"] = guielement:new("button", 0, 0, TEXT["cancel"], mapwidthcancel, 3)
 	
 	--TILES
-	guielements["tilesall"] = guielement:new("button", 5, 20, TEXT["all"], tilesall, 2)
-	guielements["tilessmb"] = guielement:new("button", guielements["tilesall"].x+guielements["tilesall"].width+8, 20, TEXT["smb"], tilessmb, 2)
-	guielements["tilesportal"] = guielement:new("button", guielements["tilessmb"].x+guielements["tilessmb"].width+8, 20, TEXT["portal"], tilesportal, 2)
-	guielements["tilescustom"] = guielement:new("button", guielements["tilesportal"].x+guielements["tilesportal"].width+8, 20, TEXT["editor tilestab custom"], tilescustom, 2)
-	guielements["tilesanimated"] = guielement:new("button", guielements["tilescustom"].x+guielements["tilescustom"].width+8, 20, TEXT["animated"], tilesanimated, 2)
-	guielements["tilesobjects"] = guielement:new("button", guielements["tilesanimated"].x+guielements["tilesanimated"].width+8, 20, TEXT["objects"], tilesobjects, 2)
-	guielements["tilesentities"] = guielement:new("button", width*16-12-utf8.len(TEXT["entities"])*8, 20, TEXT["entities"], tilesentities, 2)
+	editor_tabrow(EDITOR_TILETABS, 5, 20, 2, {
+		{"all", TEXT["all"], tilesall},
+		{"smb", TEXT["smb"], tilessmb},
+		{"portal", TEXT["portal"], tilesportal},
+		{"custom", TEXT["editor tilestab custom"], tilescustom},
+		{"animated", TEXT["animated"], tilesanimated},
+		{"objects", TEXT["objects"], tilesobjects},
+		{"entities", TEXT["entities"], tilesentities},
+	})
 	
 	guielements["tilesscrollbar"] = guielement:new("scrollbar", 381, 37, 167, 15, 40, 0, "ver")
 	
@@ -415,12 +464,14 @@ function editor_load(player_position) --{x, y, xscroll, yscroll}
 	levelrightclickmenu.centerentries = true --title and options are drawn in the middle of their rows
 	
 	--CUSTOM TAB
-	guielements["graphicscustomtab"] = guielement:new("button", 5, 20, TEXT["graphics"], customtabtab, 2, {"graphics"})
-	guielements["tilescustomtab"] = guielement:new("button", guielements["graphicscustomtab"].x+guielements["graphicscustomtab"].width+8, 20, TEXT["editor customtab tiles"], customtabtab, 2, {"tiles"})
-	guielements["backgroundscustomtab"] = guielement:new("button", guielements["tilescustomtab"].x+guielements["tilescustomtab"].width+8, 20, TEXT["backgrounds"], customtabtab, 2, {"backgrounds"})
-	guielements["soundscustomtab"] = guielement:new("button", guielements["backgroundscustomtab"].x+guielements["backgroundscustomtab"].width+8, 20, TEXT["sounds"], customtabtab, 2, {"sounds"})
-	guielements["textcustomtab"] = guielement:new("button", guielements["soundscustomtab"].x+guielements["soundscustomtab"].width+8, 20, TEXT["text"], customtabtab, 2, {"text"})
-	guielements["enemiescustomtab"] = guielement:new("button", guielements["textcustomtab"].x+guielements["textcustomtab"].width+8, 20, TEXT["enemies"], customtabtab, 2, {"enemies"})
+	editor_tabrow(EDITOR_CUSTOMTABS, 5, 20, 2, {
+		{"graphics", TEXT["graphics"], customtabtab, "graphics"},
+		{"tiles", TEXT["editor customtab tiles"], customtabtab, "tiles"},
+		{"backgrounds", TEXT["backgrounds"], customtabtab, "backgrounds"},
+		{"sounds", TEXT["sounds"], customtabtab, "sounds"},
+		{"text", TEXT["text"], customtabtab, "text"},
+		{"enemies", TEXT["enemies"], customtabtab, "enemies"},
+	})
 	
 	customtabstate = "graphics"
 	
@@ -477,11 +528,13 @@ function editor_load(player_position) --{x, y, xscroll, yscroll}
 	guielements["savecustomtext"].bordercolor = {255, 0, 0}
 	guielements["savecustomtext"].bordercolorhigh = {255, 127, 127}
 
-	guielements["hudtexttab"] = guielement:new("button", 10, 40, TEXT["hud"], texttabtab, 2, {"hud"})
-	guielements["endingtexttab"] = guielement:new("button", guielements["hudtexttab"].x+guielements["hudtexttab"].width+8, 40, TEXT["ending"], texttabtab, 2, {"ending"})
-	guielements["castletexttab"] = guielement:new("button", guielements["endingtexttab"].x+guielements["endingtexttab"].width+8, 40, TEXT["castle"], texttabtab, 2, {"castle"})
-	guielements["levelscreentexttab"] = guielement:new("button", guielements["castletexttab"].x+guielements["castletexttab"].width+8, 40, TEXT["levelscreen"], texttabtab, 2, {"levelscreen"})
-	guielements["customhudtexttab"] = guielement:new("button", guielements["levelscreentexttab"].x+guielements["levelscreentexttab"].width+8, 40, TEXT["custom hud"], texttabtab, 2, {"customhud"})
+	editor_tabrow(EDITOR_TEXTTABS, 10, 40, 2, {
+		{"hud", TEXT["hud"], texttabtab, "hud"},
+		{"ending", TEXT["ending"], texttabtab, "ending"},
+		{"castle", TEXT["castle"], texttabtab, "castle"},
+		{"levelscreen", TEXT["levelscreen"], texttabtab, "levelscreen"},
+		{"customhud", TEXT["custom hud"], texttabtab, "customhud"},
+	})
 	
 	guielements["editendingtext1"] = guielement:new("input", 10, 67, 32, nil, endingtext[1], 32)
 	guielements["editendingtext2"] = guielement:new("input", 10, 81, 32, nil, endingtext[2], 32)
@@ -2781,25 +2834,14 @@ local function editor_draw_content(menuVisible, minimapOverlay, resizeOverlay, c
 		end
 		guiglass.panel(scale, 18*scale, 398*scale, menuh*scale, 4*scale, {tintstrength = tint, rimstrength = 0.4, shadow = 0.3, base = true})
 		
-		guielements["tabmain"]:draw()
-		guielements["tabtiles"]:draw()
-		guielements["tabtools"]:draw()
-		guielements["tabmaps"]:draw()
-		guielements["tabcustom"]:draw()
-		guielements["tabanimations"]:draw()
+		editor_drawtabrow(EDITOR_MAINTABS)
 		
 		if editorstate == "tiles" then
 			--TILES
 			love.graphics.setColor(255, 255, 255)
 			
 			--properprint("tilelist", 3*scale, 24*scale)
-			guielements["tilesall"]:draw()
-			guielements["tilessmb"]:draw()
-			guielements["tilesportal"]:draw()
-			guielements["tilescustom"]:draw()
-			guielements["tilesanimated"]:draw()
-			guielements["tilesobjects"]:draw()
-			guielements["tilesentities"]:draw()
+			editor_drawtabrow(EDITOR_TILETABS)
 			
 			drawrectangle(4, 37, 375, 167+tilemenuy)
 			
@@ -3366,12 +3408,7 @@ local function editor_draw_content(menuVisible, minimapOverlay, resizeOverlay, c
 			love.graphics.rectangle("fill", 5*scale, 38*scale, scale, 180*scale)
 			love.graphics.rectangle("fill", 5*scale, 218*scale, 390*scale, scale)
 			
-			guielements["graphicscustomtab"]:draw()
-			guielements["tilescustomtab"]:draw()
-			guielements["backgroundscustomtab"]:draw()
-			guielements["soundscustomtab"]:draw()
-			guielements["textcustomtab"]:draw()
-			guielements["enemiescustomtab"]:draw()
+			editor_drawtabrow(EDITOR_CUSTOMTABS)
 			
 			if customtabstate == "graphics" then
 				love.graphics.setColor(255, 255, 255)
@@ -3524,11 +3561,7 @@ local function editor_draw_content(menuVisible, minimapOverlay, resizeOverlay, c
 				guielements["savesounds"]:draw()
 				guielements["currentsounddropdown"]:draw()
 			elseif customtabstate == "text" then
-				guielements["endingtexttab"]:draw()
-				guielements["hudtexttab"]:draw()
-				guielements["castletexttab"]:draw()
-				guielements["levelscreentexttab"]:draw()
-				guielements["customhudtexttab"]:draw()
+				editor_drawtabrow(EDITOR_TEXTTABS)
 				if textstate ~= "customhud" then
 					guielements["savecustomtext"]:draw()
 				end
@@ -3816,6 +3849,9 @@ local function editor_draw_content(menuVisible, minimapOverlay, resizeOverlay, c
 		end
 		
 		local confirmprogress = editor_confirm_progress()
+		--over everything the tabs drew
+		editor_tabtooltip()
+		
 		if (confirmmenuopen or confirmprogress > 0) and guielements["confirmsave"] and guielements["confirmexit"] then
 			--the dimmed foreground fades in and out with the popup
 			love.graphics.setColor(0,0,0,200*confirmprogress)
