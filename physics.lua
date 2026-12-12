@@ -826,6 +826,9 @@ function passivecollision(v, t, h, g, j, i, dt)
 			t:passivecollide(j, v)
 		end
 	else
+		if t.category == 33 and t.passivecollide and not v.hollow then
+			t:passivecollide(j, v)
+		end
 		if not t.hollow then
 			if v.floorcollide then
 				if v:floorcollide(h, t, dt) ~= false then

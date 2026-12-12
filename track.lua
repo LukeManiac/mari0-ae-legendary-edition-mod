@@ -621,6 +621,7 @@ function trackcontroller:initialhold()
 	if (not self.b) then
 		return false
 	end
+	self.b.trackreleasedfrom = nil
 	self.b.tracked = true
 	if self.b.dotrack then
 		self.b:dotrack(true, self.b.trackedfast)
@@ -661,6 +662,7 @@ function trackcontroller:release(dir, soft)
 	--release object from being grabbed
 	self.delete = true
 	self.b.tracked = false
+	self.b.trackreleasedfrom = {x = self.x, y = self.y}
 	if (not self.oldb.gravity) or self.b.returngravityaftertrack then --return gravity
 		--unquote this if enemies start floating after falling
 		--find a solution if enemies with pre-defined gravity become static after releasing from track
@@ -689,7 +691,7 @@ function trackcontroller:release(dir, soft)
 		self.b.speedy = self.trackvelocityy or 0
 	
 		if self.b.mask then
-			self.b.mask[33] = not self.b.mask[1] --collide with tracks
+			self.b.mask[33] = false --collide with tracks
 		end
 	end
 	--a track platform keeps carrying while it falls off the track (see the platform part of enemy:update)
@@ -817,6 +819,21 @@ function tracksegment:globalcollide(a, b)
 	if (not b.tracked) and (b.trackable ~= false) then
 		local centerx = b.x+b.width/2-(b.trackoffsetx or 0)
 		local centery = b.y+b.height/2-(b.trackoffsety or 0)
+		local releasedfrom = b.trackreleasedfrom
+		if releasedfrom then
+			local releasedsegment = objects["tracksegment"][tilemap(releasedfrom.x, releasedfrom.y)]
+			if releasedsegment then
+				local stillontheoldtrack = centerx >= releasedsegment.x and centerx <= releasedsegment.x+releasedsegment.width
+					and centery >= releasedsegment.y and centery <= releasedsegment.y+releasedsegment.height
+				if not stillontheoldtrack then
+					b.trackreleasedfrom = nil
+				elseif releasedsegment == self then
+					return
+				end
+			else
+				b.trackreleasedfrom = nil
+			end
+		end
 		if centerx >= self.x and centerx <= self.x+self.width and centery >= self.y and centery <= self.y+self.height then
 			table.insert(objects["trackcontroller"], trackcontroller:new(self.cox, self.coy, a, b, nil, nil, self.parent.on))
 		end
@@ -849,8 +866,6 @@ function tracksegment:floorcollide(a, b, redirect)
 end
 
 function tracksegment:passivecollide(a, b)
-	--[[if self:globalcollide(a, b) then
-		return false
-	end]]
+	self:globalcollide(a, b)
 	return false
 end
