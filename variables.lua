@@ -8,7 +8,6 @@ bigbilllifetime = 20
 kingbilllifetime = 50
 playertypelist = {"portal", "minecraft", "gelcannon", "cappy", "classic"}
 authorname = "lukemaniac"
-authorcolour = {33, 173, 16}
 
 --joystickdeadzone is a setting now (options > misc., saved as joydeadzone), its default is in defaultconfig in main.lua
 joystickdiagonalzone = 0.25

@@ -41,7 +41,7 @@ function intro_update(dt)
 	end
 end
 
---prints a single line of text centered on x, y (game pixels), every character has its own oscillating colour
+--prints a single line of text centered on x, y (game pixels), coloured from the graphics behind it
 --scalemult can be a number (same scale for every character) or a function(i) returning the scale of character i, or nil to skip it entirely
 local function intro_printcolour(text, x, y, scalemult, spacingmult)
 	spacingmult = spacingmult or scalemult
@@ -60,15 +60,7 @@ local function intro_printcolour(text, x, y, scalemult, spacingmult)
 			goto continue
 		end
 
-		--full cycle every 2 seconds: second 1 = authorcolour, second 2 = authorcolour / 2
-		local p = (1 - math.cos(math.pi * (introtimer - (i - 1) * introoffsetmult))) / 2
-
-		love.graphics.setColor(
-			lerp(authorcolour[1], authorcolour[1] / 2, p),
-			lerp(authorcolour[2], authorcolour[2] / 2, p),
-			lerp(authorcolour[3], authorcolour[3] / 2, p),
-			introalpha*charalpha
-		)
+		love.graphics.setColor(255, 255, 255, introalpha*charalpha)
 
 		--centre of this character's cell (game pixels), spacing stays fixed while the character itself scales
 		--the glyph's own centre is (5, 5), so that is the point anchored to centerx / y
@@ -77,7 +69,12 @@ local function intro_printcolour(text, x, y, scalemult, spacingmult)
 		local chary = (y - 5 * charscale) * scale
 
 		--always outlined: the motion graphics behind can be any colour
-		properprintFbackground(char, charx, chary, nil, nil, charscale)
+		properprintFbackground(char, charx, chary, false, nil, charscale)
+		--the white letter itself (not its outline) is coloured by what's behind it
+		local previousshader = love.graphics.getShader()
+		love.graphics.setShader(intromotion.textshader())
+		properprintF(char, charx, chary, charscale)
+		love.graphics.setShader(previousshader)
 
 		::continue::
 	end

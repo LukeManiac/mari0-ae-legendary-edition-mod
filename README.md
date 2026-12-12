@@ -421,6 +421,7 @@ The intro texts now sit on top of 3D motion graphics, like an After Effects titl
 * The middle is darkened and the intro texts are always outlined, so they stay readable.
 * **Reduce motion** (accessibility) slows it right down.
 * **Skip intro** skips it along with the rest of the intro.
+* The intro texts no longer use the author colour (`authorcolour` is gone). They take their hue from the graphics behind them instead, and change with them.
 * The intro now lasts as long as its sound, rounded up to a multiple of `introfactor` (5 seconds, set at the top of `intro.lua`): a sound of 5 seconds or less gives 5, anything longer up to 10 gives 10, and so on.
 * The intro text about GTA 6 coming out is gone, now that the game has had its release date.
 

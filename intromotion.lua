@@ -1,7 +1,8 @@
 --Endless 3D motion graphics behind the intro texts, in the style of an After Effects title background.
 --One scene is rolled when the game boots (its type, colours, camera and layout are all random) and it runs
 --for as long as the intro is on screen. Nothing remembers the last launch, so a type can come up twice in a row.
---Everything is drawn in game pixels with a tiny perspective camera: no shaders and no assets.
+--Everything is drawn in game pixels with a tiny perspective camera and no assets. The one shader colours the intro
+--texts from the picture behind them (intromotion.textshader).
 intromotion = {}
 
 local W, H = 400, 224
@@ -19,6 +20,9 @@ local scene
 local clock
 local bokeh
 local gradientmesh, glowmesh
+local canvas --the scene without the darkening behind the texts
+local blurred --ever smaller copies of canvas; the last one is what the texts take their colour from
+local textshader
 
 local function random(a, b)
 	return a + (b-a)*rng:random()
@@ -1421,6 +1425,53 @@ end
 function intromotion.unload()
 	scene, bokeh = nil, nil
 	gradientmesh, glowmesh = nil, nil
+	canvas, blurred = nil, nil
+end
+
+--white text takes the hue of what's behind it (like a "hue" blend mode, which LOVE hasn't got): bright and solid,
+--never plain white, and never see-through. Black stays black
+local textcode = [[
+	uniform Image backdrop;
+	uniform vec2 size;
+	uniform vec3 fallback; //the hue to use where the backdrop has none
+
+	vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+	{
+		vec3 behind = Texel(backdrop, screen_coords/size).rgb;
+		float high = max(behind.r, max(behind.g, behind.b));
+		float low = min(behind.r, min(behind.g, behind.b));
+		vec3 hue = (behind - low)/max(high - low, 0.001);
+		hue = mix(fallback, hue, smoothstep(0.02, 0.06, high - low));
+		return Texel(tex, texture_coords)*color*vec4(mix(vec3(1.0), hue, 0.65), 1.0);
+	}
+]]
+
+local function newcanvases()
+	local w, h = W*scale, H*scale
+	canvas = lg.newCanvas(w, h)
+	canvas:setFilter("linear", "linear")
+	blurred = {}
+	--halved until it's 50 pixels wide or less, so every pixel of the last one is an average of its surroundings
+	while w > 50 do
+		w, h = floor(w/2), floor(h/2)
+		local small = lg.newCanvas(w, h)
+		small:setFilter("linear", "linear")
+		table.insert(blurred, small)
+	end
+end
+
+--the shader for text drawn over this frame's scene, or nil while there's no scene
+function intromotion.textshader()
+	if not (scene and blurred) then
+		return nil
+	end
+	textshader = textshader or lg.newShader(textcode)
+	local c = scene.color1
+	local high, low = max(c[1], c[2], c[3]), min(c[1], c[2], c[3])
+	textshader:send("backdrop", blurred[#blurred])
+	textshader:send("size", {canvas:getPixelDimensions()})
+	textshader:send("fallback", {(c[1]-low)/(high-low), (c[2]-low)/(high-low), (c[3]-low)/(high-low)})
+	return textshader
 end
 
 function intromotion.update(dt)
@@ -1447,7 +1498,15 @@ function intromotion.draw(alpha)
 	if not scene or alpha <= 0 then
 		return
 	end
+	if not canvas or canvas:getWidth() ~= W*scale then
+		newcanvases()
+	end
+
+	--the scene goes on its own canvas first, so the texts can be coloured from it
 	lg.push("all")
+	lg.setCanvas(canvas)
+	lg.origin()
+	lg.setScissor()
 	lg.scale(scale, scale)
 	lg.setLineStyle("smooth")
 	lg.setLineJoin("none")
@@ -1464,7 +1523,28 @@ function intromotion.draw(alpha)
 		local x, y, k = project(b.x, b.y, z)
 		drawglow(x, y, b.size*k, b.size*k, mix(scene.color1, scene.color2, b.mix), depthfade(z, 570)*0.35)
 	end
+	lg.pop()
+
+	--a blurred copy of it for the texts' colours
+	lg.push("all")
+	lg.origin()
+	lg.setScissor()
+	lg.setColor(255, 255, 255, 255)
+	lg.setBlendMode("replace", "premultiplied")
+	local source = canvas
+	for _, small in ipairs(blurred) do
+		lg.setCanvas(small)
+		lg.draw(source, 0, 0, 0, small:getWidth()/source:getWidth(), small:getHeight()/source:getHeight())
+		source = small
+	end
+	lg.pop()
+
+	lg.push("all")
+	lg.setColor(255, 255, 255, 255)
+	lg.setBlendMode("alpha", "premultiplied")
+	lg.draw(canvas, 0, 0)
 	lg.setBlendMode("alpha")
+	lg.scale(scale, scale)
 
 	--darker behind the two lines of text, so they stay easy to read
 	lg.setColor(0, 0, 0, 215)
