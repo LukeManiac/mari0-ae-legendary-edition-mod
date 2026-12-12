@@ -78,7 +78,6 @@ The project covers a broad range of Mari0 AE systems, including:
 * 🎬 Replaced the intro graphic with the author's name (`authorname` in `variables.lua`), which scales in using a random motion curve
 * 🌈 Intro text is now drawn per character with an oscillating colour based on `authorcolour`, offset by character index
 * ⏭️ New `skipintro` nitpick, which skips the intro completely
-* 🔤 New `liquidglasstext` nitpick: every `properprint*` string is drawn as liquid glass (intro-style blobs) with a stronger wavy displacement, except for the crash overlay
 * 🚫 Removed intro skipping and the intro fade-out; the intro now always plays to the end of its sound before transitioning to the menu
 * 〰️ Strengthened the `drift_pull`, `arch`, `tidal`, `dip`, `crest` and `hook` motion curves, which were previously almost indistinguishable from linear
 * 🧭 Toggleable player coordinate display with F9 and `showplayercoords`
@@ -405,8 +404,6 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 - `unlockallworldspersistently`: Unlocks every world in every mappack when the game starts, for good, the same as typing the Konami code in a mappack whose worlds are all unlocked already. Only read from the global `nitpicks.json`.
 - `noliquidglass`: Opaque liquid glass. GUI elements, popup boxes and the Android touch buttons are plain panes at 150 of 255 opacity (`guiglass.opaquealpha`), black unless they have a colour of their own, with a flat outline instead of the blur, the shine and the shadow. They still lean, grow, squash and wobble. It's where **Reduce transparency** (accessibility) starts.
 
-- `liquidglasstext`: Every string drawn with the game's `properprint*` printers becomes liquid glass, using the same blob-mask approach as the intro texts (`liquidglasstext.lua`). Letters are rounded into glass, lit on the rim, and displaced by a wavy flow (stronger than the intro). **Reduce motion** (accessibility) turns the wave off. The frame is drawn to a canvas when needed so the glass can sample what's behind the letters. The fatal crash overlay keeps its plain text so errors remain readable.
-
 ---
 
 # Changelog
@@ -430,7 +427,7 @@ The intro texts now sit on top of 3D motion graphics, like an After Effects titl
 * The intro now lasts as long as its sound, rounded up to a multiple of `introfactor` (5 seconds, set at the top of `intro.lua`): a sound of 5 seconds or less gives 5, anything longer up to 10 gives 10, and so on.
 * The intro text about GTA 6 coming out is gone, now that the game has had its release date.
 
-The motion graphics live in `intromotion.lua`; their shared glass-text renderer lives in `liquidglasstext.lua`.
+It all lives in the new `intromotion.lua`.
 
 #### 🧭 Icon Tabs
 
@@ -487,19 +484,6 @@ The names under the tab icons (in the options menu and the editor) and the acces
 
 For anyone working with the GUI code: `guiglass.popup(owner, key, stretch)` runs the springs and `guiglass.drawpopup(x, y, w, h, lines, sx, sy, alpha, anchor)` draws the box. The settings are `POPUP_OPEN_K`, `POPUP_OPEN_D`, `POPUP_CLOSE_K`, `POPUP_CLOSE_D` and `POPUP_KICK` in `guiglass.lua`.
 
-#### 🔤 Liquid Glass Text
-
-A new nitpick, `liquidglasstext`. **Generate Nitpicks File** adds it to an existing file.
-
-Every string drawn with the game's `properprint`, `properprintF`, `properprintf` and related printers (including the outline/background variants) is rendered as liquid glass, following the intro texts in `intromotion.glasstext`:
-
-* Letters are drawn into a mask, blurred into soft blobs, then shaded with a lit rim and optional bend of whatever is behind them.
-* A wavy displacement runs through the blobs (two layered flows, stronger than the intro's wobble) so the text never sits still.
-* The active graphics colour tints the text, and the background printer variants' `color` argument is supported. The game frame supplies the refraction, so the text doesn't rely on the intro graphics.
-* **Reduce motion** (accessibility) stops the wave.
-* The frame is kept on a canvas when this nitpick is on, so the glass can sample the backdrop the same way the GUI glass does.
-* The fatal crash overlay stays plain text, so the error and traceback remain readable.
-
 ### ✨ Improvements
 
 #### 💬 Glass Dialog Box
@@ -549,8 +533,6 @@ For anyone working with the GUI code:
 * `guiglass.blur` is now 0 by default (clear glass). New settings `guiglass.backblur` (2, the blur `guiglass.blurbehind` draws over a whole canvas) and `guiglass.separation` (2, the colour split at the edge, in game pixels, 0 turns it off). `guiglass.separation` and `guiglass.refraction` are scaled the same way, so with `guiglass.readfrom` they're in pixels of the canvas being read.
 * The glass shader's seventh setting, `u[6]`, also holds the split in its third value (`u[6].z`, in target pixels). Its first two values are still the uv offset of the backdrop copy.
 * In the shader, `corner` is 0 along a straight side and 1 in a corner's curve, and `cornerboost` (1 to 1.6) scales the bend, the split, the edge shading and the inner glow with it. `bodylight()` is the reflection and thickness shading.
-
-The shared renderer lives in `liquidglasstext.lua`. `intromotion.lua` now uses it for the intro text as well.
 
 ## v1.7.1 (Sonic update)
 

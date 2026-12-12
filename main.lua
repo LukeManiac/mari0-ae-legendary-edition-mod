@@ -448,7 +448,7 @@ function love.load()
 	require "overlaytask"
 	require "languages"
 	
-	local luas = {"liquidglasstext", "intro", "intromotion", "menu", "levelscreen", "game", "splitscreen", "editor", "physics", "online", "quad", "animatedquad", "entity", "dailychallenge", "portalwall", "tile", "mario", "mushroom", "hatconfigs", "flower", "star", "coinblockanimation", "scrollingscore", "platform", "platformspawner", "portalparticle", "portalprojectile", "box", "emancipationgrill", "door", "button", "groundlight", "wallindicator", "walltimer", "lightbridge", "faithplate", "laser", "laserdetector", "gel", "geldispenser", "cubedispenser", "pushbutton", "screenboundary", "fireball", "gui", "blockdebris", "firework", "vine", "spring", "seesaw", "seesawplatform", "bubble", "rainboom", "miniblock", "notgate", "musicloader", "smbsitem", "donut", "levelball", "leaf", "mariotail", "windleaf", "energylauncher", "energycatcher", "blocktogglebutton", "squarewave", "delayer", "coin", "funnel", "longfire", "pedestal", "portalent", "text", "regiontrigger", "tiletool",   "enemytool", "randomizer", "yoshi", "musicchanger", "mariohammer", "regiondrag", "flipblock", "characters", "checkpoint", "onlinemenu", "lobby", "magic", "doorsprite", "enemies", "enemy", "itemanimation", "cappy", "emancipationfizzle", "emancipateanimation", "ceilblocker", "belt", "hatloader", "poof", "animationguiline", "animation", "animationsystem", "animationtrigger", "dialogbox", "portal", "orgate", "andgate", "animatedtiletrigger", "rsflipflop", "animatedtimer", "collectable", "powblock", "smallspring", "risingwater", "redseesaw", "snakeblock", "frozencoin", "entitytooltip", "spawnanimation", "camerastop", "clearpipe", "track", "tilemoving", "laserfield", "checkpointflag", "ice", "pipe", "errorwindow", "filebrowser", "minigames", "utilsmenu", "customhud"}
+	local luas = {"intro", "intromotion", "menu", "levelscreen", "game", "splitscreen", "editor", "physics", "online", "quad", "animatedquad", "entity", "dailychallenge", "portalwall", "tile", "mario", "mushroom", "hatconfigs", "flower", "star", "coinblockanimation", "scrollingscore", "platform", "platformspawner", "portalparticle", "portalprojectile", "box", "emancipationgrill", "door", "button", "groundlight", "wallindicator", "walltimer", "lightbridge", "faithplate", "laser", "laserdetector", "gel", "geldispenser", "cubedispenser", "pushbutton", "screenboundary", "fireball", "gui", "blockdebris", "firework", "vine", "spring", "seesaw", "seesawplatform", "bubble", "rainboom", "miniblock", "notgate", "musicloader", "smbsitem", "donut", "levelball", "leaf", "mariotail", "windleaf", "energylauncher", "energycatcher", "blocktogglebutton", "squarewave", "delayer", "coin", "funnel", "longfire", "pedestal", "portalent", "text", "regiontrigger", "tiletool",   "enemytool", "randomizer", "yoshi", "musicchanger", "mariohammer", "regiondrag", "flipblock", "characters", "checkpoint", "onlinemenu", "lobby", "magic", "doorsprite", "enemies", "enemy", "itemanimation", "cappy", "emancipationfizzle", "emancipateanimation", "ceilblocker", "belt", "hatloader", "poof", "animationguiline", "animation", "animationsystem", "animationtrigger", "dialogbox", "portal", "orgate", "andgate", "animatedtiletrigger", "rsflipflop", "animatedtimer", "collectable", "powblock", "smallspring", "risingwater", "redseesaw", "snakeblock", "frozencoin", "entitytooltip", "spawnanimation", "camerastop", "clearpipe", "track", "tilemoving", "laserfield", "checkpointflag", "ice", "pipe", "errorwindow", "filebrowser", "minigames", "utilsmenu", "customhud"}
 	for i = 1, #luas do
 		require(luas[i])
 	end
@@ -1337,7 +1337,7 @@ function love.draw(donotupdate)
 		if android and not androidLowRes then
 			androidDraw()
 		end
-	elseif (guiglass and guiglass.wantscanvas()) or (liquidglasstext and liquidglasstext.wantscanvas()) then
+	elseif guiglass and guiglass.wantscanvas() then
 		--the liquid glass GUI reads what's behind each element, and the window itself can't be read back,
 		--so the frame is drawn into a canvas first and then put on the window
 		local ww, wh = love.graphics.getDimensions()
@@ -3164,7 +3164,7 @@ function getupdate()
 end
 
 --TTF Printing
-local function properprintfast_raw(s, x, y, size)
+function properprintfast(s, x, y, size)
 	if s == nil then
 		return
 	end
@@ -3173,7 +3173,7 @@ local function properprintfast_raw(s, x, y, size)
 	love.graphics.setFont(font)
 	love.graphics.print(s, x, y-scale, 0, size*scale, size*scale)
 end
-local function properprintfastbackground_raw(s, x, y, size)
+function properprintfastbackground(s, x, y, size)
 	--outlines
 	if s == nil then
 		return
@@ -3184,7 +3184,7 @@ local function properprintfastbackground_raw(s, x, y, size)
 	love.graphics.setFont(font)
 	love.graphics.print(s, x, y-scale, 0, size*scale, size*scale)
 end
-local function properprintfastf_raw(s, x, y, w, size) --word wrap
+function properprintfastf(s, x, y, w, size) --word wrap
 	if s == nil then
 		return
 	end
@@ -3192,7 +3192,7 @@ local function properprintfastf_raw(s, x, y, w, size) --word wrap
 	love.graphics.setFont(font)
 	love.graphics.printf(s, x, y-scale, w, "left", 0, size*scale, size*scale)
 end
-local function properprintFast_raw(s, x, y, size)
+function properprintFast(s, x, y, size)
 	--CAPITALS
 	if s == nil then
 		return
@@ -3201,7 +3201,7 @@ local function properprintFast_raw(s, x, y, size)
 	love.graphics.setFont(fontCAP)
 	love.graphics.print(s, x, y-scale, 0, size*scale, size*scale)
 end
-local function properprintFastbackground_raw(s, x, y, size)
+function properprintFastbackground(s, x, y, size)
 	if s == nil then
 		return
 	end
@@ -3212,7 +3212,7 @@ local function properprintFastbackground_raw(s, x, y, size)
 	love.graphics.print(s, x, y-scale, 0, size*scale, size*scale)
 end
 --UTF-8 Printing
-local function properprintf_raw(s, x, y, size)
+function properprintf(s, x, y, size)
 	--UTF-8
 	if s then
 		local size = size or 1
@@ -3228,7 +3228,7 @@ local function properprintf_raw(s, x, y, size)
 		end
 	end
 end
-local function properprintfbackground_raw(s, x, y, include, color, size)
+function properprintfbackground(s, x, y, include, color, size)
 	--UTF-8 outline
 	if s then
 		local size = size or 1
@@ -3245,17 +3245,13 @@ local function properprintfbackground_raw(s, x, y, include, color, size)
 		
 		if include ~= false then
 			if color then
-				if liquidglasstext.isdrawing() then
-					love.graphics.setColor(255, color[4] or 255, 0, 255)
-				else
-					love.graphics.setColor(color)
-				end
+				love.graphics.setColor(color)
 			end
-			properprintf_raw(s, startx, starty, size)
+			properprintf(s, startx, starty, size)
 		end
 	end
 end
-local function properprintF_raw(s, x, y, size)
+function properprintF(s, x, y, size)
 	--UTF-8 CAPITALS
 	if s then
 		local contrast = accessibility_contrasttext() --increase contrast: grey text is drawn brighter
@@ -3273,7 +3269,7 @@ local function properprintF_raw(s, x, y, size)
 		accessibility_restoretext(contrast)
 	end
 end
-local function properprintFbackground_raw(s, x, y, include, color, size)
+function properprintFbackground(s, x, y, include, color, size)
 	--UTF-8 CAPITALS OUTLINE
 	if s then
 		local size = size or 1
@@ -3290,18 +3286,14 @@ local function properprintFbackground_raw(s, x, y, include, color, size)
 		
 		if include ~= false then
 			if color then
-				if liquidglasstext.isdrawing() then
-					love.graphics.setColor(255, color[4] or 255, 0, 255)
-				else
-					love.graphics.setColor(color)
-				end
+				love.graphics.setColor(color)
 			end
-			properprintF_raw(s, startx, starty, size)
+			properprintF(s, startx, starty, size)
 		end
 	end
 end
 --Normal Mari0 Printing (no utf-8, Capitals may be displayed as a special character)
-local function properprint_raw(s, x, y, size)
+function properprint(s, x, y, size)
 	if s == nil then
 		return
 	end
@@ -3321,7 +3313,7 @@ local function properprint_raw(s, x, y, size)
 	end
 	accessibility_restoretext(contrast)
 end
-local function properprintbackground_raw(s, x, y, include, color, size)
+function properprintbackground(s, x, y, include, color, size)
 	local size = size or 1
 	local startx, starty = x, y
 	local skip = 0
@@ -3342,73 +3334,10 @@ local function properprintbackground_raw(s, x, y, include, color, size)
 	
 	if include ~= false then
 		if color then
-			if liquidglasstext.isdrawing() then
-				love.graphics.setColor(255, color[4] or 255, 0, 255)
-			else
-				love.graphics.setColor(color)
-			end
+			love.graphics.setColor(color)
 		end
-		properprint_raw(s, startx, starty, size)
+		properprint(s, startx, starty, size)
 	end
-end
-
-local function properprint_glass(draw, s, size, color)
-	if not s or not LiquidGlassText or liquidglasstext.isdrawing() then
-		return draw()
-	end
-
-	size = size or 1
-	local px = size*scale
-	if px <= 0 then
-		return draw()
-	end
-	return liquidglasstext.draw(function()
-		love.graphics.setColor(255, 255, 255, 255)
-		draw()
-	end, {
-		pixelSize = px,
-		--LÖVE 11.5 has no current-transform getter, so keep transformed text unclipped.
-		top = 0,
-		bottom = love.graphics.getHeight(),
-		alpha = 1,
-		wobble = 0.32,
-		color = color,
-		preserveTransform = true
-	})
-end
-
-function properprintfast(s, x, y, size)
-	return properprint_glass(function() properprintfast_raw(s, x, y, size) end, s, size)
-end
-function properprintfastbackground(s, x, y, size)
-	return properprint_glass(function() properprintfastbackground_raw(s, x, y, size) end, s, size)
-end
-function properprintfastf(s, x, y, w, size)
-	return properprint_glass(function() properprintfastf_raw(s, x, y, w, size) end, s, size)
-end
-function properprintFast(s, x, y, size)
-	return properprint_glass(function() properprintFast_raw(s, x, y, size) end, s, size)
-end
-function properprintFastbackground(s, x, y, size)
-	return properprint_glass(function() properprintFastbackground_raw(s, x, y, size) end, s, size)
-end
-function properprintf(s, x, y, size)
-	return properprint_glass(function() properprintf_raw(s, x, y, size) end, s, size)
-end
-function properprintfbackground(s, x, y, include, color, size)
-	return properprint_glass(function() properprintfbackground_raw(s, x, y, include, color, size) end, s, size, color)
-end
-function properprintF(s, x, y, size)
-	return properprint_glass(function() properprintF_raw(s, x, y, size) end, s, size)
-end
-function properprintFbackground(s, x, y, include, color, size)
-	return properprint_glass(function() properprintFbackground_raw(s, x, y, include, color, size) end, s, size, color)
-end
-function properprint(s, x, y, size)
-	return properprint_glass(function() properprint_raw(s, x, y, size) end, s, size)
-end
-function properprintbackground(s, x, y, include, color, size)
-	return properprint_glass(function() properprintbackground_raw(s, x, y, include, color, size) end, s, size, color)
 end
 
 function bool2int(theboolean)
@@ -4041,7 +3970,6 @@ function loadnitpicks(localpath)
 	AutomaticAnimationReload = t.automaticanimationreload
 	UnlockAllWorldsPersistently = t.unlockallworldspersistently
 	NoLiquidGlass = t.noliquidglass --opaque glass: no blur, no shine, black panes (guiglass.panel)
-	LiquidGlassText = t.liquidglasstext
 
 	if MarioMakerBlockPhysics then
 		mushroomtime = mmmushroomtime

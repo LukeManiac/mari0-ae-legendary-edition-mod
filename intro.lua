@@ -60,7 +60,7 @@ local function intro_printcolour(text, x, y, scalemult, spacingmult)
 			goto continue
 		end
 
-		--red is the letter shape, and green carries each character's opacity
+		--a mask for the glass (intromotion.glasstext): red is the letter, green is how solid it is
 		love.graphics.setColor(255, 255*charalpha, 0, 255)
 
 		--centre of this character's cell (game pixels), spacing stays fixed while the character itself scales
