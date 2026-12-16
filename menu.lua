@@ -1691,25 +1691,18 @@ local function skins_drawcharacter(name, colors, hats, x, y, s, withhats)
 		end
 	end
 
-	local drawhatstack
 	if withhats and v.hats then
 		local offsets = customplayerhatoffsets(name, "hatoffsets", "idle") or hatoffsets["idle"]
-		drawhatstack = function(front)
+		if #hats > 1 or hats[1] ~= 1 then
 			local yadd = 0
 			for i = 1, #hats do
 				local t = hat[hats[i]]
 				if t then
-					if (t.front == true) == front then
-						love.graphics.setColor(255, 255, 255)
-						love.graphics.draw(t.graphic, t.quad[1], ax, ay, 0, scale*s, scale*s, v.smallquadcenterX - t.x + offsets[1], v.smallquadcenterY - t.y + offsets[2] + yadd)
-					end
+					love.graphics.setColor(255, 255, 255)
+					love.graphics.draw(t.graphic, t.quad[1], ax, ay, 0, scale*s, scale*s, v.smallquadcenterX - t.x + offsets[1], v.smallquadcenterY - t.y + offsets[2] + yadd)
 					yadd = yadd + t.height
 				end
 			end
-		end
-
-		if #hats > 1 or hats[1] ~= 1 then
-			drawhatstack(false)
 		elseif #hats == 1 then
 			--the standard hat takes the first colourable's colour
 			local t = hat[1]
@@ -1721,9 +1714,6 @@ local function skins_drawcharacter(name, colors, hats, x, y, s, withhats)
 	if not v.portalgununderhat then
 		love.graphics.setColor(255, 255, 255, 255)
 		love.graphics.draw(v.animations[0], quad, ax, ay, 0, scale*s, scale*s, v.smallquadcenterX, v.smallquadcenterY)
-	end
-	if drawhatstack then
-		drawhatstack(true)
 	end
 end
 
