@@ -1232,6 +1232,7 @@ local nitpickkeys = {
 	"smwwaterphysics",
 	"nologdumping",
 	"skipintro",
+	"loadmappackeveniftoofast",
 	"consistentvinespeed",
 	"orderedmovementtypes",
 	"invinciblesnake",

@@ -842,6 +842,7 @@ loadingtips = {
 	"with mariomakerplayerphysics, you turn around in the air when you land, stomp, fire or swing your tail.",
 	"infinitefireballs removes the limit on fireballs, hammers and other projectiles.",
 	"skipintro skips the intro and goes straight to the menu.",
+	"loadmappackeveniftoofast skips the three-second minimum for the mappack loading screen.",
 	"rival rumble royale has 25 bot levels, from complete noob to the undefeatable.",
 	"put .ogg files in alesans_entities/rivalrumbleroyalemusic to battle to your own music.",
 	"in rival rumble royale, a timer that runs out with two or more players left means sudden death.",

@@ -381,6 +381,7 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 - `smwwaterphysics`: Uses Super Mario World-style swimming. Holding Down while swimming halves the strength of each swim stroke, and holding Up increases it by 50%. Frog Mario is unaffected.
 - `nologdumping`: You can guess what this does.
 - `skipintro`: Skips the intro completely and loads the main menu straight away.
+- `loadmappackeveniftoofast`: Skips the three-second minimum for the mappack loading screen, so it closes as soon as loading finishes.
 - `consistentvinespeed`: Moving down vines are now in the same speed as moving up vines.
 - `orderedmovementtypes`: Boo Baffler Bash goes through its movement types in order, starting with Shy and looping, without Super Random.
 - `invinciblesnake`: The snake in Snake Slither Scramble can't crash, without looking invincible.
@@ -422,7 +423,7 @@ The **Utils** menu now uses the same liquid glass buttons as the main menu.
 
 #### 💡 Loading Screen Tips
 
-Loading screens now show one of over 100 useful gameplay, controls, editor and nitpick tips. Each tip types in like the intro text, appears in light grey and is centred at 75% of the game height.
+Loading screens now show one of over 100 useful gameplay, controls, editor and nitpick tips. Each tip types in like the intro text, appears in light grey and is centred at 75% of the game height. The mappack loading screen stays up for at least three seconds so there's time to read it. Set `loadmappackeveniftoofast` to `true` in `nitpicks.json` to skip that minimum.
 
 ## v1.8.0
 

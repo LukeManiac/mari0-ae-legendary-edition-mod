@@ -26,8 +26,8 @@ OVERLAYTASK_WORKSHARE = 0.9 --the share of the time the work gets
 OVERLAYTASK_BACKGROUND_BUDGET = 1/240 --background work gets only a small slice of each frame
 OVERLAYTASK_DOTTIME = 0.5 --seconds between each step of the "..." animation
 
-overlaytask = nil --the work running in the background: {co = coroutine}
-overlayfrozen = nil --{text, start}: the overlay drawn over the frozen picture while the work runs
+overlaytask = nil --the work running in the background: {co = coroutine, done?}
+overlayfrozen = nil --{text, start, tip, typing, minimumuntil?}: the overlay drawn over the frozen picture
 overlaysnapshot = nil --the frozen picture
 
 local handlerco = nil --the callback coroutine running right now (nil outside of one)
@@ -103,11 +103,11 @@ end
 --a tip from loadingtips (variables.lua) is shown under every loading overlay, with its middle at three quarters of the
 --way down the screen. It's picked when the overlay shows and stays the same until it's gone
 OVERLAYTIP_CENTERY = 0.75 --of the height of what's drawn on
-OVERLAYTIP_TYPEDURATION = 1 --seconds the typewriter takes to write the whole tip (like the intro's loading text)
---a typewriter's state, like the intro's introtypewritetimer: progress is the seconds it's been typing (it stops at
---OVERLAYTIP_TYPEDURATION), last is when it was last drawn
+OVERLAYTIP_TYPEDURATION = 1 --ideal total typing time; actual pace is limited to one character per draw
+--a typewriter's state: progress is time since the last character, visiblechars is the number already shown, and last
+--is when it was last drawn
 function overlaytip_newtyping()
-	return {progress = 0, last = nil}
+	return {progress = 0, visiblechars = 0, last = nil}
 end
 
 local recenttips = {} --the last two tips shown, newest first
@@ -142,9 +142,8 @@ function overlaytip_pick()
 end
 
 --draws a tip in the middle of the screen's width, word-wrapped to fit, its middle at OVERLAYTIP_CENTERY of the height
---(call it with the transform at its origin). It's typed out exactly like the intro's loading text (intro_draw): typing
---(overlaytip_newtyping) is its timer, the whole tip is written after OVERLAYTIP_TYPEDURATION seconds, and the characters
---shown are the whole ones the timer has reached
+--(call it with the transform at its origin). It uses the intro's typewriter pace, revealing one character per draw at
+--intervals of OVERLAYTIP_TYPEDURATION divided by the tip's character count
 --the tip's lines, worked out once for each tip and screen width and kept: {lines, lengths, charcount}
 local tiplayout = {key = nil}
 local function overlaytip_layout(tip, ww)
@@ -185,16 +184,20 @@ function overlaytip_draw(tip, typing)
 	local layout = overlaytip_layout(tip, ww)
 	local lines, lengths = layout.lines, layout.lengths
 
-	--the intro's typewriter: the timer goes up by the time since the last frame and stops at the duration, and the
-	--characters shown are math.floor(charcount * timer/duration), counted across the lines in order
+	--pace the typewriter at one character per interval, never catching up several characters in one draw
 	local visiblechars = layout.charcount
 	if typing then
 		local now = love.timer.getTime()
-		if typing.last then
-			typing.progress = math.min(typing.progress + (now - typing.last), OVERLAYTIP_TYPEDURATION)
+		if typing.last and typing.visiblechars < layout.charcount then
+			typing.progress = typing.progress + (now - typing.last)
+			local interval = OVERLAYTIP_TYPEDURATION / layout.charcount
+			if typing.progress >= interval then
+				typing.visiblechars = typing.visiblechars + 1
+				typing.progress = 0
+			end
 		end
 		typing.last = now
-		visiblechars = math.floor(layout.charcount * math.min(typing.progress / OVERLAYTIP_TYPEDURATION, 1))
+		visiblechars = typing.visiblechars
 	end
 
 	--the block's place stays put; each line is centred on what's written of it, like the intro's text
@@ -334,6 +337,12 @@ local function check(co, ok, err)
 		error(debug.traceback(co, tostring(err)), 0)
 	end
 	if coroutine.status(co) == "dead" then
+		if overlaytask and overlayfrozen and overlayfrozen.minimumuntil
+			and love.timer.getTime() < overlayfrozen.minimumuntil then
+			overlaytask.done = true
+			vsyncrestore()
+			return true
+		end
 		finish()
 		return false
 	end
@@ -342,7 +351,15 @@ end
 
 --runs one more piece of the background work (the main loop calls this in place of love.update)
 local function resume()
-	local co = overlaytask.co
+	local task = overlaytask
+	if task.done then
+		if not overlayfrozen or not overlayfrozen.minimumuntil
+			or love.timer.getTime() >= overlayfrozen.minimumuntil then
+			finish()
+		end
+		return
+	end
+	local co = task.co
 	if overlayfrozen then
 		vsyncoff() --the fade before it still waits for the monitor, so it stays smooth
 	end

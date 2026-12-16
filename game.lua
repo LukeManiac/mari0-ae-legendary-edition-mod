@@ -12040,7 +12040,8 @@ function renderoverlay(text, donotpresentgraphics, donotupdate)
 				text = translated,
 				start = love.timer.getTime(),
 				tip = overlayfrozen.tip,
-				typing = overlayfrozen.typing
+				typing = overlayfrozen.typing,
+				minimumuntil = overlayfrozen.minimumuntil
 			}
 			overlayyield(true)
 			return
@@ -12049,11 +12050,17 @@ function renderoverlay(text, donotpresentgraphics, donotupdate)
 			warpfadeoutnow(key == "returning to menu..." or key == "saving game...")
 		end
 		overlaytask_snapshot(donotupdate)
+		local start = love.timer.getTime()
+		local minimumuntil
+		if key == "loading mappack..." and not LoadMappackEvenIfTooFast then
+			minimumuntil = start + 3
+		end
 		overlayfrozen = {
 			text = translated,
-			start = love.timer.getTime(),
+			start = start,
 			tip = overlaytip_pick(),
-			typing = overlaytip_newtyping()
+			typing = overlaytip_newtyping(),
+			minimumuntil = minimumuntil
 		}
 		overlayyield(true)
 		return
