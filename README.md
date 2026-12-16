@@ -414,7 +414,15 @@ All notable releases and updates to **Legendary Edition** are documented here.
 
 #### 📦 Mappack Asset Preloading
 
-When **Skip intro** is off, the current mappack's assets load behind the intro instead of showing a separate mappack loading overlay.
+When **Skip intro** is off, the selected mappack's assets load behind the intro. The menu skips its loading overlay when those assets are ready. Background tasks now use only a small slice of each frame, removing the severe lag during asset loading.
+
+#### 🫧 Liquid Glass Utils Buttons
+
+The **Utils** menu now uses the same liquid glass buttons as the main menu.
+
+#### 💡 Loading Screen Tips
+
+Loading screens now show one of over 100 useful gameplay, controls, editor and nitpick tips. Each tip types in like the intro text, appears in light grey and is centred at 75% of the game height.
 
 ## v1.8.0
 

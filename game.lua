@@ -12036,7 +12036,12 @@ function renderoverlay(text, donotpresentgraphics, donotupdate)
 	if overlaytask_canyield() then
 		if overlayfrozen then
 			--already in the background: just the text changes
-			overlayfrozen = {text = translated, start = love.timer.getTime()}
+			overlayfrozen = {
+				text = translated,
+				start = love.timer.getTime(),
+				tip = overlayfrozen.tip,
+				typing = overlayfrozen.typing
+			}
 			overlayyield(true)
 			return
 		end
@@ -12044,7 +12049,12 @@ function renderoverlay(text, donotpresentgraphics, donotupdate)
 			warpfadeoutnow(key == "returning to menu..." or key == "saving game...")
 		end
 		overlaytask_snapshot(donotupdate)
-		overlayfrozen = {text = translated, start = love.timer.getTime()}
+		overlayfrozen = {
+			text = translated,
+			start = love.timer.getTime(),
+			tip = overlaytip_pick(),
+			typing = overlaytip_newtyping()
+		}
 		overlayyield(true)
 		return
 	end

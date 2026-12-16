@@ -16,13 +16,14 @@
 --LÖVE's own threads (love.thread) can't run this work: they have their own Lua state, so they can't see or change the
 --game's tables, and they can't make images or canvases. Coroutines run on the main thread, where all of that works.
 
---seconds of work a frame before giving the frame back: at least OVERLAYTASK_BUDGET (about 30 frames a second), and more
---when frames are slow to draw, so the work always gets about OVERLAYTASK_WORKSHARE of the time (see resume). A frame
---costs the same however much work came before it, so with a fixed budget a slow frame (a big window, software drawing,
---vsync) could take as long as the work itself, and loading took up to twice as long
+--seconds of work per frame for frozen loading overlays: at least OVERLAYTASK_BUDGET (about 30 frames a second), and
+--more when frames are slow to draw, so the work always gets about OVERLAYTASK_WORKSHARE of the time (see resume). A
+--frame costs the same however much work came before it, so with a fixed budget a slow frame (a big window, software
+--drawing, vsync) could take as long as the work itself, and loading took up to twice as long
 OVERLAYTASK_BUDGET = 1/30
 OVERLAYTASK_MAXBUDGET = 0.25 --never longer than this between frames, so the window keeps handling its events
 OVERLAYTASK_WORKSHARE = 0.9 --the share of the time the work gets
+OVERLAYTASK_BACKGROUND_BUDGET = 1/240 --background work gets only a small slice of each frame
 OVERLAYTASK_DOTTIME = 0.5 --seconds between each step of the "..." animation
 
 overlaytask = nil --the work running in the background: {co = coroutine}
@@ -71,7 +72,11 @@ function overlayyield(force)
 	if not force and not overlayfrozen and coroutine.running() ~= backgroundco then
 		return --no overlay shown: the work isn't in the background, so it runs straight through like before
 	end
-	if force or love.timer.getTime() - resumeat >= budget then
+	local workbudget = budget
+	if backgroundco and coroutine.running() == backgroundco then
+		workbudget = OVERLAYTASK_BACKGROUND_BUDGET
+	end
+	if force or love.timer.getTime() - resumeat >= workbudget then
 		yieldedat = overlayfrozen and love.timer.getTime() or nil
 		coroutine.yield()
 		resumeat = love.timer.getTime()
@@ -175,7 +180,7 @@ function overlaytip_draw(tip, typing)
 	if not tip then
 		return
 	end
-	local ww, wh = getproperwindowsize()
+	local ww = getproperwindowsize()
 	--the wrapping is worked out once for the whole tip, so words never jump to the next line as they're typed
 	local layout = overlaytip_layout(tip, ww)
 	local lines, lengths = layout.lines, layout.lengths
@@ -195,8 +200,8 @@ function overlaytip_draw(tip, typing)
 	--the block's place stays put; each line is centred on what's written of it, like the intro's text
 	local lineheight = 10*scale
 	local totalheight = (#lines-1)*lineheight + 8*scale
-	local y = wh*OVERLAYTIP_CENTERY - totalheight/2
-	love.graphics.setColor(200, 200, 200, 255)
+	local y = gameheight*OVERLAYTIP_CENTERY - totalheight/2
+	love.graphics.setColor(192, 192, 192, 255)
 	for i, l in ipairs(lines) do
 		if visiblechars <= 0 then
 			break
@@ -288,6 +293,7 @@ function overlaytask_draw()
 	end
 	love.graphics.setColor(255, 255, 255, 255)
 	centerprintscreen(overlay_animatedtext(overlayfrozen.text, overlayfrozen.start))
+	overlaytip_draw(overlayfrozen.tip, overlayfrozen.typing)
 	love.graphics.pop()
 	return true
 end

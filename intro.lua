@@ -5,6 +5,13 @@ local intro_mappackloadtask
 local intro_mappackloadtarget
 local intro_mappackloaded
 
+local function intro_menu_background()
+	if mappackbackground and mappackselection and mappackbackground[mappackselection] then
+		return mappackbackground[mappackselection] .. ".txt"
+	end
+	return "1-1.txt"
+end
+
 function intro_load()
 	gamestate = "intro"
 	intro_mappackloadtask = nil
@@ -32,7 +39,7 @@ function intro_load()
 		intromotion.load()
 		if mappackfolder and mappack then
 			marioworld, mariolevel, mariosublevel, actualsublevel = 1, 1, 0, 0
-			local background = "1-1.txt"
+			local background = intro_menu_background()
 			intro_mappackloadtarget = {folder = mappackfolder, pack = mappack, background = background}
 			intro_mappackloadtask = coroutine.create(function()
 				loadbackground(background)
@@ -140,6 +147,8 @@ end
 function intro_finish_menu()
 	introalpha = 0
 	intromotion.unload()
-	renderoverlay("loading menu...")
+	if not intro_mappackassetsloaded(intro_menu_background()) then
+		renderoverlay("loading menu...")
+	end
 	menu_load()
 end
