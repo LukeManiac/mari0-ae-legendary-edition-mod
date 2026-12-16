@@ -350,8 +350,8 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 - `showtime`: Displays the device's current local time.
 - `showbattery`: Displays battery status and charge, when available.
 - `showfps`: Displays the FPS counter.
-- `showmemory`: Displays Lua memory use in KB.
-- `showdrawcalls`: Displays the current number of graphics draw calls.
+- `showmemory`: Displays Lua memory use in KB. Press **Left Ctrl+F11** to toggle the overlay.
+- `showdrawcalls`: Displays the current number of graphics draw calls. Press **Left Shift+F11** to toggle the overlay.
 - `infinitelivesmultiplayer`: Gives infinite lives in local multiplayer when there is more than one player.
 - `slowbackgrounds`: Draws custom backgrounds as repeated tiles instead of using the static-background optimisation.
 - `nomusic`: Disables music.
@@ -428,7 +428,7 @@ Loading screens now show one of over 100 useful gameplay, controls, editor and n
 
 #### 📊 Status Overlays During Loading
 
-The FPS, memory, draw calls, battery and time overlays now draw above loading overlays instead of appearing faded or frozen in the loading background. The memory and draw-call overlays animate into position, stacked below FPS when the other overlays are visible. The FPS readout includes its reciprocal frame interval in milliseconds, for example `FPS: 50 (0.02 ms)`; it shows `INF` when FPS is zero.
+The FPS, memory, draw calls, battery and time overlays now draw above loading overlays instead of appearing faded or frozen in the loading background. The memory and draw-call overlays animate into position, stacked below FPS when the other overlays are visible. Press **LCtrl+F11** to toggle memory and **LShift+F11** to toggle draw calls. Press **F11** with no modifier keys held to toggle FPS. The FPS readout includes its reciprocal frame interval in milliseconds, to a maximum of three decimal places, for example `FPS: 50 (0.02 ms)`; it shows `INF` when FPS is zero.
 
 ### ❌ Removals
 

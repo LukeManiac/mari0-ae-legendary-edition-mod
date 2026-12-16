@@ -1360,7 +1360,11 @@ local function drawstatusoverlays()
 		if FPS == 0 then
 			frameinterval = "INF"
 		else
-			frameinterval = tostring(1/FPS)
+			frameinterval = string.format("%.3f", 1/FPS)
+			frameinterval = frameinterval:gsub("0+$", ""):gsub("%.$", "")
+			if frameinterval == "0" then
+				frameinterval = "<0.001"
+			end
 		end
 		local r, g, b
 		if FPS < 0 then
@@ -2548,7 +2552,17 @@ function love.keypressed(key, scancode, isrepeat, textinput)
 			HITBOXDEBUG = not HITBOXDEBUG
 		end
 	elseif key == "f11" then
-		ShowFPS = not ShowFPS
+		local ctrlDown = love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl")
+		local shiftDown = love.keyboard.isDown("lshift") or love.keyboard.isDown("rshift")
+		local altDown = love.keyboard.isDown("lalt") or love.keyboard.isDown("ralt")
+		local guiDown = love.keyboard.isDown("lgui") or love.keyboard.isDown("rgui")
+		if love.keyboard.isDown("lctrl") and not shiftDown and not altDown and not guiDown then
+			ShowMemory = not ShowMemory
+		elseif love.keyboard.isDown("lshift") and not ctrlDown and not altDown and not guiDown then
+			ShowDrawCalls = not ShowDrawCalls
+		elseif not ctrlDown and not shiftDown and not altDown and not guiDown then
+			ShowFPS = not ShowFPS
+		end
 	elseif key == "f12" then
 		love.mouse.setGrabbed(not love.mouse.isGrabbed())
 	end
