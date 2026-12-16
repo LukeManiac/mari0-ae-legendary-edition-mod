@@ -4093,13 +4093,15 @@ function menu_draw()
 			if i == 9 then love.graphics.setColor(255, 255, 255) end
 			
 			--if not (not disabletips and menutipoffset > -width*16) then
-				brprint("mod by alesan99", 204)
+				local author = "mod by alesan99"
+				properprintFbackground(author, (width*16 - utf8.len(author)*8)/2*scale, 204*scale)
 
 				if mouseinrect(232, 210, 160, 8) then
-					brprint("le- legendary edition", 212)
+					author = "le- legendary edition"
 				else
-					brprint("le mod by lukemaniac", 212)
+					author = "le mod by lukemaniac"
 				end
+				properprintFbackground(author, (width*16 - utf8.len(author)*8)/2*scale, 212*scale)
 			--end
 			
 			love.graphics.translate(-tx, -ty)
@@ -6371,10 +6373,6 @@ function titlemenu_activate(i)
 	elseif i == 5 then
 		utilsmenu_open()
 	end
-end
-
-function brprint(text, y)
-	properprintFbackground(text, (width*16-#(text)*8-8)*scale, y*scale)
 end
 
 function drawcontrolsoverlay()

@@ -428,7 +428,7 @@ Loading screens now show one of over 100 useful gameplay, controls, editor and n
 
 #### 📊 Status Overlays During Loading
 
-The FPS, memory, draw calls, battery and time overlays now draw above loading overlays instead of appearing faded or frozen in the loading background. The memory and draw-call overlays animate into position, stacked below FPS when the other overlays are visible. Memory scales from B through KB, MB, GB, TB and larger units, showing up to four significant digits with trailing decimal zeroes removed. Press **LCtrl+F11** to toggle memory and **LShift+F11** to toggle draw calls. Press **F11** with no modifier keys held to toggle FPS. The FPS readout includes its frame interval in milliseconds, rounded to the nearest whole millisecond, for example `FPS: 50 (20 ms)`; it shows `INF` when FPS is zero.
+The FPS, memory, draw calls, battery and time overlays now draw above loading overlays instead of appearing faded or frozen in the loading background. The memory and draw-call overlays animate into position, stacked below FPS when the other overlays are visible. Memory scales from B through KB, MB, GB, TB and larger units, showing up to four significant digits with trailing decimal zeroes removed. Press **LCtrl+F11** to toggle memory and **LShift+F11** to toggle draw calls. Press **F11** with no modifier keys held to toggle FPS. The FPS readout includes its frame interval in milliseconds, rounded to the nearest whole millisecond, for example `FPS: 50 (20 ms)`; it shows `INF` when FPS is zero. FPS, memory and draw calls now sit at the bottom-left, while battery and time sit at the bottom-right. Main-menu author credits are centred on the game width.
 
 ### 🧢 New Assets
 

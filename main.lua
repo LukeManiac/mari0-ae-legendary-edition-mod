@@ -1377,8 +1377,10 @@ local function formatmemoryvalue(kilobytes)
 end
 
 local function drawstatusoverlays()
-	--FPS: slides in from the top-left corner
+	--FPS: slides in from the bottom-left corner
 	local fps_p = overlayanim_progress(overlayanim.fps)
+	local memory_p = overlayanim_progress(overlayanim.memory)
+	local drawcalls_p = overlayanim_progress(overlayanim.drawcalls)
 	if overlayanim.fps.timer > 0 then
 		FPS = love.timer.getFPS()
 		GAMETIMER = love.timer.getTime()
@@ -1406,31 +1408,29 @@ local function drawstatusoverlays()
 		end
 		love.graphics.setColor(r, g, b, 255 * fps_p)
 		local fx = lerp(-36, 4, fps_p)
-		local fy = lerp(-14, 5, fps_p)
+		local fy = lerp(230, 212 - 10*memory_p - 10*drawcalls_p, fps_p)
 		properprintFbackground("FPS: " .. FPS .. " (" .. frameinterval .. " ms)", fx*scale, fy*scale)
 	end
 
 	--Memory: stacks below FPS when both are visible
-	local memory_p = overlayanim_progress(overlayanim.memory)
 	if overlayanim.memory.timer > 0 then
 		local memorytext = "Memory: " .. formatmemoryvalue(collectgarbage("count"))
 		local mx = lerp(-48, 4, memory_p)
-		local my = lerp(-24, 5 + 10*fps_p, memory_p)
+		local my = lerp(230, 212 - 10*drawcalls_p, memory_p)
 		love.graphics.setColor(255, 255, 255, 255 * memory_p)
 		properprintFbackground(memorytext, mx*scale, my*scale)
 	end
 
 	--Draw calls: stacks below memory and FPS when they're visible
-	local drawcalls_p = overlayanim_progress(overlayanim.drawcalls)
 	if overlayanim.drawcalls.timer > 0 then
 		local drawcallstext = "Draw calls: " .. love.graphics.getStats().drawcalls
 		local dx = lerp(-64, 4, drawcalls_p)
-		local dy = lerp(-34, 5 + 10*fps_p + 10*memory_p, drawcalls_p)
+		local dy = lerp(230, 212, drawcalls_p)
 		love.graphics.setColor(255, 255, 255, 255 * drawcalls_p)
 		properprintFbackground(drawcallstext, dx*scale, dy*scale)
 	end
 
-	--Battery: slides in from the bottom-left corner
+	--Battery: slides in from the bottom-right corner
 	local battery_p = overlayanim_progress(overlayanim.battery)
 	if overlayanim.battery.timer > 0 then
 		local batterytext
@@ -1456,12 +1456,12 @@ local function drawstatusoverlays()
 		end
 
 		love.graphics.setColor(r, g, b, 255 * battery_p)
-		local bx = lerp(-48, 4, battery_p)
+		local bx = lerp(width*16 + 48, width*16 - utf8.len(batterytext)*8 - 8, battery_p)
 		local by = lerp(230, 212, battery_p)
 		properprintFbackground(batterytext, bx*scale, by*scale)
 	end
 
-	--Time: slides in from the bottom-left corner (stacks above battery when both are visible)
+	--Time: slides in from the bottom-right corner (stacks above battery when both are visible)
 	local time_p = overlayanim_progress(overlayanim.time)
 	if overlayanim.time.timer > 0 then
 		local sky_colors = {
@@ -1491,7 +1491,7 @@ local function drawstatusoverlays()
 		love.graphics.setColor(c[1], c[2], c[3], 255 * time_p)
 
 		local texty = 212 - 8 * battery_p
-		local tx = lerp(-48, 4, time_p)
+		local tx = lerp(width*16 + 48, width*16 - utf8.len(time)*8 - 8, time_p)
 		local ty = lerp(230, texty, time_p)
 		properprintFbackground(time, tx*scale, ty*scale)
 	end
