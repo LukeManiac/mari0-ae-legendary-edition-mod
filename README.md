@@ -414,8 +414,6 @@ All notable releases and updates to **Legendary Edition** are documented here.
 
 ### 🧩 New Features
 
-* Removed the poncho hat, moved the aviator hat to ID 34 and added a new cowboy hat as ID 35. Existing saved aviator selections are migrated; saved poncho selections are cleared.
-
 #### 📦 Mappack Asset Preloading
 
 When **Skip intro** is off, the selected mappack's assets and character skin previews load behind the intro. The menu skips its loading overlay when the mappack assets are ready. These background tasks yield in small slices, preventing the brief freeze when the menu opens and removing the severe lag during asset loading.
@@ -431,6 +429,10 @@ Loading screens now show one of over 100 useful gameplay, controls, editor and n
 #### 📊 Status Overlays During Loading
 
 The FPS, memory, draw calls, battery and time overlays now draw above loading overlays instead of appearing faded or frozen in the loading background. The memory and draw-call overlays animate into position, stacked below FPS when the other overlays are visible. Memory scales from B through KB, MB, GB, TB and larger units, showing up to four significant digits with trailing decimal zeroes removed. Press **LCtrl+F11** to toggle memory and **LShift+F11** to toggle draw calls. Press **F11** with no modifier keys held to toggle FPS. The FPS readout includes its frame interval in milliseconds, rounded to the nearest whole millisecond, for example `FPS: 50 (20 ms)`; it shows `INF` when FPS is zero.
+
+### 🧢 New Assets
+
+* Removed the poncho hat, moved the aviator hat to ID 34 and added a new cowboy hat as ID 35. Existing saved aviator selections are migrated; saved poncho selections are cleared.
 
 ### ✨ Improvements
 

@@ -1,13 +1,13 @@
 {
 	"i": 35,
 
-	"x": 5,
-	"y": 0,
+	"x": 3,
+	"y": -3,
 	"height": 3,
 	"graphic": "cowboy",
 
-	"bigx": -4,
-	"bigy": -1,
+	"bigx": -3,
+	"bigy": -2,
 	"bigheight": 4,
 	"biggraphic": "cowboybig",
 
