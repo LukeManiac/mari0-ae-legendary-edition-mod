@@ -4,6 +4,7 @@ local introfactor = 5 --the intro's length is its sound's length, rounded up to 
 local intro_mappackloadtask
 local intro_mappackloadtarget
 local intro_mappackloaded
+local intro_started = false
 
 local function intro_menu_background()
 	if mappackbackground and mappackselection and mappackbackground[mappackselection] then
@@ -12,12 +13,7 @@ local function intro_menu_background()
 	return "1-1.txt"
 end
 
-function intro_load()
-	gamestate = "intro"
-	intro_mappackloadtask = nil
-	intro_mappackloadtarget = nil
-	intro_mappackloaded = nil
-
+local function intro_start()
 	introtypewriteduration = 1
 
 	introtimer = 0
@@ -32,11 +28,21 @@ function intro_load()
 
 	introtransition = false
 	introalpha = 255
+	intromotion.load()
+	playsound(introsound)
+	intro_started = true
+end
+
+function intro_load()
+	gamestate = "intro"
+	intro_started = false
+	intro_mappackloadtask = nil
+	intro_mappackloadtarget = nil
+	intro_mappackloaded = nil
 
 	if SkipIntro then
 		startwarpfade(intro_finish_menu, false, true)
 	else
-		intromotion.load()
 		if mappackfolder and mappack then
 			marioworld, mariolevel, mariosublevel, actualsublevel = 1, 1, 0, 0
 			local background = intro_menu_background()
@@ -46,14 +52,24 @@ function intro_load()
 				optionsskins_preload()
 			end)
 		end
-		playsound(introsound)
 	end
 end
 
 function intro_update(dt)
-	if intro_mappackloadtask and not overlaytask_resumebackground(intro_mappackloadtask) then
-		intro_mappackloaded = intro_mappackloadtarget
-		intro_mappackloadtask = nil
+	if SkipIntro then
+		return
+	end
+
+	if not intro_started then
+		if intro_mappackloadtask then
+			if overlaytask_resumebackground(intro_mappackloadtask) then
+				return
+			end
+			intro_mappackloaded = intro_mappackloadtarget
+			intro_mappackloadtask = nil
+		end
+		intro_start()
+		return
 	end
 
 	introtimer = introtimer + dt
@@ -110,6 +126,13 @@ local function intro_printcolour(text, x, y, scalemult, spacingmult)
 end
 
 function intro_draw()
+	if not intro_started then
+		if not SkipIntro then
+			centerprint("loading...", width*8, height*8)
+		end
+		return
+	end
+
 	--the endless motion graphics behind the texts (intromotion.lua)
 	intromotion.draw(introalpha/255)
 

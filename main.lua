@@ -1381,6 +1381,7 @@ local function drawstatusoverlays()
 	local fps_p = overlayanim_progress(overlayanim.fps)
 	local memory_p = overlayanim_progress(overlayanim.memory)
 	local drawcalls_p = overlayanim_progress(overlayanim.drawcalls)
+	local overlay_stackpad = 8
 	if overlayanim.fps.timer > 0 then
 		FPS = love.timer.getFPS()
 		GAMETIMER = love.timer.getTime()
@@ -1416,7 +1417,7 @@ local function drawstatusoverlays()
 	if overlayanim.memory.timer > 0 then
 		local memorytext = "Memory: " .. formatmemoryvalue(collectgarbage("count"))
 		local mx = lerp(-48, 4, memory_p)
-		local my = lerp(230, 212 - 8*fps_p, memory_p)
+		local my = lerp(230, 212 - overlay_stackpad*fps_p, memory_p)
 		love.graphics.setColor(255, 255, 255, 255 * memory_p)
 		properprintFbackground(memorytext, mx*scale, my*scale)
 	end
@@ -1425,7 +1426,7 @@ local function drawstatusoverlays()
 	if overlayanim.drawcalls.timer > 0 then
 		local drawcallstext = "Draw calls: " .. love.graphics.getStats().drawcalls
 		local dx = lerp(-64, 4, drawcalls_p)
-		local dy = lerp(230, 212 - 8*fps_p - 10*memory_p, drawcalls_p)
+		local dy = lerp(230, 212 - overlay_stackpad*(fps_p+memory_p), drawcalls_p)
 		love.graphics.setColor(255, 255, 255, 255 * drawcalls_p)
 		properprintFbackground(drawcallstext, dx*scale, dy*scale)
 	end
@@ -1456,7 +1457,7 @@ local function drawstatusoverlays()
 		end
 
 		love.graphics.setColor(r, g, b, 255 * battery_p)
-		local bx = lerp(width*16 + 48, width*16 - utf8.len(batterytext)*8 - 8, battery_p)
+		local bx = lerp((width+3)*16, overlay_stackpad*(2 * width - utf8.len(batterytext) - 1), battery_p)
 		local by = lerp(230, 212, battery_p)
 		properprintFbackground(batterytext, bx*scale, by*scale)
 	end
