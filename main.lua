@@ -1500,6 +1500,11 @@ local function drawstatusoverlays()
 end
 
 function lovedraw(donotupdate, snapshotting)
+	if gamestate == "intro" and intro_isloading() then
+		love.graphics.clear(0, 0, 0)
+		return
+	end
+
 	--background work is running: the frozen picture with the overlay, never the half-loaded game
 	if overlaytask_draw() then
 		if not snapshotting then

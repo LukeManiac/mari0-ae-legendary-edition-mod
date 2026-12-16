@@ -47,12 +47,13 @@ function intro_load()
 			marioworld, mariolevel, mariosublevel, actualsublevel = 1, 1, 0, 0
 			local background = intro_menu_background()
 			intro_mappackloadtarget = {folder = mappackfolder, pack = mappack, background = background}
-			intro_mappackloadtask = coroutine.create(function()
-				loadbackground(background)
-				optionsskins_preload()
-			end)
+			intro_mappackloadtask = coroutine.create(function() loadbackground(background) optionsskins_preload() end)
 		end
 	end
+end
+
+function intro_isloading()
+	return not intro_started and not SkipIntro
 end
 
 function intro_update(dt)
@@ -127,9 +128,6 @@ end
 
 function intro_draw()
 	if not intro_started then
-		if not SkipIntro then
-			centerprint("loading...", width*8, height*8)
-		end
 		return
 	end
 
