@@ -1360,11 +1360,7 @@ local function drawstatusoverlays()
 		if FPS == 0 then
 			frameinterval = "INF"
 		else
-			frameinterval = string.format("%.3f", 1/FPS)
-			frameinterval = frameinterval:gsub("0+$", ""):gsub("%.$", "")
-			if frameinterval == "0" then
-				frameinterval = "<0.001"
-			end
+			frameinterval = tostring(round(1000 / FPS))
 		end
 		local r, g, b
 		if FPS < 0 then
