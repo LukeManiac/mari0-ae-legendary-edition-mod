@@ -1309,7 +1309,7 @@ function love.update(dt)
 	end
 end
 
-function love.draw(donotupdate)
+function love.draw(donotupdate, snapshotting)
 	if resizable or android then
 		if letterboxfullscreen and (shaders.passes[1].on or shaders.passes[2].on) then
 			love.graphics.setColor(0, 0, 0)
@@ -1317,7 +1317,7 @@ function love.draw(donotupdate)
 		end
 		love.graphics.setCanvas({canvas, stencil=true})
 		love.graphics.clear()
-		lovedraw()
+		lovedraw(donotupdate, snapshotting)
 		love.graphics.setCanvas()
 		if letterboxfullscreen and not (shaders.passes[1].on or shaders.passes[2].on) then
 			love.graphics.setColor(0, 0, 0)
@@ -1348,7 +1348,7 @@ function love.draw(donotupdate)
 		love.graphics.setCanvas({glassrootcanvas, stencil=true})
 		love.graphics.clear(love.graphics.getBackgroundColor())
 		glassrootactive = true
-		lovedraw(donotupdate)
+		lovedraw(donotupdate, snapshotting)
 		glassrootactive = false
 		love.graphics.setCanvas()
 		love.graphics.push("all")
@@ -1360,10 +1360,10 @@ function love.draw(donotupdate)
 		love.graphics.draw(glassrootcanvas, 0, 0)
 		love.graphics.pop()
 	else
-		lovedraw(donotupdate)
+		lovedraw(donotupdate, snapshotting)
 	end
 	
-	if debugGraphs then
+	if debugGraphs and not snapshotting then
 		--Draw graphs
 		love.graphics.setColor(255,255,255)
 		local stats = love.graphics.getStats()
@@ -1379,44 +1379,7 @@ function love.draw(donotupdate)
 	end
 end
 
-function lovedraw(donotupdate)
-	--background work is running: the frozen picture with the overlay, never the half-loaded game
-	if overlaytask_draw() then
-		return
-	end
-
-	shaders:predraw()
-	
-	if resizable then
-		love.graphics.setColor(love.graphics.getBackgroundColor())
-		love.graphics.rectangle("fill", 0, 0, width*16*scale, height*16*scale)
-	end
-	love.graphics.setColor(255, 255, 255)
-	if not donotupdate then
-		love.graphics.push()
-	end
-	if gamestate == "menu" or gamestate == "mappackmenu" or gamestate == "onlinemenu" or gamestate == "lobby" or gamestate == "options" then
-		menu_draw()
-	elseif gamestate == "levelscreen" or gamestate == "gameover" or gamestate == "mappackfinished" or gamestate == "dclevelscreen" or gamestate == "minigamelevelscreen" then
-		levelscreen_draw()
-	elseif gamestate == "game" then
-		game_draw()
-	elseif gamestate == "intro" then
-		intro_draw()
-	elseif gamestate == "filebrowser" then
-		filebrowser_draw()
-	end
-	if not donotupdate then
-		love.graphics.pop()
-	end
-	
-	warptransition_draw()
-	notice.draw()
-
-	-- open dropdowns always sit above the rest of the game, but still under
-	-- FPS / BATTERY / TIME and the other overlay rendering
-	guielement.drawopendropdowns()
-	
+local function drawstatusoverlays()
 	--FPS: slides in from the top-left corner
 	local fps_p = overlayanim_progress(overlayanim.fps)
 	if overlayanim.fps.timer > 0 then
@@ -1439,7 +1402,6 @@ function lovedraw(donotupdate)
 			r, g, b = rainbow(GAMETIMER)
 		end
 		love.graphics.setColor(r, g, b, 255 * fps_p)
-		--from off-screen top-left into resting position
 		local fx = lerp(-36, 4, fps_p)
 		local fy = lerp(-14, 5, fps_p)
 		properprintFbackground("FPS: " .. FPS, fx*scale, fy*scale)
@@ -1492,34 +1454,66 @@ function lovedraw(donotupdate)
 
 		local time = ("Time: %s"):format(os.date("%H:%M:%S"))
 		local time2 = os.date("*t")
-
-		-- Convert the current time into hours as a decimal.
 		local hours = time2.hour + (time2.min / 60) + (time2.sec / 3600)
-
-		-- Convert 0-24 hours into a position from 0-8.
 		local position = hours / 3
-
-		-- The two colours we're interpolating between.
 		local index1 = math.floor(position) + 1
 		local index2 = index1 + 1
 
-		-- Wrap around at midnight.
 		if index2 > #sky_colors then
 			index2 = 1
 		end
 
-		-- Fraction between the two colours.
 		local step = position - math.floor(position)
-
 		local c = hsv_lerp(sky_colors[index1], sky_colors[index2], step)
 		love.graphics.setColor(c[1], c[2], c[3], 255 * time_p)
 
-		--resting y shifts up when battery is (partially) on screen
 		local texty = 212 - 8 * battery_p
 		local tx = lerp(-48, 4, time_p)
 		local ty = lerp(230, texty, time_p)
 		properprintFbackground(time, tx*scale, ty*scale)
 	end
+	love.graphics.setColor(255, 255, 255, 255)
+end
+
+function lovedraw(donotupdate, snapshotting)
+	--background work is running: the frozen picture with the overlay, never the half-loaded game
+	if overlaytask_draw() then
+		if not snapshotting then
+			drawstatusoverlays()
+		end
+		return
+	end
+
+	shaders:predraw()
+	
+	if resizable then
+		love.graphics.setColor(love.graphics.getBackgroundColor())
+		love.graphics.rectangle("fill", 0, 0, width*16*scale, height*16*scale)
+	end
+	love.graphics.setColor(255, 255, 255)
+	if not donotupdate then
+		love.graphics.push()
+	end
+	if gamestate == "menu" or gamestate == "mappackmenu" or gamestate == "onlinemenu" or gamestate == "lobby" or gamestate == "options" then
+		menu_draw()
+	elseif gamestate == "levelscreen" or gamestate == "gameover" or gamestate == "mappackfinished" or gamestate == "dclevelscreen" or gamestate == "minigamelevelscreen" then
+		levelscreen_draw()
+	elseif gamestate == "game" then
+		game_draw()
+	elseif gamestate == "intro" then
+		intro_draw()
+	elseif gamestate == "filebrowser" then
+		filebrowser_draw()
+	end
+	if not donotupdate then
+		love.graphics.pop()
+	end
+	
+	warptransition_draw()
+	notice.draw()
+
+	--open dropdowns always sit above the rest of the game
+	guielement.drawopendropdowns()
 
 	if jsonerrorwindow.opened then
 		jsonerrorwindow:draw()
@@ -1531,6 +1525,9 @@ function lovedraw(donotupdate)
 	
 	if overlaytext then
 		drawoverlay(overlaytext)
+	end
+	if not snapshotting then
+		drawstatusoverlays()
 	end
 	
 	shaders:postdraw()
@@ -3920,8 +3917,8 @@ function loadnitpicks(localpath)
 			androidtest = true
 			changescale(scale, fullscreen)
 		end
-		if t.debugGraphs then
-			debugGraphs = t.debugGraphs
+		if t.debuggraphs then
+			debugGraphs = t.debuggraphs
 		end
 		if t.console then
 			LoveConsole = true

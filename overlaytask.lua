@@ -250,7 +250,7 @@ end
 function overlaytask_snapshot(donotupdate)
 	overlaysnapshot = nil
 	overlaytext = "" --dims the screen, no text
-	love.draw(donotupdate)
+	love.draw(donotupdate, true)
 	overlaytext = nil
 	if (resizable or android) and canvas then
 		--love.draw drew the frame into the game's canvas first: keep a copy of it

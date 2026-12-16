@@ -425,6 +425,10 @@ The **Utils** menu now uses the same liquid glass buttons as the main menu.
 
 Loading screens now show one of over 100 useful gameplay, controls, editor and nitpick tips. Each tip types in like the intro text, appears in light grey and is centred at 75% of the game height. The mappack loading screen stays up for at least three seconds so there's time to read it. Set `loadmappackeveniftoofast` to `true` in `nitpicks.json` to skip that minimum.
 
+#### 📊 Status Overlays During Loading
+
+The FPS, battery and time overlays, along with debug graphs, now draw above loading overlays instead of appearing faded or frozen in the loading background.
+
 ## v1.8.0
 
 ### 🧩 New Features
