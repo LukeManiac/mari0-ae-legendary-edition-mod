@@ -4092,10 +4092,6 @@ function menu_draw()
 			
 			if i == 9 then love.graphics.setColor(255, 255, 255) end
 			
-			--if not (not disabletips and menutipoffset > -width*16) then
-				centerprint("mod by lukemaniac", width*8, 209)
-			--end
-			
 			love.graphics.translate(-tx, -ty)
 		end
 		
