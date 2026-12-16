@@ -2,7 +2,7 @@
 	UTILS (title screen > utils)
 
 	character formatter: splits a character's animation sheets into colour layers,
-	                     written to alesans_entities/characters/<name>_formatted
+	                     written to alesans_entities/charactersformatted/<name>
 	font renderer:       renders text with the current mappack's font (and its outline) to a png
 	mappack creator:     makes a new mappack filled with blank courses and subzones
 
@@ -11,6 +11,7 @@
 ]]
 
 local CHARFOLDER = "alesans_entities/characters"
+local CHAROUTPUTFOLDER = "alesans_entities/charactersformatted"
 local PROJECTFOLDER = "alesans_entities/mappackprojects"
 
 --mappack creator process warnings: nothing is blocked, the creator only warns when a mappack
@@ -63,6 +64,10 @@ local function clamp(v, minimum, maximum)
 end
 
 local ui = {mp = {}} --layout helpers (one table, the file is near lua's 200 locals limit)
+ui.hubbuttons = {}
+ui.mptabicons = {"main", "maps", "hud", "text", "tools", "custom"}
+ui.mptabbuttons = {}
+ui.mptabtip = {}
 
 --text in the current language: languages/<language>.json, falling back to english.json, then to the key itself
 --(the keys are the english text, like the rest of the game)
@@ -347,7 +352,9 @@ end
 --the back button in the bottom right corner of every page
 function ui.addback()
 	local text = T("back")
-	add("back", newbutton(panelright() - 5 - (3 + utf8.len(text)*8), 199, text, function() utils_back() end))
+	local button = newbutton(panelright() - 5 - (3 + utf8.len(text)*8), 199, text, function() utils_back() end)
+	button.forcehoverscale = true
+	add("back", button)
 end
 
 local function updateelements(dt)
@@ -375,6 +382,16 @@ local function updateelements(dt)
 		end
 		if el.active then
 			el:update(dt)
+		end
+	end
+	if page == "hub" then
+		for i, button in ipairs(ui.hubbuttons) do
+			button.forcehover = i == hubselection
+			button:update(dt)
+		end
+	elseif page == "mappack" then
+		for _, button in ipairs(ui.mptabbuttons) do
+			button:update(dt)
 		end
 	end
 end
@@ -642,17 +659,6 @@ end
 -- hub
 ------------------------------------------------------------
 
-local function hub_itemrect(i)
-	local item = HUBITEMS[i]
-	local y = 56 + (i-1)*22
-	if i == #HUBITEMS then
-		y = y + 10
-	end
-	local text = T(item.text)
-	local x = 130 - utf8.len(text)*4
-	return x, y, utf8.len(text)*8
-end
-
 local function hub_draw()
 	guiglass.window(21*scale, 16*scale, 218*scale, 200*scale)
 
@@ -661,15 +667,9 @@ local function hub_draw()
 	love.graphics.setColor(60, 60, 60)
 	love.graphics.rectangle("fill", 30*scale, 37*scale, 200*scale, scale)
 
-	for i, item in ipairs(HUBITEMS) do
-		local x, y = hub_itemrect(i)
-		if hubselection == i then
-			love.graphics.setColor(255, 255, 255)
-			love.graphics.draw(menuselectimg, (x-14)*scale, (y-1)*scale, 0, scale, scale)
-		else
-			love.graphics.setColor(100, 100, 100)
-		end
-		properprintF(T(item.text), x*scale, y*scale)
+	for i, button in ipairs(ui.hubbuttons) do
+		button.forcehover = i == hubselection
+		button:draw()
 	end
 
 	love.graphics.setColor(60, 60, 60)
@@ -687,11 +687,31 @@ local function hub_activate()
 	end
 end
 
+local function hub_build()
+	ui.hubbuttons = {}
+	local longest = 0
+	for _, item in ipairs(HUBITEMS) do
+		longest = math.max(longest, utf8.len(T(item.text)))
+	end
+	local buttonwidth = math.min(198, math.max(100, longest*8+12))
+	local x = 130 - (buttonwidth+3)/2
+	local ys = {54, 76, 98, 130}
+	for i, item in ipairs(HUBITEMS) do
+		local index = i
+		local button = newbutton(x, ys[i], T(item.text), function()
+			hubselection = index
+			hub_activate()
+		end, buttonwidth)
+		button.centertext = true
+		button.forcehoverscale = true
+		button.forcehover = i == hubselection
+		ui.hubbuttons[i] = button
+	end
+end
+
 local function hub_mouseitem(x, y)
-	x, y = x/scale, y/scale
-	for i = 1, #HUBITEMS do
-		local ix, iy, iw = hub_itemrect(i)
-		if x >= ix - 16 and x < ix + iw + 2 and y >= iy - 3 and y < iy + 11 then
+	for i, button in ipairs(ui.hubbuttons) do
+		if button:inhighlight(x, y) then
 			return i
 		end
 	end
@@ -773,7 +793,7 @@ end
 
 local function cf_job(name)
 	local src = CHARFOLDER .. "/" .. name
-	local dst = CHARFOLDER .. "/" .. name .. "_formatted"
+	local dst = CHAROUTPUTFOLDER .. "/" .. name
 
 	local colors, err = cf_readcolors(src)
 	if not colors then
@@ -847,7 +867,7 @@ local function cf_job(name)
 	end
 
 	cf.progress = nil
-	cf.status = TF("done! wrote %s layers to %s", written, name:lower() .. "_formatted")
+	cf.status = TF("done! wrote %s layers to %s", written, name:lower())
 	cf.statuscolor = {100, 255, 100}
 	notice.new(TF("formatted %s (restart to play as it)", name), nil, 4)
 	cf_scan()
@@ -948,7 +968,7 @@ local function cf_draw()
 		properprintF(T("output:"), 26*scale, 158*scale)
 		love.graphics.setColor(150, 150, 150)
 		local outx = ui.columnx(90, T("output:"))
-		local output = (cf.list[cf.sel] or ""):lower() .. "_formatted"
+		local output = "charactersformatted/" .. (cf.list[cf.sel] or ""):lower()
 		properprintF(ui.cut(output, math.floor((panelright() - 5 - outx)/8)), outx*scale, 158*scale)
 	end
 
@@ -991,7 +1011,7 @@ end
 
 local TA_X, TA_Y, TA_ROWS = 26, 33, 6
 local TA_MAXCHARS = 2000
-local ta = {chars = {}, cursor = 0, focus = false, scroll = 0, hscroll = 0, blinkstart = 0}
+local ta = {chars = {}, cursor = 0, focus = false, scroll = 0, hscroll = 0, blinkstart = 0, rim = 127}
 
 local function ta_width()
 	return panelwidth() - 10
@@ -1124,6 +1144,13 @@ local function ta_inside(x, y)
 	return x >= TA_X and x < TA_X + ta_width() and y >= TA_Y and y < TA_Y + ta_height()
 end
 
+local function ta_update(dt)
+	local mx, my = love.mouse.getPosition()
+	local target = ta.focus or ta_inside(mx, my)
+	local goal = target and 255 or 127
+	ta.rim = ta.rim + (goal - ta.rim)*math.min(1, dt*10)
+end
+
 --returns true when the click belonged to the text area
 local function ta_mousepressed(x, y, button)
 	if not ta_inside(x, y) then
@@ -1150,17 +1177,10 @@ end
 
 local function ta_draw()
 	local x, y, w, h = TA_X, TA_Y, ta_width(), ta_height()
-	local hover = ta_inside(love.mouse.getPosition())
-	local border = 127
-	if ta.focus or hover then
-		border = 255
-	end
+	local border = math.floor(ta.rim + 0.5)
 	--glass like the GUI's text inputs, its rim lit while it's typed in or hovered
 	local r = math.min(w, h)*scale*0.08
-	local rimstrength = 0.45
-	if border == 255 then
-		rimstrength = 0.95
-	end
+	local rimstrength = 0.45 + (ta.rim - 127)/128*0.5
 	guiglass.panel(x*scale, y*scale, w*scale, h*scale, r, {
 		rim = {border, border, border},
 		rimstrength = rimstrength,
@@ -1374,10 +1394,22 @@ local function fr_copy()
 end
 
 local function fr_slider(c, y)
-	local slider = newslider(36, y, 280, 0, 255, 1, fr.color[c])
+	local slider = guielement:new("scrollbar", 40, y, 319 - 40, 27, 9, fr.color[c]/255, "hor")
 	slider.backgroundcolor = {0, 0, 0}
+	slider.buttonround = true
+	slider.scrollstepdisabled = true
+	slider.trackclick = true
+	slider.centerdisplay = true
+	slider.displayfunction = function(self, value)
+		if self.valueanim then
+			value = self.valueanim.to
+		end
+		return round(value*255)
+	end
+	slider.updatefunc = function(self, value)
+		fr.color[c] = round(value*255)
+	end
 	--the track shows what the colour would be along it, with the other two channels as they are, like the skins tab's sliders
-	--(it fills the box it's given: the slider draws the glass around it, see drawtrack in gui.lua)
 	slider.drawtrack = function(self, x, y, w, h, r, alpha)
 		local steps = math.max(1, math.ceil(w/scale))
 		local color = {fr.color[1], fr.color[2], fr.color[3], alpha or 255}
@@ -1438,14 +1470,6 @@ local function fr_build()
 			end
 		end},
 		{"fr_copy", T("copy image"), fr_copy},
-		{"fr_mappackcolour", T("hud colour"), function()
-			fr.color = {hudtextcolor[1], hudtextcolor[2], hudtextcolor[3]}
-			fr.outline = hudoutline or false
-			named["fr_outline"].var = fr.outline
-			for c = 1, 3 do
-				setslidervalue(named["fr_slider" .. c], fr.color[c])
-			end
-		end},
 	}
 	--if the buttons would run into the back button, they go one row up and the preview gets shorter
 	local rowend = 26
@@ -1464,7 +1488,7 @@ local function fr_update()
 	for c = 1, 3 do
 		local slider = named["fr_slider" .. c]
 		if slider then
-			fr.color[c] = slidervalue(slider)
+			fr.color[c] = round(slider.value*255)
 		end
 	end
 
@@ -1497,15 +1521,17 @@ local function fr_draw()
 	--colour preview, right of the sliders
 	drawswatch(324, 114, 34, 34, fr.color)
 
-	--rendered preview, on the game's sky so the black outline shows up
+	--rendered preview on glass, with the text canvas's transparent background intact
 	local bx, by, bw, bh = 26, 152, panelwidth()-10, 43
 	if fr.compact then
 		bh = 31
 	end
-	love.graphics.setColor(127, 127, 127)
-	love.graphics.rectangle("fill", bx*scale, by*scale, bw*scale, bh*scale)
-	love.graphics.setColor(92, 148, 252)
-	love.graphics.rectangle("fill", (bx+1)*scale, (by+1)*scale, (bw-2)*scale, (bh-2)*scale)
+	guiglass.panel(bx*scale, by*scale, bw*scale, bh*scale, 3*scale, {
+		tint = {0, 0, 0},
+		tintstrength = 0.25,
+		rim = {127, 127, 127},
+		rimstrength = 0.45,
+	})
 	if fr.canvas then
 		local cw, ch = fr.canvas:getDimensions()
 		local s = math.min(2, (bw-6)/cw, (bh-6)/ch)
@@ -2465,6 +2491,7 @@ mp_build = function()
 	mpsliders = {}
 	mp_refreshexisting()
 	mp_refreshprojects()
+	ui.mp_buildtabbuttons()
 
 	--every tab puts its fields after its longest label, so translations don't run into them
 	local col
@@ -2667,15 +2694,29 @@ local function mp_update()
 	named["mp_reset"].utilsdisabled = (job ~= nil)
 end
 
-local function mp_tabrects()
-	local rects = {}
-	local x = 26
+ui.mp_buildtabbuttons = function()
+	ui.mptabbuttons = {}
+	ui.mptabtip = {}
+	local totalwidth = #MPTABS*tabicons.buttonwidth + (#MPTABS-1)*tabicons.buttongap
+	local x = PX + (panelwidth()-totalwidth)/2
 	for i, name in ipairs(MPTABS) do
-		local w = utf8.len(ui.mptabname(name))*8
-		rects[i] = {x = x, w = w}
-		x = x + w + 6
+		local tabname = name
+		local button = tabicons.button(x + (i-1)*(tabicons.buttonwidth+tabicons.buttongap), 20, 0,
+			ui.mptabicons[i], ui.mptabname(name), function() mpslide.settab(tabname) end)
+		button.forcehoverscale = true
+		if name == "create" then
+			local drawicon = button.drawcontent
+			button.drawcontent = function(self, drawx, drawy, alpha)
+				if not mpcheck.valid and not self.tabpicked then
+					love.graphics.setColor(170, 60, 60, alpha)
+					tabicons.draw(self.tabicon, drawx + (tabicons.buttonwidth-tabicons.size)/2, drawy + 1 + self.space)
+				else
+					drawicon(self, drawx, drawy, alpha)
+				end
+			end
+		end
+		ui.mptabbuttons[i] = button
 	end
-	return rects
 end
 
 --colour of the "files to create" count: each warning has a colour, and counts in between
@@ -2733,22 +2774,10 @@ end
 local function mp_draw()
 	drawpanel()
 
-	--tab heads, like the options menu
-	local rects = mp_tabrects()
-	for i, name in ipairs(MPTABS) do
-		local r = rects[i]
-		if mptab == name then
-			love.graphics.setColor(100, 100, 100, 100)
-			love.graphics.rectangle("fill", (r.x-1)*scale, 20*scale, (r.w+3)*scale, 11*scale)
-			love.graphics.setColor(255, 255, 255)
-		else
-			love.graphics.setColor(100, 100, 100)
-		end
-		if name == "create" and not mpcheck.valid and mptab ~= name then
-			love.graphics.setColor(170, 60, 60)
-		end
-		properprintF(ui.mptabname(name), r.x*scale, 22*scale)
+	for i, button in ipairs(ui.mptabbuttons) do
+		tabicons.drawbutton(button, mptab == MPTABS[i])
 	end
+	tabicons.tooltip(ui.mptabtip, ui.mptabbuttons, PX+2, panelright()-2)
 	love.graphics.setColor(60, 60, 60)
 	love.graphics.rectangle("fill", (PX+5)*scale, 32*scale, (panelwidth()-10)*scale, scale)
 
@@ -2926,6 +2955,7 @@ function utilsmenu_open()
 	utilsmenuopen = true
 	page = "hub"
 	clearelements()
+	hub_build()
 end
 
 function utilsmenu_close()
@@ -2971,6 +3001,7 @@ local function inner_utilsmenu_update(dt)
 	if page == "charformat" then
 		cf_update()
 	elseif page == "fontrender" then
+		ta_update(dt)
 		fr_update()
 	elseif page == "mappack" then
 		mp_update()
@@ -3047,8 +3078,7 @@ local function inner_utilsmenu_mousepressed(x, y, button)
 		if button == "l" then
 			local i = hub_mouseitem(x, y)
 			if i then
-				hubselection = i
-				hub_activate()
+				ui.hubbuttons[i]:click(x, y, button)
 			end
 		end
 		return
@@ -3068,12 +3098,10 @@ local function inner_utilsmenu_mousepressed(x, y, button)
 	end
 
 	if page == "mappack" and button == "l" then
-		local gx, gy = x/scale, y/scale
-		if gy >= 20 and gy < 31 then
-			for i, r in ipairs(mp_tabrects()) do
-				if gx >= r.x - 1 and gx < r.x + r.w + 2 then
-					mpslide.settab(MPTABS[i])
-				end
+		for i, tabbutton in ipairs(ui.mptabbuttons) do
+			if tabbutton:inhighlight(x, y) then
+				tabbutton:click(x, y, button)
+				return
 			end
 		end
 	end
@@ -3082,6 +3110,12 @@ end
 local function inner_utilsmenu_mousereleased(x, y, button)
 	for _, v in ipairs(elements) do
 		v.el:unclick(x, y, button)
+	end
+	for _, tabbutton in ipairs(ui.hubbuttons) do
+		tabbutton:unclick(x, y, button)
+	end
+	for _, tabbutton in ipairs(ui.mptabbuttons) do
+		tabbutton:unclick(x, y, button)
 	end
 end
 

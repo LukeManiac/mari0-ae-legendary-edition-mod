@@ -30,6 +30,7 @@ overlayfrozen = nil --{text, start}: the overlay drawn over the frozen picture w
 overlaysnapshot = nil --the frozen picture
 
 local handlerco = nil --the callback coroutine running right now (nil outside of one)
+local backgroundco = nil --a coroutine that yields while the game keeps running
 local resumeat = 0 --when the running coroutine was last resumed
 local yieldedat = nil --when the work last gave the frame back
 local frametime = nil --how long a frame takes between two pieces of work (smoothed)
@@ -37,7 +38,23 @@ local budget = OVERLAYTASK_BUDGET --seconds of work before the next frame
 
 --whether the code running now can hand the rest of its work to the main loop
 function overlaytask_canyield()
-	return handlerco ~= nil and coroutine.running() == handlerco
+	local running = coroutine.running()
+	return (handlerco ~= nil and running == handlerco) or (backgroundco ~= nil and running == backgroundco)
+end
+
+--resumes background work that should yield without freezing the game's updates or drawing
+function overlaytask_resumebackground(co)
+	local previousco = backgroundco
+	local previousresumeat = resumeat
+	backgroundco = co
+	resumeat = love.timer.getTime()
+	local ok, err = coroutine.resume(co)
+	backgroundco = previousco
+	resumeat = previousresumeat
+	if not ok then
+		error(debug.traceback(co, tostring(err)), 0)
+	end
+	return coroutine.status(co) ~= "dead"
 end
 
 --whether background work is running (the game is frozen)
@@ -51,7 +68,7 @@ function overlayyield(force)
 	if not overlaytask_canyield() then
 		return
 	end
-	if not force and not overlayfrozen then
+	if not force and not overlayfrozen and coroutine.running() ~= backgroundco then
 		return --no overlay shown: the work isn't in the background, so it runs straight through like before
 	end
 	if force or love.timer.getTime() - resumeat >= budget then

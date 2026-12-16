@@ -408,6 +408,14 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 
 All notable releases and updates to **Legendary Edition** are documented here.
 
+## v1.8.1
+
+### 🧩 New Features
+
+#### 📦 Mappack Asset Preloading
+
+When **Skip intro** is off, the current mappack's assets load behind the intro instead of showing a separate mappack loading overlay.
+
 ## v1.8.0
 
 ### 🧩 New Features

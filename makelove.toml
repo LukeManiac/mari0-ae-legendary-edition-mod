@@ -1,20 +1,26 @@
-name = "mari0_ae"
-default_targets = ["win32", "win64", "appimage", "macos"]
+name = "mari0_le"
+default_targets = ["win32", "appimage", "macos"]
 build_directory = "makelove-build"
 icon_file = "graphics/icon.png"
 
 love_files = [
-    "::git-ls-tree::",
+    "+*",
     "-*/.*",
+    "-./makelove.toml",
+    "-./makelove-build/*",
 ]
 
 # TODO: more metadata
 
 [windows.exe_metadata]
-ProductName = "Mari0: AE"
+ProductName = "Mari0: LE"
+
+[win32]
+# modbuild sets the icon before packaging this directory as a zip.
+artifacts = "directory"
 
 [linux.desktop_file_metadata]
-Name = "Mari0: AE"
+Name = "Mari0: LE"
 
 [macos.app_metadata]
-CFBundleDisplayName = "Mari0: AE"
+CFBundleDisplayName = "Mari0: LE"

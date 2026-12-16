@@ -1,9 +1,15 @@
 local intro_finish_menu
 local introoffsetmult = 0.125 --offset seconds added per character index
 local introfactor = 5 --the intro's length is its sound's length, rounded up to a multiple of this (seconds)
+local intro_mappackloadtask
+local intro_mappackloadtarget
+local intro_mappackloaded
 
 function intro_load()
 	gamestate = "intro"
+	intro_mappackloadtask = nil
+	intro_mappackloadtarget = nil
+	intro_mappackloaded = nil
 
 	introtypewriteduration = 1
 
@@ -24,21 +30,41 @@ function intro_load()
 		startwarpfade(intro_finish_menu, false, true)
 	else
 		intromotion.load()
+		if mappackfolder and mappack then
+			marioworld, mariolevel, mariosublevel, actualsublevel = 1, 1, 0, 0
+			local background = "1-1.txt"
+			intro_mappackloadtarget = {folder = mappackfolder, pack = mappack, background = background}
+			intro_mappackloadtask = coroutine.create(function()
+				loadbackground(background)
+			end)
+		end
 		playsound(introsound)
 	end
 end
 
 function intro_update(dt)
+	if intro_mappackloadtask and not overlaytask_resumebackground(intro_mappackloadtask) then
+		intro_mappackloaded = intro_mappackloadtarget
+		intro_mappackloadtask = nil
+	end
+
 	introtimer = introtimer + dt
 	introscaletimer = introscaletimer + dt --not clamped here, each character clamps its own progress in intro_draw
 	introtypewritetimer = math.min(introtypewritetimer + dt, introtypewriteduration)
 	intromotion.update(dt)
 
 	-- Transition once the sound finishes.
-	if introtimer >= introduration and not (introtransition or introsound:isPlaying()) then
+	if introtimer >= introduration and not (introtransition or introsound:isPlaying() or intro_mappackloadtask) then
 		introtransition = true
 		startwarpfade(intro_finish_menu, false, true)
 	end
+end
+
+function intro_mappackassetsloaded(background)
+	return intro_mappackloaded
+		and intro_mappackloaded.folder == mappackfolder
+		and intro_mappackloaded.pack == mappack
+		and intro_mappackloaded.background == background
 end
 
 --prints a single line of text centered on x, y (game pixels), into the glass text's mask

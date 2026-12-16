@@ -2291,11 +2291,10 @@ function menu_load()
 	actualsublevel = 0
 	
 	--load 1-1 as background
-	if mappackbackground and mappackbackground[mappackselection] then
-		loadbackground(mappackbackground[mappackselection] .. ".txt")
-	else
-		loadbackground("1-1.txt")
-	end
+	local background = mappackbackground and mappackbackground[mappackselection]
+		and mappackbackground[mappackselection] .. ".txt" or "1-1.txt"
+	local assetsalreadyloaded = intro_mappackassetsloaded and intro_mappackassetsloaded(background)
+	loadbackground(background, assetsalreadyloaded)
 	
 	--tips
 	if TEXT["menutips"] then
@@ -4175,18 +4174,20 @@ function menu_draw()
 	end
 end
 
-function loadbackground(background)
-	--a new mappack: nothing kept from the last one is used
-	clearanimationcache()
-	clearmapparsecache()
-	loadanimatedtiles()
-	enemies_load()
-	loadcustomsprites()
-	loadcustomtext()
-	loadcustomsounds()
-	loadcustommusic()
-	loadcustombackgrounds()
-	getmappacklevels()
+function loadbackground(background, assetsalreadyloaded)
+	if not assetsalreadyloaded then
+		--a new mappack: nothing kept from the last one is used
+		clearanimationcache()
+		clearmapparsecache()
+		loadanimatedtiles()
+		enemies_load()
+		loadcustomsprites()
+		loadcustomtext()
+		loadcustomsounds()
+		loadcustommusic()
+		loadcustombackgrounds()
+		getmappacklevels()
+	end
 	titleframe = 1
 	titletimer = 0
 
