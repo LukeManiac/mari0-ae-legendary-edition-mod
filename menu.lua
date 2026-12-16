@@ -782,7 +782,106 @@ end
 
 --volume slider, shared by the options menu (here) and the pause menu (game.lua)
 --called when the slider is released or a left/right key changed it
-function volumeslider_commit(slider)
+local sliderkey_repeat
+local sliderkey_repeat_interval = 1/30
+
+local function sliderkey_directionsdown()
+	return love.keyboard.isDown("left") or love.keyboard.isDown("a"),
+		love.keyboard.isDown("right") or love.keyboard.isDown("d")
+end
+
+function sliderkey_cancel()
+	local active = sliderkey_repeat
+	sliderkey_repeat = nil
+	if active and active.finish then
+		active.finish()
+	end
+end
+
+function sliderkey_adjust(direction, isrepeat, step, finish)
+	if isrepeat then
+		return true
+	end
+
+	local leftdown, rightdown = sliderkey_directionsdown()
+	if leftdown and rightdown then
+		return true
+	end
+
+	sliderkey_cancel()
+	sliderkey_repeat = {
+		direction = direction,
+		held = 0,
+		repeatelapsed = 0,
+		repeated = false,
+		step = step,
+		finish = finish
+	}
+	step(direction)
+	return true
+end
+
+function sliderkey_update(dt)
+	local active = sliderkey_repeat
+	if not active then
+		return
+	end
+
+	local leftdown, rightdown = sliderkey_directionsdown()
+	if not leftdown and not rightdown then
+		sliderkey_cancel()
+		return
+	elseif leftdown and rightdown then
+		return
+	end
+
+	local direction = leftdown and -1 or 1
+	if direction ~= active.direction then
+		active.direction = direction
+		active.held = 0
+		active.repeatelapsed = 0
+		active.repeated = false
+		return
+	end
+
+	local untilrepeat = math.max(0, sliderkey_holdtime - active.held)
+	if dt < untilrepeat then
+		active.held = active.held + dt
+		return
+	end
+
+	active.held = sliderkey_holdtime
+	if not active.repeated then
+		active.step(direction)
+		active.repeated = true
+	end
+	active.repeatelapsed = active.repeatelapsed + dt - untilrepeat
+	while active.repeatelapsed >= sliderkey_repeat_interval do
+		active.repeatelapsed = active.repeatelapsed - sliderkey_repeat_interval
+		active.step(direction)
+	end
+end
+
+function sliderkey_keyreleased()
+	local leftdown, rightdown = sliderkey_directionsdown()
+	if not leftdown and not rightdown then
+		sliderkey_cancel()
+	end
+end
+
+function volumeslider_keyadjust(slider, delta, direction, isrepeat)
+	if not slider then
+		return
+	end
+	sliderkey_adjust(direction, isrepeat, function(stepdirection)
+		volumeslider_step(slider, delta*stepdirection, true)
+	end, function()
+		local commit = slider.commit or volumeslider_commit
+		commit(slider)
+	end)
+end
+
+function volumeslider_commit(slider, deferSave)
 	slider.value = math.min(math.max(slider.value, 0), 1) --clamp
 	volume = slider.value
 	love.audio.setVolume(volume)
@@ -792,16 +891,18 @@ function volumeslider_commit(slider)
 	soundenabled = volume > 0
 
 	if changed then
-		slider.savedvalue = volume
-		if soundenabled then
-			playsound(beepsound)
+		if not deferSave then
+			slider.savedvalue = volume
+			if soundenabled then
+				playsound(beepsound)
+			end
+			saveconfig()
 		end
-		saveconfig()
 	end
 end
 
 --left/right key: change the volume (or another slider with a commit function) by delta and animate the handle
-function volumeslider_step(slider, delta)
+function volumeslider_step(slider, delta, deferCommit)
 	if not slider then
 		return
 	end
@@ -815,7 +916,7 @@ function volumeslider_step(slider, delta)
 
 	slider.value = target
 	local commit = slider.commit or volumeslider_commit --the deadzone slider steps the same way
-	commit(slider)
+	commit(slider, deferCommit)
 
 	slider:animatevalue(target, from)
 end
@@ -837,14 +938,16 @@ local function deadzoneslider_warnlow()
 	deadzonelownotice = notice.notices[#notice.notices]
 end
 
-function deadzoneslider_commit(slider)
+function deadzoneslider_commit(slider, deferSave)
 	slider.value = math.min(math.max(slider.value, 0), 1)
 	joystickdeadzone = round(slider.value, 2)
 	if joystickdeadzone ~= slider.savedvalue then
-		slider.savedvalue = joystickdeadzone
-		saveconfig()
-		if joystickdeadzone < DEADZONE_LOW then
-			deadzoneslider_warnlow()
+		if not deferSave then
+			slider.savedvalue = joystickdeadzone
+			saveconfig()
+			if joystickdeadzone < DEADZONE_LOW then
+				deadzoneslider_warnlow()
+			end
 		end
 	end
 end
@@ -1789,7 +1892,6 @@ local function skins_newslider(x, y, range, handlewidth, value)
 	slider.backgroundcolor = {0, 0, 0}
 	slider.buttonround = true
 	slider.scrollstepdisabled = true --the mouse wheel would change the colour without saving it
-	slider.trackclick = true
 	return slider
 end
 
@@ -1850,8 +1952,17 @@ function optionsskins_setcharacter(i)
 		return
 	end
 	if characters.list[i] ~= mariocharacter[skinningplayer] then
+		local colors, hats = {}, {}
+		for index, color in ipairs(mariocolors[skinningplayer] or {}) do
+			colors[index] = {color[1], color[2], color[3]}
+		end
+		for index, hat in pairs(mariohats[skinningplayer] or {}) do
+			hats[index] = hat
+		end
 		colorsetedit = 1
-		setcustomplayer(characters.list[i], skinningplayer)
+		setcustomplayer(characters.list[i], skinningplayer, "initial")
+		mariocolors[skinningplayer] = colors
+		mariohats[skinningplayer] = hats
 		saveconfig()
 	end
 	characteri = characters.data[mariocharacter[skinningplayer]].i
@@ -1924,6 +2035,36 @@ local function optionsskins_selections()
 			[6] = "skin_red", [7] = "skin_green", [8] = "skin_blue", [9] = "skin_portal1", [10] = "skin_portal2"}
 	end
 	return {[2] = "skin_player", [3] = "skin_character", [4] = "skin_hat", [5] = "skin_portal1", [6] = "skin_portal2"}
+end
+
+local function optionsskins_issliderselection()
+	if gamestate ~= "options" or optionstab ~= 2 then
+		return false
+	end
+	if skins_hascolorables() then
+		return optionsselection >= 6 and optionsselection <= 10
+	end
+	return optionsselection == 5 or optionsselection == 6
+end
+
+local function optionsskins_adjustselected(direction)
+	local hascolorables = skins_hascolorables()
+	if hascolorables and optionsselection >= 6 and optionsselection <= 8 then
+		local color = skins_editcolor()
+		if not color then
+			return
+		end
+		local channel = optionsselection - 5
+		color[channel] = math.min(math.max(round(color[channel] or 0, 0) + direction, 0), 255)
+	elseif (hascolorables and optionsselection == 9) or (not hascolorables and optionsselection == 5) then
+		local hue = portalhues[skinningplayer][1]
+		portalhues[skinningplayer][1] = math.min(math.max(hue + direction*huechangespeed/30, 0), 1)
+		portalcolor[skinningplayer][1] = getrainbowcolor(portalhues[skinningplayer][1])
+	elseif (hascolorables and optionsselection == 10) or (not hascolorables and optionsselection == 6) then
+		local hue = portalhues[skinningplayer][2]
+		portalhues[skinningplayer][2] = math.min(math.max(hue + direction*huechangespeed/30, 0), 1)
+		portalcolor[skinningplayer][2] = getrainbowcolor(portalhues[skinningplayer][2])
+	end
 end
 
 --a list changed (characters or hats loaded, another character's colourables): keep the dropdown's entries in line
@@ -2273,7 +2414,6 @@ function menu_load()
 	infmarioYspeed = 200
 	infmarioRspeed = 4
 	
-	RGBchangespeed = 200
 	huechangespeed = 0.5
 	spriteset = 1
 	speedtarget = 1
@@ -2318,6 +2458,8 @@ function menu_load()
 end
 
 function menu_update(dt)
+	sliderkey_update(dt)
+
 	--"reset" text shake: the longer it is hovered in the warning popup, the harder it shakes
 	if gamestate == "options" and resetwarningopen and resetwarningcursor == 1 then
 		resettexthovertime = math.min(resettexthovertime + dt, RESET_SHAKE_MAX_TIME)
@@ -2442,59 +2584,12 @@ function menu_update(dt)
 			infmarioR = infmarioR - math.pi*2
 		end
 	
-		if skins_hascolorables() and optionsselection > 5 and optionsselection < 9 and skins_editcolor() then
-			local colorRGB = optionsselection-5
-			
-			if (love.keyboard.isDown("right") or love.keyboard.isDown("d")) and mariocolors[skinningplayer][colorsetedit][colorRGB] < 255 then
-				mariocolors[skinningplayer][colorsetedit][colorRGB] = mariocolors[skinningplayer][colorsetedit][colorRGB] + RGBchangespeed*dt
-				if mariocolors[skinningplayer][colorsetedit][colorRGB] > 255 then
-					mariocolors[skinningplayer][colorsetedit][colorRGB] = 255
-				end
-			elseif (love.keyboard.isDown("left") or love.keyboard.isDown("a")) and mariocolors[skinningplayer][colorsetedit][colorRGB] > 0 then
-				mariocolors[skinningplayer][colorsetedit][colorRGB] = mariocolors[skinningplayer][colorsetedit][colorRGB] - RGBchangespeed*dt
-				if mariocolors[skinningplayer][colorsetedit][colorRGB] < 0 then
-					mariocolors[skinningplayer][colorsetedit][colorRGB] = 0
-				end
-			end
-			
-		elseif (skins_hascolorables() and optionsselection == 9) or (not skins_hascolorables() and optionsselection == 5) then
-			if (love.keyboard.isDown("right") or love.keyboard.isDown("d")) and portalhues[skinningplayer][1] < 1 then
-				portalhues[skinningplayer][1] = portalhues[skinningplayer][1] + huechangespeed*dt
-				if portalhues[skinningplayer][1] > 1 then
-					portalhues[skinningplayer][1] = 1
-				end
-				portalcolor[skinningplayer][1] = getrainbowcolor(portalhues[skinningplayer][1])
-				
-			elseif (love.keyboard.isDown("left") or love.keyboard.isDown("a")) and portalhues[skinningplayer][1] > 0 then
-				portalhues[skinningplayer][1] = portalhues[skinningplayer][1] - huechangespeed*dt
-				if portalhues[skinningplayer][1] < 0 then
-					portalhues[skinningplayer][1] = 0
-				end
-				portalcolor[skinningplayer][1] = getrainbowcolor(portalhues[skinningplayer][1])
-			end
-			
-		elseif (skins_hascolorables() and optionsselection == 10) or (not skins_hascolorables() and optionsselection == 6) then
-			if (love.keyboard.isDown("right") or love.keyboard.isDown("d")) and portalhues[skinningplayer][2] < 1 then
-				portalhues[skinningplayer][2] = portalhues[skinningplayer][2] + huechangespeed*dt
-				if portalhues[skinningplayer][2] > 1 then
-					portalhues[skinningplayer][2] = 1
-				end
-				portalcolor[skinningplayer][2] = getrainbowcolor(portalhues[skinningplayer][2])
-				
-			elseif (love.keyboard.isDown("left") or love.keyboard.isDown("a")) and portalhues[skinningplayer][2] > 0 then
-				portalhues[skinningplayer][2] = portalhues[skinningplayer][2] - huechangespeed*dt
-				if portalhues[skinningplayer][2] < 0 then
-					portalhues[skinningplayer][2] = 0
-				end
-				portalcolor[skinningplayer][2] = getrainbowcolor(portalhues[skinningplayer][2])
-			end
-		end
 	elseif gamestate == "onlinemenu" then
 		onlinemenu_update(dt)
 	elseif gamestate == "lobby" then
 		lobby_update(dt)
 	end
-	optionsskins_update() --after the held keys above changed the colours, so the sliders show this frame's
+	optionsskins_update() --after keyboard slider changes, so the widgets show the current values
 	options_freezepages()
 	
 	if titleframes > 1 and gamestate == "menu" and titledelay ~= nil then
@@ -4758,7 +4853,11 @@ function loaddailychallenge()
 	return true
 end
 
-function menu_keypressed(key, unicode)
+function menu_keypressed(key, unicode, isrepeat)
+	if key ~= "left" and key ~= "right" and key ~= "a" and key ~= "d" then
+		sliderkey_cancel()
+	end
+
 	if languagemenuopen then
 		if languagemenu_keypressed(key, unicode) then
 			languagemenuopen = false
@@ -5153,8 +5252,11 @@ function menu_keypressed(key, unicode)
 				end
 			end
 		elseif (key == "right" or key == "d") then
+			if optionstab == 2 and optionsskins_issliderselection() then
+				sliderkey_adjust(1, isrepeat, optionsskins_adjustselected, saveconfig)
+			end
 			if optionstab == ACCESSIBILITY_OPTIONSTAB and optionsselection > 1 then
-				accessibility_optionsadjust(optionsselection, 1) --a step of a slider, the next entry, a checkbox flips
+				accessibility_optionsadjust(optionsselection, 1, isrepeat) --a step of a slider, the next entry, a checkbox flips
 			end
 			if optionstab == 2 then
 				if mariocharacter[skinningplayer] == nil then --idk
@@ -5184,7 +5286,7 @@ function menu_keypressed(key, unicode)
 				end
 			elseif optionstab == 3 then
 				if optionsselection == 2 then
-					volumeslider_step(guielements["opt_deadzone"], 0.05)
+					volumeslider_keyadjust(guielements["opt_deadzone"], 0.05, 1, isrepeat)
 				elseif optionsselection == 3 then
 					if resizable then
 					elseif scale < 5 then
@@ -5219,7 +5321,7 @@ function menu_keypressed(key, unicode)
 					saveconfig()
 					
 				elseif optionsselection == 7 then
-					volumeslider_step(guielements["opt_volume"], 0.1)
+					volumeslider_keyadjust(guielements["opt_volume"], 0.1, 1, isrepeat)
 				elseif optionsselection == 12 then
 					vsync = not vsync
 					changescale(scale)
@@ -5292,8 +5394,11 @@ function menu_keypressed(key, unicode)
 				end
 			end				
 		elseif (key == "left" or key == "a") then
+			if optionstab == 2 and optionsskins_issliderselection() then
+				sliderkey_adjust(-1, isrepeat, optionsskins_adjustselected, saveconfig)
+			end
 			if optionstab == ACCESSIBILITY_OPTIONSTAB and optionsselection > 1 then
-				accessibility_optionsadjust(optionsselection, -1) --a step of a slider, the previous entry, a checkbox flips
+				accessibility_optionsadjust(optionsselection, -1, isrepeat) --a step of a slider, the previous entry, a checkbox flips
 			end
 			if optionstab == 2 then
 				if mariocharacter[skinningplayer] == nil then
@@ -5323,7 +5428,7 @@ function menu_keypressed(key, unicode)
 				end
 			elseif optionstab == 3 then
 				if optionsselection == 2 then
-					volumeslider_step(guielements["opt_deadzone"], -0.05)
+					volumeslider_keyadjust(guielements["opt_deadzone"], 0.05, -1, isrepeat)
 				elseif optionsselection == 3 then
 					if resizable then
 						changescale(4)
@@ -5359,7 +5464,7 @@ function menu_keypressed(key, unicode)
 					saveconfig()
 					
 				elseif optionsselection == 7 then
-					volumeslider_step(guielements["opt_volume"], -0.1)
+					volumeslider_keyadjust(guielements["opt_volume"], 0.1, -1, isrepeat)
 				elseif optionsselection == 12 then
 					vsync = not vsync
 					changescale(scale)
@@ -5454,13 +5559,7 @@ function menu_keypressed(key, unicode)
 end
 
 function menu_keyreleased(key, unicode)
-	local colorables = skins_hascolorables()
-	local changingColour = key == "left" or key == "right" or key == "a" or key == "d"
-	local anyHold = love.keyboard.isDown("left") or love.keyboard.isDown("right") or love.keyboard.isDown("a") or love.keyboard.isDown("d")
-
-	if gamestate == "options" and optionstab == 2 and changingColour and ((colorables and optionsselection > 5 and optionsselection < 9) or (colorables and optionsselection == 9) or (not colorables and optionsselection == 5) or (colorables and optionsselection == 10) or (not colorables and optionsselection == 6)) and not anyHold then
-		saveconfig()
-	end
+	sliderkey_keyreleased()
 end
 
 function menu_mousepressed(x, y, button)

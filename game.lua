@@ -985,6 +985,8 @@ local function game_updatecamera(dt)
 end
 
 function game_update(dt)
+	sliderkey_update(dt)
+
 	--------
 	--GAME--
 	--------
@@ -6288,7 +6290,11 @@ function player_joystickreleased(i, bind, joystick, button, enabled)
 	return true
 end
 
-function game_keypressed(key, textinput)
+function game_keypressed(key, textinput, isrepeat)
+	if key ~= "left" and key ~= "right" and key ~= "a" and key ~= "d" then
+		sliderkey_cancel()
+	end
+
 	if minigameplaying and (warpfade or minigame_hardfrozen()) then
 		return --leaving or restarting a minigame, or frozen before its results screen
 	end
@@ -6434,7 +6440,7 @@ function game_keypressed(key, textinput)
 
 		--the accessibility page (or the pages sliding) has the keys while no prompt is up (see accessibility.lua)
 		if menuprompttimer == 0 and desktopprompttimer == 0 and suspendprompttimer == 0 and pausemenuopentimer >= pausemenuopenduration then
-			if accessibility_pausekeypressed(key) then
+			if accessibility_pausekeypressed(key, isrepeat) then
 				return
 			end
 		end
@@ -6503,9 +6509,9 @@ function game_keypressed(key, textinput)
 					dir = -1
 				end
 				if pausemenuoptions[pausemenuselected] == "volume" then
-					volumeslider_step(guielements["pause_volume"], 0.1*dir)
+					volumeslider_keyadjust(guielements["pause_volume"], 0.1, dir, isrepeat)
 				elseif pausemenuselected == pausemenu_rightrow("deadzone") then
-					volumeslider_step(guielements["pause_deadzone"], 0.05*dir)
+					volumeslider_keyadjust(guielements["pause_deadzone"], 0.05, dir, isrepeat)
 				elseif pausemenuselected == pausemenu_rightrow("scale") then
 					--the same steps as options > misc.: 1 to 4, then resizable
 					if dir == 1 then
@@ -6844,6 +6850,8 @@ function stoptestinglevel()
 end
 
 function game_keyreleased(key, unicode)
+	sliderkey_keyreleased()
+
 	if minigameplaying and minigame_hardfrozen() then
 		return --frozen before the results screen (see minigame_finish)
 	end

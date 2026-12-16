@@ -430,6 +430,25 @@ Loading screens now show one of over 100 useful gameplay, controls, editor and n
 
 The FPS, memory, draw calls, battery and time overlays now draw above loading overlays instead of appearing faded or frozen in the loading background. The memory and draw-call overlays animate into position, stacked below FPS when the other overlays are visible. Memory scales from B through KB, MB, GB, TB and larger units, showing up to four significant digits with trailing decimal zeroes removed. Press **LCtrl+F11** to toggle memory and **LShift+F11** to toggle draw calls. Press **F11** with no modifier keys held to toggle FPS. The FPS readout includes its frame interval in milliseconds, rounded to the nearest whole millisecond, for example `FPS: 50 (20 ms)`; it shows `INF` when FPS is zero.
 
+### ✨ Improvements
+
+#### 🎮 Gameplay and Animation
+
+* Players wearing a shoe, stiletto, Lakitu cloud or Dry Bones shell no longer automatically climb vines.
+* Animation actions that change player attributes now skip dead players and are discarded, not queued for when they respawn.
+* The animation editor's dropdown now animates closed after you choose an option.
+
+#### 🎨 Skins and Sliders
+
+* Switching characters in the skins menu no longer briefly resets colourable and hat customisation.
+* Arrow-key sliders change by one step on a press. Holding a direction waits 0.5 seconds, then repeats every 1/30 second; holding both directions makes no change. This applies to colourables and other arrow-adjustable sliders.
+* Skin sliders no longer start dragging when you click the track away from the handle.
+
+#### 🛠️ Utils Menu
+
+* Opening a utility resets its unsaved form state, while saved projects and generated files remain untouched.
+* Opening the Utils menu selects its first button.
+
 ### ❌ Removals
 
 The `debugGraphs` nitpick and its graph library have been removed, along with the FPS, memory, frame-time and draw-call graphs. FPS, memory and draw calls are now available as independent overlays.

@@ -2954,6 +2954,7 @@ utilsmenuopen = false
 function utilsmenu_open()
 	utilsmenuopen = true
 	page = "hub"
+	hubselection = 1
 	clearelements()
 	hub_build()
 end
@@ -2968,10 +2969,22 @@ end
 inner_utilsmenu_openpage = function(name)
 	page = name
 	if name == "charformat" then
+		cf.list, cf.sel, cf.colors, cf.sheets = {}, 1, nil, {}
+		cf.status, cf.statuscolor, cf.progress, cf.error = "", {255, 255, 255}, nil, nil
 		cf_build()
 	elseif name == "fontrender" then
+		ta_setfocus(false)
+		ta.chars, ta.cursor, ta.scroll, ta.hscroll = {}, 0, 0, 0
+		ta.blinkstart, ta.rim = love.timer.getTime(), 127
+		fr = {caps = true, outline = false, align = 2, color = {255, 255, 255}}
 		fr_build()
 	elseif name == "mappack" then
+		mp = mp_defaults()
+		mp_seticon(nil)
+		mptab, mpslide.anim = "general", nil
+		mpcreating, mpprogress = false, nil
+		mpstatus, mpstatuscolor = "", {255, 255, 255}
+		mpcheck = {valid = true, requirements = {}, notices = {}}
 		mp_build()
 	end
 end

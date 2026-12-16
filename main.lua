@@ -2605,9 +2605,9 @@ function love.keypressed(key, scancode, isrepeat, textinput)
 			konamii = 1
 		end
 		
-		menu_keypressed(key, unicode)
+		menu_keypressed(key, unicode, isrepeat)
 	elseif gamestate == "game" then
-		game_keypressed(key, textinput)
+		game_keypressed(key, textinput, isrepeat)
 	elseif gamestate == "levelscreen" or gamestate == "gameover" then
 		levelscreen_keypressed(key)
 	elseif gamestate == "filebrowser" then

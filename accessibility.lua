@@ -1719,7 +1719,7 @@ local function activate(page, key)
 end
 
 --Left and Right on a setting: a step of a slider, the next or previous entry of a dropdown, a checkbox flips
-local function adjust(page, key, dir)
+local function adjust(page, key, dir, nosave)
 	local item = ITEMS[key]
 	if not item or isdisabled(key) then
 		return
@@ -1729,7 +1729,7 @@ local function adjust(page, key, dir)
 	elseif item.kind == "slider" or item.kind == "number" then
 		local slider = item.kind == "slider" and guielements[pagename(page, key)]
 		local from = slider and slider.value
-		accessibility_set(key, accessibility[key] + dir*item.step)
+		accessibility_set(key, accessibility[key] + dir*item.step, nosave)
 		if slider then
 			slider:animatevalue(slidervalue(item, accessibility[key]), from)
 		end
@@ -1747,6 +1747,17 @@ local function adjust(page, key, dir)
 			index = #item.entries
 		end
 		accessibility_set(key, item.entries[index])
+	end
+end
+
+local function adjust_with_repeat(page, key, dir, isrepeat)
+	local item = ITEMS[key]
+	if item and item.kind == "slider" and not isdisabled(key) then
+		sliderkey_adjust(dir, isrepeat, function(stepdirection)
+			adjust(page, key, stepdirection, true)
+		end, saveconfig)
+	else
+		adjust(page, key, dir)
 	end
 end
 
@@ -1941,8 +1952,8 @@ function accessibility_optionsactivate(selection)
 	activate(optionspage, optionskey(selection))
 end
 
-function accessibility_optionsadjust(selection, dir)
-	adjust(optionspage, optionskey(selection), dir)
+function accessibility_optionsadjust(selection, dir, isrepeat)
+	adjust_with_repeat(optionspage, optionskey(selection), dir, isrepeat)
 end
 
 ------------------------------------------------------------
@@ -2402,7 +2413,7 @@ function accessibility_pausedrawbutton()
 end
 
 --keys while the accessibility page is up (or sliding). Returns true when it took the key
-function accessibility_pausekeypressed(key)
+function accessibility_pausekeypressed(key, isrepeat)
 	if pausemenupageanim then
 		return true --nothing happens while the pages slide
 	end
@@ -2432,9 +2443,9 @@ function accessibility_pausekeypressed(key)
 			pausemenu_setpage(1) --the pause menu is above
 		end
 	elseif key == "right" or key == "d" then
-		adjust(pausepage, selectedkey, 1)
+		adjust_with_repeat(pausepage, selectedkey, 1, isrepeat)
 	elseif key == "left" or key == "a" then
-		adjust(pausepage, selectedkey, -1)
+		adjust_with_repeat(pausepage, selectedkey, -1, isrepeat)
 	elseif key == "return" or key == "enter" or key == "kpenter" or key == " " then
 		if pausea11yselected > count then
 			pausemenu_setpage(1)
