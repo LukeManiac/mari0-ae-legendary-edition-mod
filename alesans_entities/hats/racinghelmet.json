@@ -1,0 +1,12 @@
+{
+	"i": 38,
+	"x": 4,
+	"y": 0,
+	"height": 3,
+	"graphic": "racinghelmet",
+	"bigx": -4,
+	"bigy": -1,
+	"bigheight": 4,
+	"biggraphic": "racinghelmetbig",
+	"directions": true
+}

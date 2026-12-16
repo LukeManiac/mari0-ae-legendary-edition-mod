@@ -1,0 +1,12 @@
+{
+	"i": 37,
+	"x": 4,
+	"y": -2,
+	"height": 4,
+	"graphic": "mage",
+	"bigx": -4,
+	"bigy": -3,
+	"bigheight": 5,
+	"biggraphic": "magebig",
+	"directions": true
+}

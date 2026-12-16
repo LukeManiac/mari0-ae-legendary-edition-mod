@@ -26,6 +26,7 @@ function loadhat(path, imgpath)
 	t.x = d.x
 	t.y = d.y
 	t.height = d.height
+	t.front = d.front == true
 	t.graphic = love.graphics.newImage(imgpath .. "/hats/" .. d.graphic .. ".png")
 	if d.sliding then
 		t.sliding = love.graphics.newImage(imgpath .. "/hats/" .. d.sliding .. ".png")

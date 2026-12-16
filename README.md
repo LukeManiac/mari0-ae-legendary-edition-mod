@@ -433,6 +433,7 @@ The FPS, memory, draw calls, battery and time overlays now draw above loading ov
 ### 🧢 New Assets
 
 * Removed the poncho hat, moved the aviator hat to ID 34 and added a new cowboy hat as ID 35. Existing saved aviator selections are migrated; saved poncho selections are cleared.
+* Added six hats: cat ears (36), mage hat (37), racing helmet (38), Deal With It sunglasses (39), birthday party hat (40) and a painter's cap (41).
 
 ### ✨ Improvements
 
