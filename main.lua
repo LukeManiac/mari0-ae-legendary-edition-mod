@@ -1570,6 +1570,7 @@ end
 
 function saveconfig()
 	local s = ""
+	s = s .. "hatidsversion:2;"
 	for page = 1, 4 do
 		local controlset = _G[page == 1 and "controls" or "controls" .. page]
 		if controlset then
@@ -1755,6 +1756,7 @@ end
 
 function loadconfig(nodefaultconfig)
 	players = 1
+	local hatidsversion = 1
 	if not nodefaultconfig then
 		defaultconfig()
 	end
@@ -1839,6 +1841,9 @@ function loadconfig(nodefaultconfig)
 					mariohats[playerno][i] = hatno
 				end
 			end
+
+		elseif s2[1] == "hatidsversion" then
+			hatidsversion = tonumber(s2[2]) or 1
 			
 		elseif s2[1] == "scale" then
 			if not nodefaultconfig and not android then
@@ -1925,6 +1930,22 @@ function loadconfig(nodefaultconfig)
 				end
 			end
 		end
+	end
+
+	if hatidsversion < 2 then
+		-- Old IDs were 34 for poncho and 35 for aviator.
+		for playerno, hats in pairs(mariohats) do
+			local migratedhats = {}
+			for _, hatno in ipairs(hats) do
+				if hatno == 35 then
+					table.insert(migratedhats, 34)
+				elseif hatno ~= 34 then
+					table.insert(migratedhats, hatno)
+				end
+			end
+			mariohats[playerno] = migratedhats
+		end
+		saveconfig()
 	end
 	
 	for i = 1, math.max(4, players) do
