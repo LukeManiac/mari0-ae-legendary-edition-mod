@@ -4093,15 +4093,7 @@ function menu_draw()
 			if i == 9 then love.graphics.setColor(255, 255, 255) end
 			
 			--if not (not disabletips and menutipoffset > -width*16) then
-				local author = "mod by alesan99"
-				properprintFbackground(author, (width*16 - utf8.len(author)*8)/2*scale, 204*scale)
-
-				if mouseinrect(232, 210, 160, 8) then
-					author = "le- legendary edition"
-				else
-					author = "le mod by lukemaniac"
-				end
-				properprintFbackground(author, (width*16 - utf8.len(author)*8)/2*scale, 212*scale)
+				centerprint("mod by lukemaniac", width*8, 209)
 			--end
 			
 			love.graphics.translate(-tx, -ty)

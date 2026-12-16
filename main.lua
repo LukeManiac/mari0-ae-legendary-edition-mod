@@ -1377,7 +1377,7 @@ local function formatmemoryvalue(kilobytes)
 end
 
 local function drawstatusoverlays()
-	--FPS: slides in from the bottom-left corner
+	--FPS: slides in from the bottom-left corner, below memory and draw calls
 	local fps_p = overlayanim_progress(overlayanim.fps)
 	local memory_p = overlayanim_progress(overlayanim.memory)
 	local drawcalls_p = overlayanim_progress(overlayanim.drawcalls)
@@ -1408,24 +1408,24 @@ local function drawstatusoverlays()
 		end
 		love.graphics.setColor(r, g, b, 255 * fps_p)
 		local fx = lerp(-36, 4, fps_p)
-		local fy = lerp(230, 212 - 10*memory_p - 10*drawcalls_p, fps_p)
+		local fy = lerp(230, 212, fps_p)
 		properprintFbackground("FPS: " .. FPS .. " (" .. frameinterval .. " ms)", fx*scale, fy*scale)
 	end
 
-	--Memory: stacks below FPS when both are visible
+	--Memory: stacks above FPS when both are visible
 	if overlayanim.memory.timer > 0 then
 		local memorytext = "Memory: " .. formatmemoryvalue(collectgarbage("count"))
 		local mx = lerp(-48, 4, memory_p)
-		local my = lerp(230, 212 - 10*drawcalls_p, memory_p)
+		local my = lerp(230, 212 - 8*fps_p, memory_p)
 		love.graphics.setColor(255, 255, 255, 255 * memory_p)
 		properprintFbackground(memorytext, mx*scale, my*scale)
 	end
 
-	--Draw calls: stacks below memory and FPS when they're visible
+	--Draw calls: stacks above memory and FPS when they're visible
 	if overlayanim.drawcalls.timer > 0 then
 		local drawcallstext = "Draw calls: " .. love.graphics.getStats().drawcalls
 		local dx = lerp(-64, 4, drawcalls_p)
-		local dy = lerp(230, 212, drawcalls_p)
+		local dy = lerp(230, 212 - 8*fps_p - 10*memory_p, drawcalls_p)
 		love.graphics.setColor(255, 255, 255, 255 * drawcalls_p)
 		properprintFbackground(drawcallstext, dx*scale, dy*scale)
 	end
@@ -4139,13 +4139,6 @@ function deepcopy(orig)
         copy = orig
     end
     return copy
-end
-
-function mouseinrect(x, y, w, h)
-	local mousex, mousey = love.mouse.getPosition()
-	local mousex = math.floor(mousex / scale)
-	local mousey = math.floor(mousey / scale)
-	return mousex >= x and mousex <= x + w and mousey >= y and mousey <= y + h
 end
 
 function countlines(str)
