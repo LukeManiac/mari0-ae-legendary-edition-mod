@@ -2262,7 +2262,12 @@ function animationguiline:changemainthing(value)
 			name = i
 		end
 	end
+	local closingdropdown = self.elements[1] and self.elements[1].gui
 	self:init({name}, self.type)
+	if closingdropdown then
+		self.closingdropdowns = self.closingdropdowns or {}
+		table.insert(self.closingdropdowns, closingdropdown)
+	end
 end
 
 function animationguiline:submenuchange(value, id)

@@ -43,6 +43,7 @@ function intro_load()
 			intro_mappackloadtarget = {folder = mappackfolder, pack = mappack, background = background}
 			intro_mappackloadtask = coroutine.create(function()
 				loadbackground(background)
+				optionsskins_preload()
 			end)
 		end
 		playsound(introsound)

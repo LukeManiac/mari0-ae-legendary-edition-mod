@@ -1,5 +1,26 @@
 animation = class:new()
 
+local function animation_each_alive_player(target, callback)
+	local count = 0
+	if target == "everyone" then
+		for i = 1, players do
+			local player = objects["player"][i]
+			if player and not player.dead then
+				callback(player, i)
+				count = count + 1
+			end
+		end
+	else
+		local i = tonumber(string.sub(target, -1))
+		local player = objects["player"][i]
+		if player and not player.dead then
+			callback(player, i)
+			count = 1
+		end
+	end
+	return count
+end
+
 --[[ TRIGGERS:
 mapload								when the map is loaded
 timepassed:time						when <time> ms have passed
@@ -362,27 +383,13 @@ function animation:update(dt)
 			local v = self.actions[self.currentaction]
 
 			if v[1] == "disablecontrols" then
-				if v[2] == "everyone" then
-					for i = 1, players do
-						objects["player"][i].controlsenabled = false
-					end
-				else
-					local p = objects["player"][tonumber(string.sub(v[2], -1))]
-					if p then
-						p.controlsenabled = false
-					end
-				end
+				animation_each_alive_player(v[2], function(player)
+					player.controlsenabled = false
+				end)
 			elseif v[1] == "enablecontrols" then
-				if v[2] == "everyone" then
-					for i = 1, players do
-						objects["player"][i].controlsenabled = true
-					end
-				else
-					local p = objects["player"][tonumber(string.sub(v[2], -1))]
-					if p then
-						p.controlsenabled = true
-					end
-				end
+				animation_each_alive_player(v[2], function(player)
+					player.controlsenabled = true
+				end)
 			elseif v[1] == "sleep" then
 				self.sleep = tonumber(v[2])
 			elseif v[1] == "waitforinput" then
@@ -442,90 +449,48 @@ function animation:update(dt)
 				autoscrollx = true
 			elseif v[1] == "setx" then
 				local teleported = false
-				if v[2] == "everyone" then
-					for i = 1, players do
-						local player = objects["player"][i]
-						local x = tonumber(v[3])
-						if player.x ~= x then
-							player.x = x
-							teleported = true
-						end
-					end
-				else
-					local player = objects["player"][tonumber(string.sub(v[2], -1))]
-					if player and player.x ~= tonumber(v[3]) then
-						player.x = tonumber(v[3])
+				local x = tonumber(v[3])
+				animation_each_alive_player(v[2], function(player)
+					if player.x ~= x then
+						player.x = x
 						teleported = true
 					end
-				end
+				end)
 				if teleported and registercameraportaltransition then
 					registercameraportaltransition()
 				end
 			elseif v[1] == "sety" then
 				local teleported = false
-				if v[2] == "everyone" then
-					for i = 1, players do
-						local player = objects["player"][i]
-						local y = tonumber(v[3])
-						if player.y ~= y then
-							player.y = y
-							teleported = true
-						end
-					end
-				else
-					local player = objects["player"][tonumber(string.sub(v[2], -1))]
-					if player and player.y ~= tonumber(v[3]) then
-						player.y = tonumber(v[3])
+				local y = tonumber(v[3])
+				animation_each_alive_player(v[2], function(player)
+					if player.y ~= y then
+						player.y = y
 						teleported = true
 					end
-				end
+				end)
 				if teleported and registercameraportaltransition then
 					registercameraportaltransition()
 				end
 			elseif v[1] == "playerwalk" then
-				if v[2] == "everyone" then
-					for i = 1, players do
-						objects["player"][i]:animationwalk(v[3], v[4])
-					end
-				else
-					if objects["player"][tonumber(string.sub(v[2], -1))] then
-						objects["player"][tonumber(string.sub(v[2], -1))]:animationwalk(v[3], v[4])
-					end
-				end
+				animation_each_alive_player(v[2], function(player)
+					player:animationwalk(v[3], v[4])
+				end)
 			elseif v[1] == "playeranimationstop" then
-				if v[2] == "everyone" then
-					for i = 1, players do
-						objects["player"][i]:stopanimation()
-					end
-				else
-					if objects["player"][tonumber(string.sub(v[2], -1))] then
-						objects["player"][tonumber(string.sub(v[2], -1))]:stopanimation()
-					end
-				end
+				animation_each_alive_player(v[2], function(player)
+					player:stopanimation()
+				end)
 			elseif v[1] == "disableanimation" then
 				self.enabled = false
 			elseif v[1] == "enableanimation" then
 				self.enabled = true
 			elseif v[1] == "playerjump" then
-				if v[2] == "everyone" then
-					for i = 1, players do
-						objects["player"][i]:jump(true)
-					end
-				else
-					if objects["player"][tonumber(string.sub(v[2], -1))] then
-						objects["player"][tonumber(string.sub(v[2], -1))]:jump(true)
-					end
-				end
+				animation_each_alive_player(v[2], function(player)
+					player:jump(true)
+				end)
 			elseif v[1] == "playerstopjump" then
-				if v[2] == "everyone" then
-					for i = 1, players do
-						objects["player"][i]:stopjump(true)
-					end
-				else
-					if objects["player"][tonumber(string.sub(v[2], -1))] then
-						objects["player"][tonumber(string.sub(v[2], -1))]:stopjump()
-					end
-				end
+				animation_each_alive_player(v[2], function(player)
+					player:stopjump(true)
+				end)
 			elseif v[1] == "dialogbox" then
 				createdialogbox(v[2], v[3], v[4])
 			elseif v[1] == "removedialogbox" then
@@ -675,110 +640,50 @@ function animation:update(dt)
 			elseif v[1] == "nextlevel" then
 				nextlevel()
 			elseif v[1] == "disableplayeraim" then
-				if v[2] == "everyone" then
-					for i = 1, players do
-						objects["player"][i].disableaiming = true
-					end
-				else
-					if objects["player"][tonumber(string.sub(v[2], -1))] then
-						objects["player"][tonumber(string.sub(v[2], -1))].disableaiming = true
-					end
-				end
+				animation_each_alive_player(v[2], function(player)
+					player.disableaiming = true
+				end)
 			elseif v[1] == "enableplayeraim" then
-				if v[2] == "everyone" then
-					for i = 1, players do
-						objects["player"][i].disableaiming = false
-					end
-				else
-					if objects["player"][tonumber(string.sub(v[2], -1))] then
-						objects["player"][tonumber(string.sub(v[2], -1))].disableaiming = false
-					end
-				end
+				animation_each_alive_player(v[2], function(player)
+					player.disableaiming = false
+				end)
 			
 			elseif v[1] == "closeportals" then
-				if v[2] == "everyone" then
-					for i = 1, players do
-						objects["player"][i]:removeportals()
-					end
-				else
-					if objects["player"][tonumber(string.sub(v[2], -1))] then
-						objects["player"][tonumber(string.sub(v[2], -1))]:removeportals()
-					end
-				end
+				animation_each_alive_player(v[2], function(player)
+					player:removeportals()
+				end)
 				
 			elseif v[1] == "makeplayerlook" then
 				local ang = math.fmod(math.fmod(tonumber(v[3]), 360)+360, 360)
-				
-				if v[2] == "everyone" then
-					for i = 1, players do
-						objects["player"][i].pointingangle = math.rad(ang)-math.pi/2
-					end
-				else
-					if objects["player"][tonumber(string.sub(v[2], -1))] then
-						objects["player"][tonumber(string.sub(v[2], -1))].pointingangle = math.rad(ang)-math.pi/2
-					end
-				end
+				animation_each_alive_player(v[2], function(player)
+					player.pointingangle = math.rad(ang)-math.pi/2
+				end)
 			
 			elseif v[1] == "makeplayerfireportal" then
 				if tonumber(v[3]) == 1 or tonumber(v[3]) == 2 then
-					if v[2] == "everyone" then
-						for i = 1, players do
-							local sourcex = objects["player"][i].x+6/16
-							local sourcey = objects["player"][i].y+6/16
-							local direction = objects["player"][i].pointingangle
-							
-							shootportal(i, 1, sourcex, sourcey, direction)
-						end
-					else
-						local i = tonumber(string.sub(v[2], -1))
-						
-						if objects["player"][i] then
-							local sourcex = objects["player"][i].x+6/16
-							local sourcey = objects["player"][i].y+6/16
-							local direction = objects["player"][i].pointingangle
-							
-							shootportal(i, 1, sourcex, sourcey, direction)
-						end
-					end
+					animation_each_alive_player(v[2], function(player, i)
+						local sourcex = player.x+6/16
+						local sourcey = player.y+6/16
+						local direction = player.pointingangle
+						shootportal(i, 1, sourcex, sourcey, direction)
+					end)
 				end
 				
 			elseif v[1] == "disableportalgun" then
-				if v[2] == "everyone" then
-					for i = 1, players do
-						objects["player"][i].portalgundisabled = true
-					end
-				else
-					local i = tonumber(string.sub(v[2], -1))
-					if objects["player"][i] then
-						objects["player"][i].portalgundisabled = true
-					end
-				end
+				animation_each_alive_player(v[2], function(player)
+					player.portalgundisabled = true
+				end)
 				
 			elseif v[1] == "enableportalgun" then
-				if v[2] == "everyone" then
-					for i = 1, players do
-						objects["player"][i].portalgundisabled = false
-					end
-				else
-					local i = tonumber(string.sub(v[2], -1))
-					if objects["player"][i] then
-						objects["player"][i].portalgundisabled = false
-					end
-				end
+				animation_each_alive_player(v[2], function(player)
+					player.portalgundisabled = false
+				end)
 			elseif v[1] == "launchplayer" then
 				local sx, sy = v[3]:gsub("B","-"), v[4]:gsub("B","-")
-				if v[2] == "everyone" then
-					for i = 1, players do
-						objects["player"][i].speedx = tonumber(sx) or 0
-						objects["player"][i].speedy = tonumber(sy) or 0
-					end
-				else
-					local i = tonumber(string.sub(v[2], -1))
-					if objects["player"][i] then
-						objects["player"][i].speedx = tonumber(sx) or 0
-						objects["player"][i].speedy = tonumber(sy) or 0
-					end
-				end
+				animation_each_alive_player(v[2], function(player)
+					player.speedx = tonumber(sx) or 0
+					player.speedy = tonumber(sy) or 0
+				end)
 			elseif v[1] == "autosave" then
 				-- only save if the game is being played offline
 				if not (CLIENT or SERVER or dcplaying) then
@@ -871,37 +776,18 @@ function animation:update(dt)
 			elseif v[1] == "centercamera" then
 				setcamerasetting(2)
 			elseif v[1] == "removeshoe" then
-				if v[2] == "everyone" then
-					for i = 1, players do
-						if objects["player"][i].shoe then
-							objects["player"][i].yoshi = false
-							objects["player"][i]:shoed(false)
-						end
+				animation_each_alive_player(v[2], function(player)
+					if player.shoe then
+						player.yoshi = false
+						player:shoed(false)
 					end
-				else
-					local i = tonumber(string.sub(v[2], -1))
-					if objects["player"][i] then
-						if objects["player"][i].shoe then
-							objects["player"][i].yoshi = false
-							objects["player"][i]:shoed(false)
-						end
-					end
-				end
+				end)
 			elseif v[1] == "removehelmet" then
-				if v[2] == "everyone" then
-					for i = 1, players do
-						if objects["player"][i].helmet then
-							objects["player"][i]:helmeted(false)
-						end
+				animation_each_alive_player(v[2], function(player)
+					if player.helmet then
+						player:helmeted(false)
 					end
-				else
-					local i = tonumber(string.sub(v[2], -1))
-					if objects["player"][i] then
-						if objects["player"][i].helmet then
-							objects["player"][i]:helmeted(false)
-						end
-					end
-				end
+				end)
 			elseif v[1] == "animationoutput" then
 				for name, obj in pairs(objects["animationoutput"]) do
 					if obj.id == v[2] then
@@ -925,57 +811,28 @@ function animation:update(dt)
 					end
 				end
 			elseif v[1] == "setplayersize" then
-				if v[3] == "everyone" then
-					for i = 1, players do
-						objects["player"][i]:setsize(tonumber(v[2]))
-						objects["player"][i].size = tonumber(v[2])
-						playsound(mushroomeatsound)
-					end
-				else
-					local i = tonumber(string.sub(v[3], -1))
-					if objects["player"][i] then
-						objects["player"][i]:setsize(tonumber(v[2]))
-						objects["player"][i].size = tonumber(v[2])
-						playsound(mushroomeatsound)
-					end
-				end
+				local size = tonumber(v[2])
+				animation_each_alive_player(v[3], function(player)
+					player:setsize(size)
+					player.size = size
+					playsound(mushroomeatsound)
+				end)
 			elseif v[1] == "disablejumping" then
-				if v[2] == "everyone" then
-					for i = 1, players do
-						objects["player"][i].disablejumping = true
-					end
-				else
-					local p = objects["player"][tonumber(string.sub(v[2], -1))]
-					if p then
-						p.disablejumping = true
-					end
-				end
+				animation_each_alive_player(v[2], function(player)
+					player.disablejumping = true
+				end)
 			elseif v[1] == "enablejumping" then
-				if v[2] == "everyone" then
-					for i = 1, players do
-						objects["player"][i].disablejumping = false
-					end
-				else
-					local p = objects["player"][tonumber(string.sub(v[2], -1))]
-					if p then
-						p.disablejumping = false
-					end
-				end
+				animation_each_alive_player(v[2], function(player)
+					player.disablejumping = false
+				end)
 			elseif v[1] == "changeportal" then
-				local pstart, pend = 1, players
-				if v[2] ~= "everyone" then
-					pstart, pend = tonumber(string.sub(v[2], -1)), tonumber(string.sub(v[2], -1))
-				end
-				for i = pstart, pend do
-					if objects["player"][i] then
-						local p = objects["player"][i]
-						p.portalgun = (v[3] ~= "none")
-						if p.portalgun and (not p.characterdata.noportalgun) and playertype ~= "classic" and playertype ~= "cappy" then
-							p.portals = v[3]
-							p:updateportalsavailable()
-						end
+				animation_each_alive_player(v[2], function(player)
+					player.portalgun = (v[3] ~= "none")
+					if player.portalgun and (not player.characterdata.noportalgun) and playertype ~= "classic" and playertype ~= "cappy" then
+						player.portals = v[3]
+						player:updateportalsavailable()
 					end
-				end
+				end)
 			elseif v[1] == "triggeranimation" then
 				if animationtriggerfuncs[v[2]] then
 					for i = 1, #animationtriggerfuncs[v[2]] do
@@ -985,66 +842,40 @@ function animation:update(dt)
 				end
 				
 			elseif v[1] == "addkeys" then
-				if v[3] == "everyone" then
-					for i = 1, players do
-						if objects["player"][i].key then
-							objects["player"][i].key = objects["player"][i].key + tonumber(v[2])
-						else
-							objects["player"][i].key = tonumber(v[2])
-						end
+				local amount = tonumber(v[2])
+				local count = animation_each_alive_player(v[3], function(player)
+					if player.key then
+						player.key = player.key + amount
+					else
+						player.key = amount
 					end
+				end)
+				if count > 0 then
 					playsound(keysound)
-				else
-					local i = tonumber(string.sub(v[3], -1))
-					if objects["player"][i] then
-						if objects["player"][i].key then
-							objects["player"][i].key = objects["player"][i].key + tonumber(v[2])
-						else
-							objects["player"][i].key = tonumber(v[2])
-						end
-						playsound(keysound)
-					end
 				end
 			elseif v[1] == "removekeys" then
-				if v[3] == "everyone" then
-					for i = 1, players do
-						if objects["player"][i].key then
-							objects["player"][i].key = math.max(0, objects["player"][i].key - tonumber(v[2]))
-						end
+				local amount = tonumber(v[2])
+				animation_each_alive_player(v[3], function(player)
+					if player.key then
+						player.key = math.max(0, player.key - amount)
 					end
-				else
-					local i = tonumber(string.sub(v[3], -1))
-					if objects["player"][i] then
-						if objects["player"][i].key then
-							objects["player"][i].key = math.max(0, objects["player"][i].key - tonumber(v[2]))
-						end
-					end
-				end
+				end)
 			elseif v[1] == "setplayerlight" then
-				for i = 1, players do
-					objects["player"][i].light = tonumber(v[2])
-				end
+				local light = tonumber(v[2])
+				animation_each_alive_player("everyone", function(player)
+					player.light = light
+				end)
 			elseif v[1] == "makeinvincible" then
 				local time = mariostarduration
 				if v[2] ~= "" and tonumber(v[2]) and tonumber(v[2]) > 0 then
 					time = tonumber(v[2])
 				end
-				if v[3] == "everyone" then
-					for i = 1, players do
-						if objects["player"][i].animation ~= "grow1" and objects["player"][i].animation ~= "grow2" and objects["player"][i].animation ~= "shrink" and objects["player"][i].animation ~= "modernsize" then
-							objects["player"][i]:star()
-							objects["player"][i].startimer = (mariostarduration-time)
-						end
+				animation_each_alive_player(v[3], function(player)
+					if player.animation ~= "grow1" and player.animation ~= "grow2" and player.animation ~= "shrink" and player.animation ~= "modernsize" then
+						player:star()
+						player.startimer = mariostarduration-time
 					end
-				else
-					local i = tonumber(string.sub(v[3], -1))
-					if objects["player"][i] then
-						if objects["player"][i].animation ~= "grow1" and objects["player"][i].animation ~= "grow2" and objects["player"][i].animation ~= "shrink" and objects["player"][i].animation ~= "modernsize" then
-							objects["player"][i]:star()
-							objects["player"][i].startimer = (mariostarduration-time)
-						end
-					end
-				end
+				end)
 			elseif v[1] == "changeswitchstate" then
 				if tonumber(v[2]) and tonumber(v[2]) <= 4 then
 					changeswitchstate(tonumber(v[2]), (v[3] == "on"), true)

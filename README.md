@@ -416,7 +416,7 @@ All notable releases and updates to **Legendary Edition** are documented here.
 
 #### 📦 Mappack Asset Preloading
 
-When **Skip intro** is off, the selected mappack's assets load behind the intro. The menu skips its loading overlay when those assets are ready. Background tasks now use only a small slice of each frame, removing the severe lag during asset loading.
+When **Skip intro** is off, the selected mappack's assets and character skin previews load behind the intro. The menu skips its loading overlay when the mappack assets are ready. These background tasks yield in small slices, preventing the brief freeze when the menu opens and removing the severe lag during asset loading.
 
 #### 🫧 Liquid Glass Utils Buttons
 

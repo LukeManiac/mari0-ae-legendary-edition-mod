@@ -1496,6 +1496,7 @@ local function skins_spritebounds(name)
 						top, bottom = math.min(top, y-qy), math.max(bottom, y-qy+1)
 					end
 				end
+				overlayyield()
 			end
 		end
 	end
@@ -1523,6 +1524,7 @@ end
 function optionsskins_preload()
 	for _, name in ipairs(characters.list) do
 		skins_characterready(name)
+		overlayyield()
 	end
 end
 

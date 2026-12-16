@@ -1785,12 +1785,22 @@ local function editor_draw_dropdown_overlays()
 		end
 	end
 	if animationguilines then
-		for _, line in pairs(animationguilines) do
-			for _, action in pairs(line) do
-				for _, item in pairs(action.elements) do
+		for _, group in pairs(animationguilines) do
+			for _, line in pairs(group) do
+				for _, item in pairs(line.elements) do
 					local element = item.gui
 					if element and element.active and element.type == "dropdown" and element:getlistprogress() > 0 then
 						element:draw()
+					end
+				end
+				if line.closingdropdowns then
+					for i = #line.closingdropdowns, 1, -1 do
+						local element = line.closingdropdowns[i]
+						if element.active and element:getlistprogress() > 0 then
+							element:draw()
+						else
+							table.remove(line.closingdropdowns, i)
+						end
 					end
 				end
 			end
