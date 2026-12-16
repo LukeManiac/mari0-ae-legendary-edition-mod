@@ -1350,6 +1350,22 @@ function love.draw(donotupdate, snapshotting)
 	
 end
 
+local memoryunits = {"B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"}
+
+local function formatmemoryvalue(kilobytes)
+	local value = kilobytes * 1024
+	local unitindex = 1
+	while value >= 1024 and unitindex < #memoryunits do
+		value = value / 1024
+		unitindex = unitindex + 1
+	end
+
+	local integerdigits = #tostring(math.floor(value))
+	local decimalplaces = math.max(0, 4 - integerdigits)
+	local formatted = string.format("%." .. decimalplaces .. "f", round(value, decimalplaces)):gsub("(%..-)0+$", "%1"):gsub("%.$", "")
+	return formatted .. " " .. memoryunits[unitindex]
+end
+
 local function drawstatusoverlays()
 	--FPS: slides in from the top-left corner
 	local fps_p = overlayanim_progress(overlayanim.fps)
@@ -1387,7 +1403,7 @@ local function drawstatusoverlays()
 	--Memory: stacks below FPS when both are visible
 	local memory_p = overlayanim_progress(overlayanim.memory)
 	if overlayanim.memory.timer > 0 then
-		local memorytext = "Memory: " .. round(collectgarbage("count")) .. " KB"
+		local memorytext = "Memory: " .. formatmemoryvalue(collectgarbage("count"))
 		local mx = lerp(-48, 4, memory_p)
 		local my = lerp(-24, 5 + 10*fps_p, memory_p)
 		love.graphics.setColor(255, 255, 255, 255 * memory_p)
