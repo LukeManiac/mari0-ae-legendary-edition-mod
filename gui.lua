@@ -1531,7 +1531,7 @@ function guielement:click(x, y, button)
 					if android then
 						love.keyboard.setTextInput(true, self.x*scale, self.y*scale, (3+self.width*8+2)*scale, (1+self.height*10+2)*scale) --[DROID]
 					end
-					love.keyboard.setKeyRepeat(true)
+					love.keyboard.setKeyRepeat(false)
 				else
 					if self.inputting then
 						love.keyboard.setKeyRepeat(false)
@@ -1695,7 +1695,38 @@ local function input_editkey(self, key)
 	return true
 end
 
-function guielement:keypress(key,textinput)
+local gui_inputrepeat
+
+local function gui_inputrepeat_cancel(element)
+	if gui_inputrepeat and (not element or gui_inputrepeat.element == element) then
+		gui_inputrepeat = nil
+	end
+end
+
+local function gui_inputrepeatable(self, key, textinput)
+	if textinput then
+		return false
+	end
+	if self.type == "scrollbar" then
+		return self.inputting and not self.highlighting
+			and (key == "backspace" or tonumber(key) ~= nil or key == "-" or key == ".")
+	end
+	if self.type ~= "input" then
+		return false
+	end
+	if key == "left" or key == "right" or key == "backspace" or key == "delete" or key == "home" or key == "end" then
+		return true
+	end
+	if (key == "up" or key == "down") and self.height > 1 then
+		return true
+	end
+	if self.ctrl or type(key) ~= "string" or #key ~= 1 then
+		return false
+	end
+	return true
+end
+
+local function guielement_keypress(self, key, textinput)
 	if self.active then
 		if self.type == "dropdown" then
 			--an open dropdown takes the up/down/enter keys: up and down move the highlighted option, enter sets it
@@ -2053,6 +2084,71 @@ function guielement:keypress(key,textinput)
 				return true
 			end
 		end
+	end
+end
+
+function guielement:keypress(key, textinput)
+	local repeatable = self.inputting and gui_inputrepeatable(self, key, textinput)
+	local handled = guielement_keypress(self, key, textinput)
+	if repeatable and handled and self.inputting then
+		gui_inputrepeat = {
+			element = self,
+			key = key,
+			held = 0,
+			repeatelapsed = 0,
+			repeated = false
+		}
+	else
+		gui_inputrepeat_cancel(self)
+	end
+	return handled
+end
+
+function guielement_keyrepeat_update(dt)
+	local active = gui_inputrepeat
+	if not active then
+		return
+	end
+	if not active.element.inputting then
+		gui_inputrepeat = nil
+		return
+	end
+	local isdown
+	if active.key == " " then
+		isdown = love.keyboard.isDown("space")
+	else
+		isdown = love.keyboard.isDown(active.key)
+	end
+	if not isdown then
+		gui_inputrepeat = nil
+		return
+	end
+
+	local untilrepeat = math.max(0, sliderkey_holdtime - active.held)
+	if dt < untilrepeat then
+		active.held = active.held + dt
+		return
+	end
+
+	active.held = sliderkey_holdtime
+	if not active.repeated then
+		guielement_keypress(active.element, active.key)
+		active.repeated = true
+	end
+	active.repeatelapsed = active.repeatelapsed + dt - untilrepeat
+	while active.repeatelapsed >= sliderkey_repeat_interval do
+		active.repeatelapsed = active.repeatelapsed - sliderkey_repeat_interval
+		if not active.element.inputting then
+			gui_inputrepeat = nil
+			return
+		end
+		guielement_keypress(active.element, active.key)
+	end
+end
+
+function guielement_keyrepeat_keyreleased(key)
+	if gui_inputrepeat and gui_inputrepeat.key == key then
+		gui_inputrepeat = nil
 	end
 end
 
@@ -2710,13 +2806,14 @@ function guielement:starttyping()
 	self.cursorblink = true
 	self.timer = 0
 	typingintextinput = true
-	love.keyboard.setKeyRepeat(true)
+	love.keyboard.setKeyRepeat(false)
 end
 
 function guielement:stoptyping()
 	self.inputting = false
 	typingintextinput = false
 	love.keyboard.setKeyRepeat(false)
+	gui_inputrepeat_cancel(self)
 end
 
 --the number a slider stands for at a position (0-1), or nil if it can't tell

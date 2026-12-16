@@ -1545,11 +1545,35 @@ local function skins_editcolor()
 	return colors and colors[colorsetedit]
 end
 
+local skins_character_preview
+
+local function skins_copylook(pn)
+	local colors, hats = {}, {}
+	for index, color in ipairs(mariocolors[pn] or {}) do
+		colors[index] = {color[1], color[2], color[3]}
+	end
+	for index, hat in pairs(mariohats[pn] or {}) do
+		hats[index] = hat
+	end
+	return colors, hats
+end
+
 --what a character looks like for the player being edited: the colours and hats it has now if it is theirs,
 --else the ones picking it would give it (setcustomplayer)
-local function skins_previewlook(name)
+local function skins_previewlook(name, header)
 	local pn = skinningplayer
 	local v = characters.data[name]
+	if header and skins_character_preview then
+		local dropdown = guielements and guielements["skin_character"]
+		local animation = dropdown and dropdown.headeranim
+		if animation and dropdown.entries[animation.from] == skins_character_preview.name then
+			if name == skins_character_preview.name then
+				return skins_character_preview.colors, skins_character_preview.hats
+			end
+		else
+			skins_character_preview = nil
+		end
+	end
 	if name == mariocharacter[pn] then
 		return mariocolors[pn] or {}, mariohats[pn] or {}
 	end
@@ -1764,7 +1788,7 @@ local function skins_drawcharacterentry(self, i, x, y, w, h, highlighted, header
 	--the sprite stands just above the name, in the middle; a tall sprite or hat is cut at the box
 	local feety = y+h-9
 	if skins_characterready(name) then
-		local colors, hats = skins_previewlook(name)
+		local colors, hats = skins_previewlook(name, header)
 		local px, py = skins_placecharacter(name, x, w, feety, 1)
 		skins_clip(x, y, w, feety-y, function()
 			skins_drawcharacter(name, colors, hats, px, py, 1, true)
@@ -1951,18 +1975,23 @@ function optionsskins_setcharacter(i)
 	if not characters.list[i] then
 		return
 	end
-	if characters.list[i] ~= mariocharacter[skinningplayer] then
-		local colors, hats = {}, {}
-		for index, color in ipairs(mariocolors[skinningplayer] or {}) do
-			colors[index] = {color[1], color[2], color[3]}
-		end
-		for index, hat in pairs(mariohats[skinningplayer] or {}) do
-			hats[index] = hat
+	local currentcharacter = mariocharacter[skinningplayer]
+	if characters.list[i] ~= currentcharacter then
+		local dropdown = guielements and guielements["skin_character"]
+		local pickedwithmouse = dropdown and dropdown.mousepicked
+			and love.timer.getTime() - dropdown.mousepicked < 0.5
+		if pickedwithmouse then
+			skins_character_preview = nil
+		elseif dropdown and (dropdown.headeranim or not skins_character_preview) and currentcharacter then
+			local colors, hats = skins_copylook(skinningplayer)
+			skins_character_preview = {
+				name = currentcharacter,
+				colors = colors,
+				hats = hats
+			}
 		end
 		colorsetedit = 1
-		setcustomplayer(characters.list[i], skinningplayer, "initial")
-		mariocolors[skinningplayer] = colors
-		mariohats[skinningplayer] = hats
+		setcustomplayer(characters.list[i], skinningplayer)
 		saveconfig()
 	end
 	characteri = characters.data[mariocharacter[skinningplayer]].i

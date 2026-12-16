@@ -440,9 +440,10 @@ The FPS, memory, draw calls, battery and time overlays now draw above loading ov
 
 #### 🎨 Skins and Sliders
 
-* Switching characters in the skins menu no longer briefly resets colourable and hat customisation.
-* Arrow-key sliders change by one step on a press. Holding a direction waits 0.5 seconds, then repeats every 1/30 second; holding both directions makes no change. This applies to colourables and other arrow-adjustable sliders.
+* The skins dropdown keeps the outgoing character's preview intact until its selection animation finishes. Changing character still resets colourables and hats to that character's defaults; changing again mid-animation starts the preview from the newly selected character.
+* Arrow-key sliders change by one step on a press. Holding a direction waits 0.5 seconds, then repeats every 1/30 second; holding both directions makes no change. This applies to colourables and other arrow-adjustable sliders. GUI text and numeric inputs use the same timing for held characters, backspace and cursor movement.
 * Skin sliders no longer start dragging when you click the track away from the handle.
+* Saved hats are cleared on startup when the selected character can't wear hats.
 
 #### 🛠️ Utils Menu
 

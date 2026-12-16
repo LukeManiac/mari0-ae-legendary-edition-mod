@@ -1187,10 +1187,19 @@ function love.load()
 		delete_mappack(v)
 	end]]
 
+	local hatschanged = false
 	for i = 1, #mariocharacter do
 		if mariocharacter[i] then
 			setcustomplayer(mariocharacter[i], i, "initial")
+			local character = characters.data[mariocharacter[i]]
+			if character and not character.hats and (not mariohats[i] or #mariohats[i] > 0) then
+				mariohats[i] = {}
+				hatschanged = true
+			end
 		end
+	end
+	if hatschanged then
+		saveconfig()
 	end
 
 	--mouse cursors
@@ -1223,6 +1232,7 @@ function love.update(dt)
 		music:update()
 	end
 	dt = math.min(0.01666667, dt)
+	guielement_keyrepeat_update(dt)
 
 	--axes and hats bound to button controls press and release them like buttons
 	joystickvirtualbuttons_update()
@@ -2617,6 +2627,7 @@ end
 
 function love.keyreleased(key, unicode)
 	if key == "space" then key = " " end
+	guielement_keyrepeat_keyreleased(key)
 	if gamestate == "menu" or gamestate == "options" then
 		menu_keyreleased(key, unicode)
 	elseif gamestate == "game" then
