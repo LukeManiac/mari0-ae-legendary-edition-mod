@@ -181,8 +181,6 @@ hardloadhttps()
 
 local debugconsole = false --debug
 if debugconsole then debuginputon = true; debuginput = "print()"; print("DEBUG ON") end
-local debugGraph,fpsGraph,memGraph,msperfGraph,drawGraph
-local debugGraphs = false
 
 VERSION = 13.2001
 VERSIONSTRING = "13.2 (10/13/24)"
@@ -226,10 +224,12 @@ function writenumberedfile(dir, limit, content)
 	love.filesystem.write(dir .. "/" .. (count + 1) .. ".txt", content or "")
 end
 
---HUD overlay show/hide animation (FPS, battery, time)
+--HUD overlay show/hide animation
 OVERLAY_ANIM_DURATION = 0.25
 overlayanim = {
 	fps = {timer = 0, curve = "quad", want = false},
+	memory = {timer = 0, curve = "quad", want = false},
+	drawcalls = {timer = 0, curve = "quad", want = false},
 	battery = {timer = 0, curve = "quad", want = false},
 	time = {timer = 0, curve = "quad", want = false},
 	coords = {timer = 0, curve = "quad", want = false},
@@ -238,6 +238,8 @@ overlayanim = {
 local function overlayanim_update(dt)
 	local pairs_list = {
 		{overlayanim.fps, ShowFPS},
+		{overlayanim.memory, ShowMemory},
+		{overlayanim.drawcalls, ShowDrawCalls},
 		{overlayanim.battery, ShowBattery},
 		{overlayanim.time, ShowTime},
 		{overlayanim.coords, ShowPlayerCoords},
@@ -1203,15 +1205,6 @@ function love.load()
 		androidLoad()
 	end
 
-	--debug graphs
-	if debugGraphs then
-		debugGraph = require "libs.debugGraph"
-		fpsGraph = debugGraph:new('fps', 0, 0)
-		memGraph = debugGraph:new('mem', 0, 30)
-		msperfGraph = debugGraph:new('custom', 0, 60)
-		drawGraph = debugGraph:new('custom', 0, 90)
-	end
-
 	--Set Language
 	if CurrentLanguage and CurrentLanguage ~= "english" then
 		set_language(CurrentLanguage)
@@ -1289,14 +1282,6 @@ function love.update(dt)
 		v:update(dt)
 	end
 
-	if debugGraphs then
-		--Update the graphs
-		fpsGraph:update(dt)
-		memGraph:update(dt)
-		msperfGraph:update(dt, msperfGraph.fps)
-		drawGraph:update(dt, drawGraph.drawcalls)
-	end
-
 	if android then
 		androidUpdate(dt)
 	end
@@ -1363,20 +1348,6 @@ function love.draw(donotupdate, snapshotting)
 		lovedraw(donotupdate, snapshotting)
 	end
 	
-	if debugGraphs and not snapshotting then
-		--Draw graphs
-		love.graphics.setColor(255,255,255)
-		local stats = love.graphics.getStats()
-		love.graphics.setLineWidth(2)
-		msperfGraph.label = "Frame time: " .. (love.timer.getFPS() > 0 and round(1000 / love.timer.getFPS()) or math.huge) .. "ms"
-		msperfGraph.fps = stats.fps
-		drawGraph.label = "Drawcalls: " .. stats.drawcalls
-		drawGraph.drawcalls = stats.drawcalls
-		fpsGraph:draw()
-		memGraph:draw()
-		msperfGraph:draw()
-		drawGraph:draw()
-	end
 end
 
 local function drawstatusoverlays()
@@ -1385,6 +1356,12 @@ local function drawstatusoverlays()
 	if overlayanim.fps.timer > 0 then
 		FPS = love.timer.getFPS()
 		GAMETIMER = love.timer.getTime()
+		local frameinterval
+		if FPS == 0 then
+			frameinterval = "INF"
+		else
+			frameinterval = tostring(1/FPS)
+		end
 		local r, g, b
 		if FPS < 0 then
 			r, g, b = 255, 0, 0
@@ -1404,7 +1381,27 @@ local function drawstatusoverlays()
 		love.graphics.setColor(r, g, b, 255 * fps_p)
 		local fx = lerp(-36, 4, fps_p)
 		local fy = lerp(-14, 5, fps_p)
-		properprintFbackground("FPS: " .. FPS, fx*scale, fy*scale)
+		properprintFbackground("FPS: " .. FPS .. " (" .. frameinterval .. " ms)", fx*scale, fy*scale)
+	end
+
+	--Memory: stacks below FPS when both are visible
+	local memory_p = overlayanim_progress(overlayanim.memory)
+	if overlayanim.memory.timer > 0 then
+		local memorytext = "Memory: " .. round(collectgarbage("count")) .. " KB"
+		local mx = lerp(-48, 4, memory_p)
+		local my = lerp(-24, 5 + 10*fps_p, memory_p)
+		love.graphics.setColor(255, 255, 255, 255 * memory_p)
+		properprintFbackground(memorytext, mx*scale, my*scale)
+	end
+
+	--Draw calls: stacks below memory and FPS when they're visible
+	local drawcalls_p = overlayanim_progress(overlayanim.drawcalls)
+	if overlayanim.drawcalls.timer > 0 then
+		local drawcallstext = "Draw calls: " .. love.graphics.getStats().drawcalls
+		local dx = lerp(-64, 4, drawcalls_p)
+		local dy = lerp(-34, 5 + 10*fps_p + 10*memory_p, drawcalls_p)
+		love.graphics.setColor(255, 255, 255, 255 * drawcalls_p)
+		properprintFbackground(drawcallstext, dx*scale, dy*scale)
 	end
 
 	--Battery: slides in from the bottom-left corner
@@ -3797,8 +3794,8 @@ function logdump()
     end
 end
 
---reads a nitpicks.json: returns its table with every key also in lowercase (the key stays as it was too,
---for debugGraphs), or nil when the file isn't there or isn't a JSON object
+--reads a nitpicks.json: returns its table with every key also in lowercase, or nil when the file isn't there or isn't
+--a JSON object
 function readnitpicksfile(path)
 	if not love.filesystem.getInfo(path) then
 		return nil
@@ -3824,7 +3821,7 @@ localnitpicks = nil --that mappack's nitpicks (only the ones it has), for access
 
 --localpath: a mappack's nitpicks.json. Its nitpicks are put over the global ones, and the nitpicks it doesn't have
 --keep their global values. Without localpath (or if that file isn't there), only the global nitpicks.json is used.
---Settings that only make sense once, when the game starts (console, android, dpifix, letterbox, debugGraphs),
+--Settings that only make sense once, when the game starts (console, android, dpifix, letterbox),
 --are only read from the global file at startup.
 function loadnitpicks(localpath)
 	--shit i don't want to add
@@ -3892,6 +3889,8 @@ function loadnitpicks(localpath)
 	ShowTime = t.showtime
 	ShowBattery = t.showbattery
 	ShowFPS = t.showfps
+	ShowMemory = t.showmemory
+	ShowDrawCalls = t.showdrawcalls
 	InfiniteLivesMultiplayer = t.infinitelivesmultiplayer
 	SlowBackgrounds = t.slowbackgrounds
 	NoMusic = t.nomusic
@@ -3916,9 +3915,6 @@ function loadnitpicks(localpath)
 			android = t.androidversion
 			androidtest = true
 			changescale(scale, fullscreen)
-		end
-		if t.debuggraphs then
-			debugGraphs = t.debuggraphs
 		end
 		if t.console then
 			LoveConsole = true

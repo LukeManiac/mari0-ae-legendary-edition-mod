@@ -326,7 +326,7 @@ The first release of **Legendary Edition**, a community-made expansion and modif
 
 # Nitpicks
 
-Set nitpicks in `alesans_entities/nitpicks.json`. Some of them are also settings in the accessibility menu (see **Accessibility** under v1.4.0): there, the nitpick is only where the setting starts. Most are boolean options: use `true` to enable them. Settings assigned directly from the JSON keep their supplied value; an omitted setting is `nil`. `letterbox` is applied whenever its key exists, including when set to `false`. `dpifix` accepts `true` (use a scale factor of 2) or a number (use that scale factor). `androidversion` is copied into the Android setting when truthy. `persistenteditortools` is enabled by default when the file exists, and only the explicit value `false` disables it. The key `debugGraphs` uses that exact capitalisation.
+Set nitpicks in `alesans_entities/nitpicks.json`. Some of them are also settings in the accessibility menu (see **Accessibility** under v1.4.0): there, the nitpick is only where the setting starts. Most are boolean options: use `true` to enable them. Settings assigned directly from the JSON keep their supplied value; an omitted setting is `nil`. `letterbox` is applied whenever its key exists, including when set to `false`. `dpifix` accepts `true` (use a scale factor of 2) or a number (use that scale factor). `androidversion` is copied into the Android setting when truthy. `persistenteditortools` is enabled by default when the file exists, and only the explicit value `false` disables it.
 
 A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its nitpicks replace the global ones while that mappack is played or edited, and every nitpick it doesn't list keeps its global value (see **Local Nitpick Loading** under v1.4.0).
 
@@ -350,6 +350,8 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 - `showtime`: Displays the device's current local time.
 - `showbattery`: Displays battery status and charge, when available.
 - `showfps`: Displays the FPS counter.
+- `showmemory`: Displays Lua memory use in KB.
+- `showdrawcalls`: Displays the current number of graphics draw calls.
 - `infinitelivesmultiplayer`: Gives infinite lives in local multiplayer when there is more than one player.
 - `slowbackgrounds`: Draws custom backgrounds as repeated tiles instead of using the static-background optimisation.
 - `nomusic`: Disables music.
@@ -362,7 +364,6 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 - `pcversion`: Disables Android mode and enables Android-safe settings.
 - `hideandroidbuttons`: Hides the Android on-screen buttons.
 - `androidversion`: When truthy, set the Android mode value to the supplied value, enable Android testing mode, and update the display scale.
-- `debugGraphs`: When truthy, set the debug-graph value to the supplied value and display the FPS, memory, performance, and draw graphs.
 - `console`: Opens the LÖVE console.
 - `noexitconfirmation`: Skips the editor's exit confirmation.
 - `persistenteditortools`: Enabled by default when the nitpicks file exists; set to `false` to stop carrying editor tool settings between editor actions.
@@ -427,7 +428,11 @@ Loading screens now show one of over 100 useful gameplay, controls, editor and n
 
 #### 📊 Status Overlays During Loading
 
-The FPS, battery and time overlays, along with debug graphs, now draw above loading overlays instead of appearing faded or frozen in the loading background.
+The FPS, memory, draw calls, battery and time overlays now draw above loading overlays instead of appearing faded or frozen in the loading background. The memory and draw-call overlays animate into position, stacked below FPS when the other overlays are visible. The FPS readout includes its reciprocal frame interval in milliseconds, for example `FPS: 50 (0.02 ms)`; it shows `INF` when FPS is zero.
+
+### ❌ Removals
+
+The `debugGraphs` nitpick and its graph library have been removed, along with the FPS, memory, frame-time and draw-call graphs. FPS, memory and draw calls are now available as independent overlays.
 
 ## v1.8.0
 
@@ -2039,7 +2044,7 @@ Mappacks can now have their own nitpicks. Put a `nitpicks.json` in the mappack's
 * Going back to the menu, the daily challenge and the minigames always use the global nitpicks.
 * Nitpicks that are also accessibility settings (smooth camera, infinite lives, the physics and camera ones) follow the mappack's file when it lists them, and the player's setting otherwise. The settings themselves aren't changed or saved, so they come back once you leave the mappack.
 * Taking `noportalgun` or `mariomakergravity` out goes back to the portal gun and the normal fall speed.
-* A few nitpicks only work at startup, so they're only read from the global file: `console`, `androidversion`, `pcversion`, `hideandroidbuttons`, `dpifix`, `letterbox` and `debugGraphs`.
+* A few nitpicks only work at startup, so they're only read from the global file: `console`, `androidversion`, `pcversion`, `hideandroidbuttons`, `dpifix` and `letterbox`.
 * A broken mappack `nitpicks.json` counts as missing, instead of crashing.
 
 For anyone working with the nitpicks code:
