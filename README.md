@@ -447,7 +447,6 @@ The **Shaders Don't Affect Transitions** accessibility setting changes the warp 
 * Players wearing a shoe, stiletto, Lakitu cloud or Dry Bones shell no longer automatically climb vines.
 * Animation actions that change player attributes now skip dead players and are discarded, not queued for when they respawn.
 * The animation editor's dropdown now animates closed after you choose an option.
-* Liquid glass panels in the editor now show their backdrop correctly during menu animations instead of appearing black.
 
 #### 🎨 Skins and Sliders
 
@@ -460,6 +459,11 @@ The **Shaders Don't Affect Transitions** accessibility setting changes the warp 
 
 * Opening a utility resets its unsaved form state, while saved projects and generated files remain untouched.
 * Opening the Utils menu selects its first button.
+
+#### 🪟 Editor and Loading
+
+* Liquid glass panels stay transparent while the editor menu zooms in and out, instead of appearing as black areas.
+* Mappack asset loading yields in shorter slices, keeping loading screens responsive instead of causing severe frame drops.
 
 ### ❌ Removals
 
