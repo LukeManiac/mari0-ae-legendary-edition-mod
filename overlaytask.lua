@@ -112,12 +112,11 @@ function overlay_drawnanimatedtext(text)
 	return overlay_animatedtext(text, drawnoverlay.start)
 end
 
---takes the picture that's shown while the work runs: the frame as it is now, dimmed like the overlay, without its text
+--takes the picture that's shown while the work runs: the frame as it is now, without the status overlays, the
+--dimming or the text (overlaytask_draw puts the status overlays, the dimming and the text over it)
 function overlaytask_snapshot(donotupdate)
 	overlaysnapshot = nil
-	overlaytext = "" --dims the screen, no text
 	love.draw(donotupdate, true)
-	overlaytext = nil
 	if (resizable or android) and canvas then
 		--love.draw drew the frame into the game's canvas first: keep a copy of it
 		local w, h = canvas:getDimensions()
@@ -144,7 +143,9 @@ function overlaytask_snapshot(donotupdate)
 end
 
 --drawn by lovedraw in place of the game while the work runs. Returns true if it drew
-function overlaytask_draw()
+--drawunder (optional) is run after the frozen picture and before the dimming and the text, so what it draws (the status
+--overlays) is under the overlay but over everything else
+function overlaytask_draw(drawunder)
 	if not overlayfrozen then
 		return false
 	end
@@ -160,6 +161,17 @@ function overlaytask_draw()
 		local ww, wh = getproperwindowsize()
 		love.graphics.rectangle("fill", 0, 0, ww, wh)
 	end
+	love.graphics.pop()
+	if drawunder then
+		drawunder()
+	end
+	love.graphics.push("all")
+	love.graphics.origin()
+	love.graphics.setScissor()
+	love.graphics.setShader()
+	love.graphics.setColor(0, 0, 0, 127)
+	local dimw, dimh = getproperwindowsize()
+	love.graphics.rectangle("fill", 0, 0, dimw, dimh)
 	love.graphics.setColor(255, 255, 255, 255)
 	centerprintscreen(overlay_animatedtext(overlayfrozen.text, overlayfrozen.start))
 	love.graphics.pop()

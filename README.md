@@ -56,7 +56,6 @@ The project covers a broad range of Mari0 AE systems, including:
 
 # What's New?
 
-* 📊 The FPS, memory, draw calls, battery and time overlays are now drawn before warp fades, so the fade covers them instead of the overlays sitting on top (see **Status Overlays During Loading** under v1.9.0)
 * 🧭 The options menu's tab dropdown is now a row of icon buttons for **controls**, **skins**, **misc.**, **cheats** and **accessibility**, so any tab is one click away (see **Icon Tabs** under v1.8.0)
 * 🛠️ The level editor's tabs and subtabs are icon buttons too (see **Icon Tabs in the Editor** under v1.8.0)
 * 💧 Tab names and accessibility descriptions now pop up like drops of liquid glass, on real springs (see **Liquid Jelly Tooltips** under v1.8.0)
@@ -383,7 +382,7 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 - `smwwaterphysics`: Uses Super Mario World-style swimming. Holding Down while swimming halves the strength of each swim stroke, and holding Up increases it by 50%. Frog Mario is unaffected.
 - `nologdumping`: You can guess what this does.
 - `skipintro`: Skips the intro completely and loads the main menu straight away.
-- `fadeavoidantshaders`: Draws warp fades and vignettes after the active shaders, so the shaders don't affect transitions. The status overlays (FPS, memory, draw calls, battery and time) are drawn before the fade either way.
+- `fadeavoidantshaders`: Draws warp fades and vignettes after the active shaders, so the shaders don't affect transitions.
 - `consistentvinespeed`: Moving down vines are now in the same speed as moving up vines.
 - `orderedmovementtypes`: Boo Baffler Bash goes through its movement types in order, starting with Shy and looping, without Super Random.
 - `invinciblesnake`: The snake in Snake Slither Scramble can't crash, without looking invincible.
@@ -425,15 +424,27 @@ The **Utils** menu now uses the same liquid glass buttons as the main menu.
 
 #### 📊 Status Overlays During Loading
 
-The FPS, memory, draw calls, battery and time overlays now draw above loading overlays instead of appearing faded or frozen in the loading background. The memory and draw-call overlays animate into position, stacked below FPS when the other overlays are visible. Memory scales from B through KB, MB, GB, TB and larger units, showing up to four significant digits with trailing decimal zeroes removed. Press **LCtrl+F11** to toggle memory and **LShift+F11** to toggle draw calls. Press **F11** with no modifier keys held to toggle FPS. The FPS readout includes its frame interval in milliseconds, rounded to the nearest whole millisecond, for example `FPS: 50 (20 ms)`; it shows `INF` when FPS is zero. FPS, memory and draw calls now sit at the bottom-left, while battery and time sit at the bottom-right. Main-menu author credits are centred on the game width.
+The FPS, memory, draw calls, battery and time overlays render above everything except the overlay fade (the loading overlay's dimming and its loading text), so they stay visible over warp fades, vignettes and the rest of the screen (see **Warp Fades and Loading** below). The memory and draw-call overlays animate into position, stacked below FPS when the other overlays are visible. Memory scales from B through KB, MB, GB, TB and larger units, showing up to four significant digits with trailing decimal zeroes removed. Press **LCtrl+F11** to toggle memory and **LShift+F11** to toggle draw calls. Press **F11** with no modifier keys held to toggle FPS. The FPS readout includes its frame interval in milliseconds, rounded to the nearest whole millisecond, for example `FPS: 50 (20 ms)`; it shows `INF` when FPS is zero. FPS, memory and draw calls now sit at the bottom-left, while battery and time sit at the bottom-right. Main-menu author credits are centred on the game width.
 
-The overlays are drawn before the warp fade and vignette, so a warp transition fades them to black along with the rest of the screen. They no longer sit on top of it. With **Shaders Don't Affect Transitions** on, they're drawn before the shaders and the transition, so the shaders still apply to them but the fade covers them.
+#### 🌑 Warp Fades and Loading
+
+The FPS, memory, draw calls, battery and time overlays are drawn after warp fades and vignettes, so the fade no longer covers them. Before, they were drawn before the fade, so they went black with everything else. Only the overlay fade (the loading overlay's dimming and text) is drawn above them.
+
+* **Above the fade:** this goes for the fade to black, the fade back in and the vignette, whether the fade is a pipe, a door, a warp or the one before a loading overlay. With **Shaders Don't Affect Transitions** on, the warp fade is drawn after the shaders, so the overlays are drawn after it too, and the shaders don't affect them while a fade is on screen.
+* **Under the overlay fade:** while background work runs (see **Background Loading** under v1.4.0), the overlays are drawn over the frozen picture, then the loading overlay's dimming and text are drawn over them. They look dimmed like the rest of the screen, and the loading text is always readable.
+* **Frozen while loading:** while background work runs, the overlays stop updating. Their text, colours and slide positions stay as they were on the last frame drawn before the work started, so the FPS number doesn't jitter under the loading text and the memory and draw call readings don't jump. They update again as soon as the work is done.
+* **After a warp fade:** when the loading overlay follows a fade to black, the overlays are drawn over that black, under the loading overlay's dimming and text, like with any other loading overlay.
+
+For anyone working with the overlay code:
+
+* `warptransition_active()` in `game.lua` says whether a warp fade, fade in or vignette is on screen. `lovedraw` in `main.lua` only needs it with `fadeavoidantshaders`: the warp fade is drawn after the shaders then, so the status overlays wait until after it, unless the loading overlay is being drawn, which has to stay above them. Without `fadeavoidantshaders`, `lovedraw` draws the status overlays after everything else, right before the loading overlay and the shaders.
+* `statusvalue(key, compute)` in `main.lua` gives a status overlay's text and colours: it runs `compute` every frame, but returns the last result while `overlaytask` is running. A new overlay that works out its text every frame should go through it to freeze the same way.
+* `overlaytask_snapshot` takes the frozen picture without the status overlays or the dimming. `overlaytask_draw(drawunder)` draws it, runs `drawunder` (`lovedraw` passes `drawstatusoverlays`), then draws the dimming and the loading text over it.
+* `overlayfrozen.warpfaded` is gone.
 
 #### 🧩 Shaders and Warp Transitions
 
 The **Shaders Don't Affect Transitions** accessibility setting changes the warp fade and vignette render order. When enabled, the warp transition draws after the active shaders. When disabled, shaders draw after the warp transition. The same behaviour is available as the `fadeavoidantshaders` nitpick.
-
-The FPS, memory, draw calls, battery and time overlays are drawn before the warp transition in both orders, so the fade always covers them.
 
 #### 🧢 Hat Assets
 
@@ -462,6 +473,7 @@ The FPS, memory, draw calls, battery and time overlays are drawn before the warp
 #### 🪟 Editor and Loading
 
 * Liquid glass panels stay transparent while the editor menu zooms in and out, instead of appearing as black areas.
+* The editor menu, minimap and map resize popups are put on the screen premultiplied while they zoom and fade, like the other editor popups. Before, the translucent parts of liquid glass (its edges, shine and shadow) were faded twice and looked dark or patchy until the animation finished.
 
 ### ❌ Removals
 
@@ -1951,7 +1963,7 @@ Everything that shows a loading overlay (loading a level, the Course Maker, a ma
 * The work gives the frame back inside the long loops: map tiles, custom enemies, animations, custom tiles and sprites, animated tiles, sounds, music, the editor's map list and previews, and **refresh data**.
 * The fade to black before an overlay plays frame by frame too, instead of in a loop of its own.
 * Meanwhile, the screen shows a picture of the frame taken when the overlay appeared, dimmed, with the overlay's text on top. The half-loaded game is never drawn.
-* The overlays drawn over the game aren't frozen with it: notices, the FPS, battery and time overlays and the debug graphs keep updating and are drawn live on top, and they're left out of the frozen picture so they never show twice. F7, F8, F9 and F11 still switch them on and off while loading, with their usual slide.
+* The overlays drawn over the game aren't frozen with it: notices, the FPS, battery and time overlays and the debug graphs keep updating and are drawn live on top, and they're left out of the frozen picture so they never show twice. F7, F8, F9 and F11 still switch them on and off while loading, with their usual slide. (Since v1.9.0, the FPS, memory, draw calls, battery and time overlays freeze while the work runs, and are drawn under the loading overlay's dimming and text: see **Warp Fades and Loading** under v1.9.0.)
 * `drawhudstats()` draws the FPS, battery and time overlays and `hudoverlays_update(dt)` keeps notices, those overlays and the debug graphs going. `hudoverlays_keypressed(key)` handles their keys.
 * Overlays ending in "..." now animate their dots: "", ".", "..", "...", then back to "", one step every 0.5 seconds (`OVERLAYTASK_DOTTIME`). The animation always starts from "". Only the dots that are showing are part of the text, so it's centred as it is at every step. This also covers the mappack menu's download overlay.
 * The overlay's text is now in the middle of the screen. It used to be centred in a box worked out from the game's size and scale, which is off-centre whenever the window is bigger than that (fullscreen without the resizable scale). `centerprintscreen` now measures what it's drawn on (`getproperwindowsize`), and the overlay dims all of it.

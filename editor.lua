@@ -4007,8 +4007,14 @@ function editor_draw()
 		editor_draw_cursor_preview((1 - progress) * cursorAlpha)
 		
 		local zoom = motion_zoom(1.1 - 0.1 * progress)
-		love.graphics.setColor(255, 255, 255, 255 * progress)
+		--the canvas already holds blended colours (the glass is drawn on it with alpha), so it's put on the screen
+		--premultiplied, faded by scaling every channel, like the other popups
+		local fade = math.floor(255 * progress + 0.5)
+		love.graphics.push("all")
+		love.graphics.setBlendMode("alpha", "premultiplied")
+		love.graphics.setColor(fade, fade, fade, fade)
 		love.graphics.draw(editorMenuCanvas, canvasWidth/2, canvasHeight/2, 0, zoom, zoom, canvasWidth/2, canvasHeight/2)
+		love.graphics.pop()
 		love.graphics.setColor(255, 255, 255, 255)
 
 		if animationDone then
@@ -4056,8 +4062,14 @@ function editor_draw()
 		love.graphics.pop()
 
 		local zoom = motion_zoom(1.1 - 0.1 * minimapProgress)
-		love.graphics.setColor(255, 255, 255, 255 * minimapProgress)
+		--the canvas already holds blended colours (the glass is drawn on it with alpha), so it's put on the screen
+		--premultiplied, faded by scaling every channel, like the other popups
+		local fade = math.floor(255 * minimapProgress + 0.5)
+		love.graphics.push("all")
+		love.graphics.setBlendMode("alpha", "premultiplied")
+		love.graphics.setColor(fade, fade, fade, fade)
 		love.graphics.draw(editorMinimapCanvas, canvasWidth/2, canvasHeight/2, 0, zoom, zoom, canvasWidth/2, canvasHeight/2)
+		love.graphics.pop()
 		love.graphics.setColor(255, 255, 255, 255)
 	end
 
@@ -4090,8 +4102,14 @@ function editor_draw()
 		love.graphics.pop()
 
 		local zoom = motion_zoom(1.1 - 0.1 * resizeProgress)
-		love.graphics.setColor(255, 255, 255, 255 * resizeProgress)
+		--the canvas already holds blended colours (the glass is drawn on it with alpha), so it's put on the screen
+		--premultiplied, faded by scaling every channel, like the other popups
+		local fade = math.floor(255 * resizeProgress + 0.5)
+		love.graphics.push("all")
+		love.graphics.setBlendMode("alpha", "premultiplied")
+		love.graphics.setColor(fade, fade, fade, fade)
 		love.graphics.draw(editorResizeCanvas, canvasWidth/2, canvasHeight/2, 0, zoom, zoom, canvasWidth/2, canvasHeight/2)
+		love.graphics.pop()
 		love.graphics.setColor(255, 255, 255, 255)
 	end
 

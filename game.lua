@@ -7653,8 +7653,13 @@ function warptransition_update(dt)
 	end
 end
 
+function warptransition_active()
+	--whether a warp fade, fade in or vignette is on screen (the status overlays are drawn before it, see lovedraw)
+	return warpfade ~= nil or warpvignette ~= nil or warpfadein ~= nil
+end
+
 function warptransition_draw()
-	if not (warpfade or warpvignette or warpfadein) then
+	if not warptransition_active() then
 		return
 	end
 	local winwidth, winheight = getproperwindowsize()
@@ -12025,7 +12030,7 @@ function drawoverlay(text)
 	love.graphics.setColor(255, 255, 255, 255)
 	if text == "" then
 		love.graphics.pop()
-		return --just the dimming (the picture taken for background work): no text
+		return --just the dimming: no text
 	end
 	centerprintscreen(overlay_drawnanimatedtext(text)) --"..." animates (see overlaytask.lua)
 	love.graphics.pop()

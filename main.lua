@@ -1376,6 +1376,19 @@ local function formatmemoryvalue(kilobytes)
 	return formatted .. " " .. memoryunits[unitindex]
 end
 
+--the status overlays' text and colours, kept while background work runs (overlaytask): they're worked out live
+--every frame normally, but while the work runs they stay exactly as the last frame drawn before it left them
+local statuscache = {}
+
+local function statusvalue(key, compute)
+	if overlaytask ~= nil and statuscache[key] ~= nil then
+		return unpack(statuscache[key])
+	end
+	local values = {compute()}
+	statuscache[key] = values
+	return unpack(values)
+end
+
 local function drawstatusoverlays()
 	--FPS: slides in from the bottom-left corner, below memory and draw calls
 	local fps_p = overlayanim_progress(overlayanim.fps)
@@ -1383,39 +1396,44 @@ local function drawstatusoverlays()
 	local drawcalls_p = overlayanim_progress(overlayanim.drawcalls)
 	local overlay_stackpad = 8
 	if overlayanim.fps.timer > 0 then
-		FPS = love.timer.getFPS()
-		GAMETIMER = love.timer.getTime()
-		local frameinterval
-		if FPS == 0 then
-			frameinterval = "INF"
-		else
-			frameinterval = tostring(round(1000 / FPS))
-		end
-		local r, g, b
-		if FPS < 0 then
-			r, g, b = 255, 0, 0
-		elseif FPS < 30 then
-			local c = hsv_lerp({255, 0, 0}, {255, 255, 0}, FPS / 30)
-			r, g, b = c[1], c[2], c[3]
-		elseif FPS < 60 then
-			local c = hsv_lerp({255, 255, 0}, {0, 255, 0}, (FPS - 30) / 30)
-			r, g, b = c[1], c[2], c[3]
-		elseif FPS < 144 then
-			local rr, gg, bb = rainbow(GAMETIMER)
-			local c = hsv_lerp({0, 255, 0}, {rr, gg, bb}, (FPS - 60) / 84)
-			r, g, b = c[1], c[2], c[3]
-		else
-			r, g, b = rainbow(GAMETIMER)
-		end
+		local fpstext, r, g, b = statusvalue("fps", function()
+			FPS = love.timer.getFPS()
+			GAMETIMER = love.timer.getTime()
+			local frameinterval
+			if FPS == 0 then
+				frameinterval = "INF"
+			else
+				frameinterval = tostring(round(1000 / FPS))
+			end
+			local r, g, b
+			if FPS < 0 then
+				r, g, b = 255, 0, 0
+			elseif FPS < 30 then
+				local c = hsv_lerp({255, 0, 0}, {255, 255, 0}, FPS / 30)
+				r, g, b = c[1], c[2], c[3]
+			elseif FPS < 60 then
+				local c = hsv_lerp({255, 255, 0}, {0, 255, 0}, (FPS - 30) / 30)
+				r, g, b = c[1], c[2], c[3]
+			elseif FPS < 144 then
+				local rr, gg, bb = rainbow(GAMETIMER)
+				local c = hsv_lerp({0, 255, 0}, {rr, gg, bb}, (FPS - 60) / 84)
+				r, g, b = c[1], c[2], c[3]
+			else
+				r, g, b = rainbow(GAMETIMER)
+			end
+			return "FPS: " .. FPS .. " (" .. frameinterval .. " ms)", r, g, b
+		end)
 		love.graphics.setColor(r, g, b, 255 * fps_p)
 		local fx = lerp(-36, 4, fps_p)
 		local fy = lerp(230, 212, fps_p)
-		properprintFbackground("FPS: " .. FPS .. " (" .. frameinterval .. " ms)", fx*scale, fy*scale)
+		properprintFbackground(fpstext, fx*scale, fy*scale)
 	end
 
 	--Memory: stacks above FPS when both are visible
 	if overlayanim.memory.timer > 0 then
-		local memorytext = "Memory: " .. formatmemoryvalue(collectgarbage("count"))
+		local memorytext = statusvalue("memory", function()
+			return "Memory: " .. formatmemoryvalue(collectgarbage("count"))
+		end)
 		local mx = lerp(-48, 4, memory_p)
 		local my = lerp(230, 212 - overlay_stackpad*fps_p, memory_p)
 		love.graphics.setColor(255, 255, 255, 255 * memory_p)
@@ -1424,7 +1442,9 @@ local function drawstatusoverlays()
 
 	--Draw calls: stacks above memory and FPS when they're visible
 	if overlayanim.drawcalls.timer > 0 then
-		local drawcallstext = "Draw calls: " .. love.graphics.getStats().drawcalls
+		local drawcallstext = statusvalue("drawcalls", function()
+			return "Draw calls: " .. love.graphics.getStats().drawcalls
+		end)
 		local dx = lerp(-64, 4, drawcalls_p)
 		local dy = lerp(230, 212 - overlay_stackpad*(fps_p+memory_p), drawcalls_p)
 		love.graphics.setColor(255, 255, 255, 255 * drawcalls_p)
@@ -1434,27 +1454,31 @@ local function drawstatusoverlays()
 	--Battery: slides in from the bottom-right corner
 	local battery_p = overlayanim_progress(overlayanim.battery)
 	if overlayanim.battery.timer > 0 then
-		local batterytext
-		local state, percent = love.system.getPowerInfo()
-		local r, g, b = 255, 255, 255
+		local batterytext, r, g, b = statusvalue("battery", function()
+			local batterytext
+			local state, percent = love.system.getPowerInfo()
+			local r, g, b = 255, 255, 255
 
-		if state ~= "nobattery" and percent then
-			if percent <= 50 then
-				local c = hsv_lerp({255, 0, 0}, {255, 255, 0}, percent / 50)
-				r, g, b = c[1], c[2], c[3]
-			else
-				local c = hsv_lerp({255, 255, 0}, {0, 255, 0}, (percent - 50) / 50)
-				r, g, b = c[1], c[2], c[3]
+			if state ~= "nobattery" and percent then
+				if percent <= 50 then
+					local c = hsv_lerp({255, 0, 0}, {255, 255, 0}, percent / 50)
+					r, g, b = c[1], c[2], c[3]
+				else
+					local c = hsv_lerp({255, 255, 0}, {0, 255, 0}, (percent - 50) / 50)
+					r, g, b = c[1], c[2], c[3]
+				end
 			end
-		end
 
-		if percent then
-			batterytext = ("Battery: %d%%"):format(percent)
-		elseif state == "nobattery" then
-			batterytext = "Battery: AC power"
-		else
-			batterytext = "Battery: unavailable"
-		end
+			if percent then
+				batterytext = ("Battery: %d%%"):format(percent)
+			elseif state == "nobattery" then
+				batterytext = "Battery: AC power"
+			else
+				batterytext = "Battery: unavailable"
+			end
+
+			return batterytext, r, g, b
+		end)
 
 		love.graphics.setColor(r, g, b, 255 * battery_p)
 		local bx = lerp((width+3)*16, overlay_stackpad*(2 * width - utf8.len(batterytext) - 1), battery_p)
@@ -1465,31 +1489,34 @@ local function drawstatusoverlays()
 	--Time: slides in from the bottom-right corner (stacks above battery when both are visible)
 	local time_p = overlayanim_progress(overlayanim.time)
 	if overlayanim.time.timer > 0 then
-		local sky_colors = {
-			{35, 45, 100},     -- 00:00  Deep blue
-			{70, 80, 160},     -- 03:00  Indigo
-			{240, 170, 120},   -- 06:00  Warm dawn
-			{100, 190, 235},   -- 09:00  Light blue
-			{60, 180, 220},    -- 12:00  Cyan blue
-			{90, 150, 220},    -- 15:00  Afternoon blue
-			{235, 125, 75},    -- 18:00  Orange sunset
-			{100, 55, 130},    -- 21:00  Purple dusk
-		}
+		local time, cr, cg, cb = statusvalue("time", function()
+			local sky_colors = {
+				{35, 45, 100},     -- 00:00  Deep blue
+				{70, 80, 160},     -- 03:00  Indigo
+				{240, 170, 120},   -- 06:00  Warm dawn
+				{100, 190, 235},   -- 09:00  Light blue
+				{60, 180, 220},    -- 12:00  Cyan blue
+				{90, 150, 220},    -- 15:00  Afternoon blue
+				{235, 125, 75},    -- 18:00  Orange sunset
+				{100, 55, 130},    -- 21:00  Purple dusk
+			}
 
-		local time = ("Time: %s"):format(os.date("%H:%M:%S"))
-		local time2 = os.date("*t")
-		local hours = time2.hour + (time2.min / 60) + (time2.sec / 3600)
-		local position = hours / 3
-		local index1 = math.floor(position) + 1
-		local index2 = index1 + 1
+			local time = ("Time: %s"):format(os.date("%H:%M:%S"))
+			local time2 = os.date("*t")
+			local hours = time2.hour + (time2.min / 60) + (time2.sec / 3600)
+			local position = hours / 3
+			local index1 = math.floor(position) + 1
+			local index2 = index1 + 1
 
-		if index2 > #sky_colors then
-			index2 = 1
-		end
+			if index2 > #sky_colors then
+				index2 = 1
+			end
 
-		local step = position - math.floor(position)
-		local c = hsv_lerp(sky_colors[index1], sky_colors[index2], step)
-		love.graphics.setColor(c[1], c[2], c[3], 255 * time_p)
+			local step = position - math.floor(position)
+			local c = hsv_lerp(sky_colors[index1], sky_colors[index2], step)
+			return time, c[1], c[2], c[3]
+		end)
+		love.graphics.setColor(cr, cg, cb, 255 * time_p)
 
 		local texty = 212 - 8 * battery_p
 		local tx = lerp(width*16 + 48, width*16 - utf8.len(time)*8 - 8, time_p)
@@ -1506,10 +1533,12 @@ function lovedraw(donotupdate, snapshotting)
 	end
 
 	--background work is running: the frozen picture with the overlay, never the half-loaded game
-	if overlaytask_draw() then
-		if not snapshotting then
-			drawstatusoverlays()
-		end
+	--the status overlays are drawn over the frozen picture, under the overlay's dimming and text
+	local statusunderoverlay = nil
+	if not snapshotting then
+		statusunderoverlay = drawstatusoverlays
+	end
+	if overlaytask_draw(statusunderoverlay) then
 		return
 	end
 
@@ -1539,10 +1568,6 @@ function lovedraw(donotupdate, snapshotting)
 	end
 	
 	if not FadeAvoidantShaders then
-		--the status overlays go under the transition, so the fade covers them too
-		if not snapshotting then
-			drawstatusoverlays()
-		end
 		warptransition_draw()
 	end
 	notice.draw()
@@ -1558,16 +1583,23 @@ function lovedraw(donotupdate, snapshotting)
 		androidDraw()
 	end
 	
+	--the status overlays are drawn over everything except the loading overlay (its dimming and text), so a warp fade
+	--or vignette never covers them. With fadeavoidantshaders the warp fade is drawn after the shaders, so then they
+	--wait until after it (unless the loading overlay is being drawn, which has to stay above them)
+	local statusafterfade = FadeAvoidantShaders and overlaytext == nil and warptransition_active()
+	if not snapshotting and not statusafterfade then
+		drawstatusoverlays()
+	end
 	if overlaytext then
 		drawoverlay(overlaytext)
-	end
-	if FadeAvoidantShaders and not snapshotting then
-		drawstatusoverlays()
 	end
 	
 	shaders:postdraw()
 	if FadeAvoidantShaders then
 		warptransition_draw()
+		if not snapshotting and statusafterfade then
+			drawstatusoverlays()
+		end
 	end
 	
 	if debugconsole and debuginputon then
