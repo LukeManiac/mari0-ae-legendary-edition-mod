@@ -383,6 +383,7 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 - `nologdumping`: You can guess what this does.
 - `skipintro`: Skips the intro completely and loads the main menu straight away.
 - `loaddataeveniftoofast`: Skips the three-second minimum for loading screens, so they close as soon as their work finishes.
+- `fadeavoidantshaders`: Draws warp fades and vignettes after the active shaders, so the shaders don't affect transitions.
 - `consistentvinespeed`: Moving down vines are now in the same speed as moving up vines.
 - `orderedmovementtypes`: Boo Baffler Bash goes through its movement types in order, starting with Shy and looping, without Super Random.
 - `invinciblesnake`: The snake in Snake Slither Scramble can't crash, without looking invincible.
@@ -446,6 +447,7 @@ The **Shaders Don't Affect Transitions** accessibility setting changes the warp 
 * Players wearing a shoe, stiletto, Lakitu cloud or Dry Bones shell no longer automatically climb vines.
 * Animation actions that change player attributes now skip dead players and are discarded, not queued for when they respawn.
 * The animation editor's dropdown now animates closed after you choose an option.
+* Liquid glass panels in the editor now show their backdrop correctly during menu animations instead of appearing black.
 
 #### 🎨 Skins and Sliders
 

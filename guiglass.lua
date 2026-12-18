@@ -445,10 +445,13 @@ local function backdropsource(canvas)
 		local parent = parentcanvas[canvas]
 		--only one the same size, so a spot on one is the same spot on the other
 		if parent:getWidth() ~= canvas:getWidth() or parent:getHeight() ~= canvas:getHeight() then
-			break
+			return nil
 		end
 		canvas = parent
 		depth = depth + 1
+	end
+	if canvas and transparent[canvas] then
+		return nil
 	end
 	return canvas
 end
