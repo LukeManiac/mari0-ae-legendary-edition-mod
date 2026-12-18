@@ -12060,7 +12060,7 @@ function renderoverlay(text, donotpresentgraphics, donotupdate)
 		overlaytask_snapshot(donotupdate)
 		local start = love.timer.getTime()
 		local minimumuntil
-		if key == "loading mappack..." and not LoadMappackEvenIfTooFast then
+		if not LoadDataEvenIfTooFast then
 			minimumuntil = start + 3
 		end
 		overlayfrozen = {

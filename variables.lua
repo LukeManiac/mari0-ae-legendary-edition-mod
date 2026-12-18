@@ -843,7 +843,7 @@ loadingtips = {
 	"with mariomakerplayerphysics, you turn around in the air when you land, stomp, fire or swing your tail.",
 	"infinitefireballs removes the limit on fireballs, hammers and other projectiles.",
 	"skipintro skips the intro and goes straight to the menu.",
-	"loadmappackeveniftoofast skips the three-second minimum for the mappack loading screen.",
+	"loaddataeveniftoofast skips the three-second minimum for loading screens.",
 	"hold left ctrl and press f11 to toggle the memory overlay.",
 	"hold left shift and press f11 to toggle the draw calls overlay.",
 	"rival rumble royale has 25 bot levels, from complete noob to the undefeatable.",

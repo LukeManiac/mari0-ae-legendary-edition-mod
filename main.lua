@@ -4005,7 +4005,7 @@ function loadnitpicks(localpath)
 	SMWSwimming = t.smwwaterphysics
 	NoLogDumping = t.nologdumping
 	SkipIntro = t.skipintro
-	LoadMappackEvenIfTooFast = t.loadmappackeveniftoofast
+	LoadDataEvenIfTooFast = t.loaddataeveniftoofast
 	ConsistentVineSpeed = t.consistentvinespeed
 	OrderedMovementTypes = t.orderedmovementtypes
 	InvincibleSnake = t.invinciblesnake
