@@ -1539,6 +1539,10 @@ function lovedraw(donotupdate, snapshotting)
 	end
 	
 	if not FadeAvoidantShaders then
+		--the status overlays go under the transition, so the fade covers them too
+		if not snapshotting then
+			drawstatusoverlays()
+		end
 		warptransition_draw()
 	end
 	notice.draw()
@@ -1557,7 +1561,7 @@ function lovedraw(donotupdate, snapshotting)
 	if overlaytext then
 		drawoverlay(overlaytext)
 	end
-	if not snapshotting then
+	if FadeAvoidantShaders and not snapshotting then
 		drawstatusoverlays()
 	end
 	
