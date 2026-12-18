@@ -473,6 +473,7 @@ The **Shaders Don't Affect Transitions** accessibility setting changes the warp 
 #### 🪟 Editor and Loading
 
 * Liquid glass panels stay transparent while the editor menu zooms in and out, instead of appearing as black areas.
+* Liquid glass in the editor menu now bends and splits its colours at its edges by the same amount while the menu zooms in and out as it does once it's open. Before, the edge bend and the red and blue split (see **Liquid Glass Edges** under v1.8.0) were 1/`scale` as strong during the animation, since they were counted in game pixels but read from a canvas drawn at the window's scale. `guiglass.readfrom(src, kx, ky, ox, oy, unit)` takes `unit`, how many of `src`'s pixels a game pixel is (1 by default), and the editor passes `scale`.
 * The editor menu, minimap and map resize popups are put on the screen premultiplied while they zoom and fade, like the other editor popups. Before, the translucent parts of liquid glass (its edges, shine and shadow) were faded twice and looked dark or patchy until the animation finished.
 
 ### ❌ Removals

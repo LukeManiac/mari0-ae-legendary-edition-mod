@@ -12051,8 +12051,7 @@ function renderoverlay(text, donotpresentgraphics, donotupdate)
 			--already in the background: just the text changes
 			overlayfrozen = {
 				text = translated,
-				start = love.timer.getTime(),
-				minimumuntil = overlayfrozen.minimumuntil
+				start = love.timer.getTime()
 			}
 			overlayyield(true)
 			return
@@ -12064,8 +12063,7 @@ function renderoverlay(text, donotpresentgraphics, donotupdate)
 		local start = love.timer.getTime()
 		overlayfrozen = {
 			text = translated,
-			start = start,
-			minimumuntil = start + 3
+			start = start
 		}
 		overlayyield(true)
 		return

@@ -27,7 +27,7 @@ OVERLAYTASK_BACKGROUND_BUDGET = 1/240 --background work gets only a small slice 
 OVERLAYTASK_DOTTIME = 0.5 --seconds between each step of the "..." animation
 
 overlaytask = nil --the work running in the background: {co = coroutine, done?}
-overlayfrozen = nil --{text, start, minimumuntil?}: the overlay drawn over the frozen picture
+overlayfrozen = nil --{text, start}: the overlay drawn over the frozen picture
 overlaysnapshot = nil --the frozen picture
 
 local handlerco = nil --the callback coroutine running right now (nil outside of one)
@@ -214,12 +214,6 @@ local function check(co, ok, err)
 		error(debug.traceback(co, tostring(err)), 0)
 	end
 	if coroutine.status(co) == "dead" then
-		if overlaytask and overlayfrozen and overlayfrozen.minimumuntil
-			and love.timer.getTime() < overlayfrozen.minimumuntil then
-			overlaytask.done = true
-			vsyncrestore()
-			return true
-		end
 		finish()
 		return false
 	end
@@ -229,13 +223,6 @@ end
 --runs one more piece of the background work (the main loop calls this in place of love.update)
 local function resume()
 	local task = overlaytask
-	if task.done then
-		if not overlayfrozen or not overlayfrozen.minimumuntil
-			or love.timer.getTime() >= overlayfrozen.minimumuntil then
-			finish()
-		end
-		return
-	end
 	local co = task.co
 	if overlayfrozen then
 		vsyncoff() --the fade before it still waits for the monitor, so it stays smooth

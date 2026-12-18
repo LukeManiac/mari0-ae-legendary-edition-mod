@@ -558,12 +558,14 @@ end
 local readsrc --{canvas, kx, ky, ox, oy, fresh}, or nil
 local readscale, readoffset = {0, 0}, {0, 0}
 
-function guiglass.readfrom(src, kx, ky, ox, oy)
+--unit (1 by default) is how many of src's pixels a game pixel is, for a src drawn at the game's scale: the edge bend and
+--the colour split are in game pixels, so they're multiplied by it
+function guiglass.readfrom(src, kx, ky, ox, oy, unit)
 	if not src then
 		readsrc = nil
 		return
 	end
-	readsrc = {canvas = src, kx = kx or 1, ky = ky or kx or 1, ox = ox or 0, oy = oy or 0, fresh = true}
+	readsrc = {canvas = src, kx = kx or 1, ky = ky or kx or 1, ox = ox or 0, oy = oy or 0, unit = unit or 1, fresh = true}
 end
 
 local function tocolor(c, fallback)
@@ -748,8 +750,8 @@ function guiglass.panel(x, y, w, h, r, o)
 				readscale[1], readscale[2] = 1/(readsrc.kx*sw), 1/(readsrc.ky*sh)
 				readoffset[1], readoffset[2] = -readsrc.ox/(readsrc.kx*sw), -readsrc.oy/(readsrc.ky*sh)
 				uvscale, uvoffset = readscale, readoffset
-				refraction = guiglass.refraction*math.min(readsrc.kx, readsrc.ky)
-				separation = guiglass.separation*math.min(readsrc.kx, readsrc.ky)
+				refraction = guiglass.refraction*readsrc.unit*math.min(readsrc.kx, readsrc.ky)
+				separation = guiglass.separation*readsrc.unit*math.min(readsrc.kx, readsrc.ky)
 			end
 		end
 	end

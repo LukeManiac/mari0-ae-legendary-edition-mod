@@ -3993,7 +3993,7 @@ function editor_draw()
 		love.graphics.setColor(255, 255, 255, 255)
 		love.graphics.clear(0, 0, 0, 0)
 		if previousCanvas then
-			guiglass.readfrom(previousCanvas)
+			guiglass.readfrom(previousCanvas, 1, 1, 0, 0, scale)
 		end
 		editor_draw_content(editormenuopen or progress > 0, false, false, cursorAlpha)
 		guiglass.readfrom()
