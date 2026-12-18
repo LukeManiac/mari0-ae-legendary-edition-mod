@@ -27,7 +27,7 @@ OVERLAYTASK_BACKGROUND_BUDGET = 1/240 --background work gets only a small slice 
 OVERLAYTASK_DOTTIME = 0.5 --seconds between each step of the "..." animation
 
 overlaytask = nil --the work running in the background: {co = coroutine, done?}
-overlayfrozen = nil --{text, start, tip, typing, minimumuntil?}: the overlay drawn over the frozen picture
+overlayfrozen = nil --{text, start, minimumuntil?}: the overlay drawn over the frozen picture
 overlaysnapshot = nil --the frozen picture
 
 local handlerco = nil --the callback coroutine running right now (nil outside of one)
@@ -99,140 +99,6 @@ function overlay_animatedtext(text, start)
 	return base .. string.rep(".", n)
 end
 
---LOADING TIPS
---a tip from loadingtips (variables.lua) is shown under every loading overlay, with its middle at three quarters of the
---way down the screen. It's picked when the overlay shows and stays the same until it's gone
-OVERLAYTIP_CENTERY = 0.75 --of the height of what's drawn on
-OVERLAYTIP_TYPEDURATION = 1 --ideal total typing time; actual pace is limited to one character per draw
---a typewriter's state: progress is time since the last character, visiblechars is the number already shown, and last
---is when it was last drawn
-function overlaytip_newtyping()
-	return {progress = 0, visiblechars = 0, last = nil}
-end
-
-local recenttips = {} --the last two tips shown, newest first
-function overlaytip_pick()
-	if not loadingtips or #loadingtips == 0 then
-		return nil
-	end
-	--not the previous tip or the one before it (as long as there are enough tips to choose from)
-	local choices = {}
-	for i = 1, #loadingtips do
-		if i ~= recenttips[1] and i ~= recenttips[2] then
-			table.insert(choices, i)
-		end
-	end
-	if #choices == 0 then
-		for i = 1, #loadingtips do
-			if i ~= recenttips[1] then
-				table.insert(choices, i)
-			end
-		end
-	end
-	if #choices == 0 then
-		choices = {1}
-	end
-	local i = choices[math.random(#choices)]
-	recenttips = {i, recenttips[1]}
-	local tip = loadingtips[i]
-	if TEXT and TEXT[tip] then
-		tip = TEXT[tip] --a language file can translate a tip by using it as a key
-	end
-	return "tip: " .. tip
-end
-
---draws a tip in the middle of the screen's width, word-wrapped to fit, its middle at OVERLAYTIP_CENTERY of the height
---(call it with the transform at its origin). It uses the intro's typewriter pace, revealing one character per draw at
---intervals of OVERLAYTIP_TYPEDURATION divided by the tip's character count
---the tip's lines, worked out once for each tip and screen width and kept: {lines, lengths, charcount}
-local tiplayout = {key = nil}
-local function overlaytip_layout(tip, ww)
-	local key = tostring(tip) .. "|" .. ww .. "|" .. scale
-	if tiplayout.key == key then
-		return tiplayout
-	end
-	local maxchars = math.max(8, math.floor(ww/(8*scale)) - 4) --two characters of room on each side
-	local lines, line = {}, ""
-	for word in tostring(tip):gmatch("%S+") do
-		if line == "" then
-			line = word
-		elseif utf8.len(line) + 1 + utf8.len(word) <= maxchars then
-			line = line .. " " .. word
-		else
-			table.insert(lines, line)
-			line = word
-		end
-	end
-	if line ~= "" then
-		table.insert(lines, line)
-	end
-	local lengths, charcount = {}, 0
-	for i, l in ipairs(lines) do
-		lengths[i] = utf8.len(l)
-		charcount = charcount + lengths[i]
-	end
-	tiplayout = {key = key, lines = lines, lengths = lengths, charcount = charcount}
-	return tiplayout
-end
-
-function overlaytip_draw(tip, typing)
-	if not tip then
-		return
-	end
-	local ww = getproperwindowsize()
-	--the wrapping is worked out once for the whole tip, so words never jump to the next line as they're typed
-	local layout = overlaytip_layout(tip, ww)
-	local lines, lengths = layout.lines, layout.lengths
-
-	--pace the typewriter at one character per interval, never catching up several characters in one draw
-	local visiblechars = layout.charcount
-	if typing then
-		local now = love.timer.getTime()
-		if typing.last and typing.visiblechars < layout.charcount then
-			typing.progress = typing.progress + (now - typing.last)
-			local interval = OVERLAYTIP_TYPEDURATION / layout.charcount
-			if typing.progress >= interval then
-				typing.visiblechars = typing.visiblechars + 1
-				typing.progress = 0
-			end
-		end
-		typing.last = now
-		visiblechars = typing.visiblechars
-	end
-
-	--the block's place stays put; each line is centred on what's written of it, like the intro's text
-	local lineheight = 10*scale
-	local totalheight = (#lines-1)*lineheight + 8*scale
-	local y = gameheight*OVERLAYTIP_CENTERY - totalheight/2
-	love.graphics.setColor(192, 192, 192, 255)
-	for i, l in ipairs(lines) do
-		if visiblechars <= 0 then
-			break
-		end
-		local len = lengths[i]
-		local visibletext, length
-		if visiblechars >= len then
-			--fully printed: drawn as it is, without working anything out
-			visibletext, length = l, len
-		else
-			--only the line being typed is cut
-			local byteend = utf8.offset(l, visiblechars + 1)
-			visibletext = l:sub(1, (byteend or (#l + 1)) - 1)
-			length = visiblechars
-		end
-		visiblechars = visiblechars - len
-
-		local x = ww/2 - length/2*8*scale
-		local ly = y + (i-1)*lineheight
-		if hudoutlined() then
-			properprintFbackground(visibletext, x, ly)
-		else
-			properprintF(visibletext, x, ly)
-		end
-	end
-	love.graphics.setColor(255, 255, 255, 255)
-end
-
 --the overlay drawn from love.draw (donotpresentgraphics): its dots start over whenever the text changes, or when it
 --hasn't been drawn for a moment
 local drawnoverlay = {text = nil, start = 0, last = 0}
@@ -296,7 +162,6 @@ function overlaytask_draw()
 	end
 	love.graphics.setColor(255, 255, 255, 255)
 	centerprintscreen(overlay_animatedtext(overlayfrozen.text, overlayfrozen.start))
-	overlaytip_draw(overlayfrozen.tip, overlayfrozen.typing)
 	love.graphics.pop()
 	return true
 end

@@ -12047,8 +12047,6 @@ function renderoverlay(text, donotpresentgraphics, donotupdate)
 			overlayfrozen = {
 				text = translated,
 				start = love.timer.getTime(),
-				tip = overlayfrozen.tip,
-				typing = overlayfrozen.typing,
 				minimumuntil = overlayfrozen.minimumuntil
 			}
 			overlayyield(true)
@@ -12059,16 +12057,10 @@ function renderoverlay(text, donotpresentgraphics, donotupdate)
 		end
 		overlaytask_snapshot(donotupdate)
 		local start = love.timer.getTime()
-		local minimumuntil
-		if not LoadDataEvenIfTooFast then
-			minimumuntil = start + 3
-		end
 		overlayfrozen = {
 			text = translated,
 			start = start,
-			tip = overlaytip_pick(),
-			typing = overlaytip_newtyping(),
-			minimumuntil = minimumuntil
+			minimumuntil = start + 3
 		}
 		overlayyield(true)
 		return

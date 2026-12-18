@@ -1336,7 +1336,6 @@ local nitpickkeys = {
 	"smwwaterphysics",
 	"nologdumping",
 	"skipintro",
-	"loaddataeveniftoofast",
 	"fadeavoidantshaders",
 	"consistentvinespeed",
 	"orderedmovementtypes",

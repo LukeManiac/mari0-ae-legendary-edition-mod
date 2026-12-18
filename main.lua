@@ -4010,7 +4010,6 @@ function loadnitpicks(localpath)
 	SMWSwimming = t.smwwaterphysics
 	NoLogDumping = t.nologdumping
 	SkipIntro = t.skipintro
-	LoadDataEvenIfTooFast = t.loaddataeveniftoofast
 	FadeAvoidantShaders = t.fadeavoidantshaders
 	ConsistentVineSpeed = t.consistentvinespeed
 	OrderedMovementTypes = t.orderedmovementtypes

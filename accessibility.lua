@@ -29,7 +29,6 @@ local ITEMS = {
 		display = {"cursor normal", "cursor large", "cursor extra large"}},
 	gamespeed = {kind = "slider", label = "game speed", min = 25, max = 100, step = 5},
 	halfopaqueblink = {kind = "checkbox", label = "half-opaque blink"},
-	loadeverythingasap = {kind = "checkbox", label = "load everything asap"},
 	clicknotices = {kind = "checkbox", label = "click to dismiss"},
 	reduceflashing = {kind = "checkbox", label = "reduce flashing"},
 	playerindicator = {kind = "checkbox", label = "player indicator"},
@@ -83,7 +82,7 @@ local CATEGORIES = {
 	{label = "motion:", items = {"reducemotion", "shakeintensity", "shakedirection", "camerasmoothing", "backwardsmoothing"}},
 	{label = "display:", items = {"reducetransparency", "increasecontrast", "colourfilter", "hudoutline", "cursorsize",
 		"shadersdontaffecttransitions", "reduceflashing", "playerindicator", "aimline", "lowtimewarning"}},
-	{label = "gameplay:", items = {"loadeverythingasap", "gamespeed", "halfopaqueblink"}},
+	{label = "gameplay:", items = {"gamespeed", "halfopaqueblink"}},
 	{label = "a11ycat physics", items = {"smwwaterphysics", "consistentvinespeed", "modernsizechangeanimation",
 		"dontfreezeonsizechange", "noairspeedcap", "inertiaphysics"}},
 	{label = "assists:", items = {"jumpbuffer", "coyotetime", "pitrescue", "respawnwheredied", "generousstomps",
@@ -107,7 +106,6 @@ local DEFAULTS = {
 	cursorsize = "normal",
 	gamespeed = 100, --percent, 25 to 100 in steps of 5
 	halfopaqueblink = false,
-	loadeverythingasap = nil, --nil until the nitpicks are read: it starts as the loaddataeveniftoofast nitpick
 	clicknotices = false,
 	reduceflashing = false,
 	playerindicator = false,
@@ -141,7 +139,6 @@ local FROMNITPICKS = {
 	modernmultiplayercamera = "ModernMultiplayerCamera",
 	splitscreenmultiplayer = "SPLITSCREENISBACK",
 	horizontalsplitscreenviewports = "HorizontalSplitScreen",
-	loadeverythingasap = "LoadDataEvenIfTooFast",
 	shadersdontaffecttransitions = "FadeAvoidantShaders",
 	smwwaterphysics = "SMWSwimming",
 	consistentvinespeed = "ConsistentVineSpeed",
@@ -210,7 +207,6 @@ end
 local NITPICKNAMES = {
 	infinitelives = "alwaysinfinitelives",
 	infinitetime = "alwaysinfinitetime",
-	loadeverythingasap = "loaddataeveniftoofast",
 	shadersdontaffecttransitions = "fadeavoidantshaders",
 }
 
