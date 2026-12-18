@@ -1337,6 +1337,7 @@ local nitpickkeys = {
 	"nologdumping",
 	"skipintro",
 	"loaddataeveniftoofast",
+	"fadeavoidantshaders",
 	"consistentvinespeed",
 	"orderedmovementtypes",
 	"invinciblesnake",

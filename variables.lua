@@ -844,6 +844,7 @@ loadingtips = {
 	"infinitefireballs removes the limit on fireballs, hammers and other projectiles.",
 	"skipintro skips the intro and goes straight to the menu.",
 	"loaddataeveniftoofast skips the three-second minimum for loading screens.",
+	"fadeavoidantshaders draws warp fades after shaders.",
 	"hold left ctrl and press f11 to toggle the memory overlay.",
 	"hold left shift and press f11 to toggle the draw calls overlay.",
 	"rival rumble royale has 25 bot levels, from complete noob to the undefeatable.",

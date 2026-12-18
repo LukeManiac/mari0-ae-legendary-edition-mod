@@ -262,6 +262,8 @@
 	"text cursor": "cursor de texto",
 	"game speed": "velocidade do jogo",
 	"half-opaque blink": "piscar semiopaco",
+	"load everything asap": "carregar tudo o mais rápido possível",
+	"shaders don't affect transitions": "shaders não afetam transições",
 	"click to dismiss": "clique para fechar",
 	"shake vertical": "vertical",
 	"shake horizontal": "horizontal",

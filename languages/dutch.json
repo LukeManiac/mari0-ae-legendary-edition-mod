@@ -302,6 +302,8 @@
 	"text cursor": "tekstcursor",
 	"game speed": "spelsnelheid",
 	"half-opaque blink": "half doorzichtig knipperen",
+	"load everything asap": "laadt alles zo snel mogelijk",
+	"shaders don't affect transitions": "shaders beïnvloeden overgangen niet",
 	"click to dismiss": "klik om te sluiten",
 	"shake vertical": "verticaal",
 	"shake horizontal": "horizontaal",

@@ -262,6 +262,8 @@
 	"text cursor": "текстовый курсор",
 	"game speed": "скорость игры",
 	"half-opaque blink": "полупрозрачное мигание",
+	"load everything asap": "загружать всё как можно быстрее",
+	"shaders don't affect transitions": "шейдеры не влияют на переходы",
 	"click to dismiss": "закрывать щелчком",
 	"shake vertical": "вертикально",
 	"shake horizontal": "горизонтально",

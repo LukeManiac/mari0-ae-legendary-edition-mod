@@ -425,12 +425,17 @@ The **Utils** menu now uses the same liquid glass buttons as the main menu.
 #### 💡 Loading Screen Tips
 
 Loading screens now show one of over 100 useful gameplay, controls, editor and nitpick tips. Each tip types in like the intro text, appears in light grey and is centred at 75% of the game height. Every loading operation stays up for at least three seconds so there's time to read the tip. Set `loaddataeveniftoofast` to `true` in `nitpicks.json` to skip that minimum.
+The **Load Everything ASAP** accessibility setting provides the same option in the menus.
 
 #### 📊 Status Overlays During Loading
 
 The FPS, memory, draw calls, battery and time overlays now draw above loading overlays instead of appearing faded or frozen in the loading background. The memory and draw-call overlays animate into position, stacked below FPS when the other overlays are visible. Memory scales from B through KB, MB, GB, TB and larger units, showing up to four significant digits with trailing decimal zeroes removed. Press **LCtrl+F11** to toggle memory and **LShift+F11** to toggle draw calls. Press **F11** with no modifier keys held to toggle FPS. The FPS readout includes its frame interval in milliseconds, rounded to the nearest whole millisecond, for example `FPS: 50 (20 ms)`; it shows `INF` when FPS is zero. FPS, memory and draw calls now sit at the bottom-left, while battery and time sit at the bottom-right. Main-menu author credits are centred on the game width.
 
-### 🧢 New Assets
+#### 🧩 Shaders and Warp Transitions
+
+The **Shaders Don't Affect Transitions** accessibility setting changes the warp fade and vignette render order. When enabled, the warp transition draws after the active shaders. When disabled, shaders draw after the warp transition. The same behaviour is available as the `fadeavoidantshaders` nitpick.
+
+#### 🧢 Hat Assets
 
 * Removed the poncho hat, moved the aviator hat to ID 34 and added a new cowboy hat as ID 35. Existing saved aviator selections are migrated; saved poncho selections are cleared.
 

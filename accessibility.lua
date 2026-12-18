@@ -24,10 +24,12 @@ local ITEMS = {
 	colourfilter = {kind = "dropdown", label = "colour filter", entries = {"none", "protanopia", "deuteranopia", "tritanopia"},
 		display = {"filter none", "protanopia", "deuteranopia", "tritanopia"}},
 	hudoutline = {kind = "checkbox", label = "a11y hud outline"},
+	shadersdontaffecttransitions = {kind = "checkbox", label = "shaders don't affect transitions"},
 	cursorsize = {kind = "dropdown", label = "text cursor", entries = {"normal", "large", "extra large"},
 		display = {"cursor normal", "cursor large", "cursor extra large"}},
 	gamespeed = {kind = "slider", label = "game speed", min = 25, max = 100, step = 5},
 	halfopaqueblink = {kind = "checkbox", label = "half-opaque blink"},
+	loadeverythingasap = {kind = "checkbox", label = "load everything asap"},
 	clicknotices = {kind = "checkbox", label = "click to dismiss"},
 	reduceflashing = {kind = "checkbox", label = "reduce flashing"},
 	playerindicator = {kind = "checkbox", label = "player indicator"},
@@ -80,8 +82,8 @@ end
 local CATEGORIES = {
 	{label = "motion:", items = {"reducemotion", "shakeintensity", "shakedirection", "camerasmoothing", "backwardsmoothing"}},
 	{label = "display:", items = {"reducetransparency", "increasecontrast", "colourfilter", "hudoutline", "cursorsize",
-		"reduceflashing", "playerindicator", "aimline", "lowtimewarning"}},
-	{label = "gameplay:", items = {"gamespeed", "halfopaqueblink"}},
+		"shadersdontaffecttransitions", "reduceflashing", "playerindicator", "aimline", "lowtimewarning"}},
+	{label = "gameplay:", items = {"loadeverythingasap", "gamespeed", "halfopaqueblink"}},
 	{label = "a11ycat physics", items = {"smwwaterphysics", "consistentvinespeed", "modernsizechangeanimation",
 		"dontfreezeonsizechange", "noairspeedcap", "inertiaphysics"}},
 	{label = "assists:", items = {"jumpbuffer", "coyotetime", "pitrescue", "respawnwheredied", "generousstomps",
@@ -101,9 +103,11 @@ local DEFAULTS = {
 	increasecontrast = false,
 	colourfilter = "none",
 	hudoutline = false,
+	shadersdontaffecttransitions = nil, --nil until the nitpicks are read: it starts as the fadeavoidantshaders nitpick
 	cursorsize = "normal",
 	gamespeed = 100, --percent, 25 to 100 in steps of 5
 	halfopaqueblink = false,
+	loadeverythingasap = nil, --nil until the nitpicks are read: it starts as the loaddataeveniftoofast nitpick
 	clicknotices = false,
 	reduceflashing = false,
 	playerindicator = false,
@@ -137,6 +141,8 @@ local FROMNITPICKS = {
 	modernmultiplayercamera = "ModernMultiplayerCamera",
 	splitscreenmultiplayer = "SPLITSCREENISBACK",
 	horizontalsplitscreenviewports = "HorizontalSplitScreen",
+	loadeverythingasap = "LoadDataEvenIfTooFast",
+	shadersdontaffecttransitions = "FadeAvoidantShaders",
 	smwwaterphysics = "SMWSwimming",
 	consistentvinespeed = "ConsistentVineSpeed",
 	modernsizechangeanimation = "ModernSizeChangeAnimation",
@@ -204,6 +210,8 @@ end
 local NITPICKNAMES = {
 	infinitelives = "alwaysinfinitelives",
 	infinitetime = "alwaysinfinitetime",
+	loadeverythingasap = "loaddataeveniftoofast",
+	shadersdontaffecttransitions = "fadeavoidantshaders",
 }
 
 --after a mappack's nitpicks.json was loaded (or the global one put back, with loc nil): a nitpick the mappack has

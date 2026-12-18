@@ -1538,7 +1538,9 @@ function lovedraw(donotupdate, snapshotting)
 		love.graphics.pop()
 	end
 	
-	warptransition_draw()
+	if not FadeAvoidantShaders then
+		warptransition_draw()
+	end
 	notice.draw()
 
 	--open dropdowns always sit above the rest of the game
@@ -1560,6 +1562,9 @@ function lovedraw(donotupdate, snapshotting)
 	end
 	
 	shaders:postdraw()
+	if FadeAvoidantShaders then
+		warptransition_draw()
+	end
 	
 	if debugconsole and debuginputon then
 		love.graphics.setColor(0, 0, 0)
@@ -4006,6 +4011,7 @@ function loadnitpicks(localpath)
 	NoLogDumping = t.nologdumping
 	SkipIntro = t.skipintro
 	LoadDataEvenIfTooFast = t.loaddataeveniftoofast
+	FadeAvoidantShaders = t.fadeavoidantshaders
 	ConsistentVineSpeed = t.consistentvinespeed
 	OrderedMovementTypes = t.orderedmovementtypes
 	InvincibleSnake = t.invinciblesnake
