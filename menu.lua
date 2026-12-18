@@ -5067,9 +5067,6 @@ function menu_keypressed(key, unicode, isrepeat)
 				mappacklistthreadchannelin:push({"stop"})
 			end
 
-			local previousBudget, previousMaxBudget, previousWorkshare =
-				OVERLAYTASK_BUDGET, OVERLAYTASK_MAXBUDGET, OVERLAYTASK_WORKSHARE
-			OVERLAYTASK_BUDGET, OVERLAYTASK_MAXBUDGET, OVERLAYTASK_WORKSHARE = 1/240, 1/120, 0.5
 			renderoverlay("loading mappack...")
 			mappack = mappacklist[mappackselection]
 			--load background					
@@ -5079,8 +5076,6 @@ function menu_keypressed(key, unicode, isrepeat)
 			else
 				loadbackground("1-1.txt")
 			end
-			OVERLAYTASK_BUDGET, OVERLAYTASK_MAXBUDGET, OVERLAYTASK_WORKSHARE =
-				previousBudget, previousMaxBudget, previousWorkshare
 
 			gamestate = "menu"
 			saveconfig()
