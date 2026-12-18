@@ -16,13 +16,13 @@
 --LÖVE's own threads (love.thread) can't run this work: they have their own Lua state, so they can't see or change the
 --game's tables, and they can't make images or canvases. Coroutines run on the main thread, where all of that works.
 
---seconds of work per frame for frozen loading overlays: at least OVERLAYTASK_BUDGET, and
+--seconds of work per frame for frozen loading overlays: at least OVERLAYTASK_BUDGET (about 30 frames a second), and
 --more when frames are slow to draw, so the work always gets about OVERLAYTASK_WORKSHARE of the time (see resume). A
 --frame costs the same however much work came before it, so with a fixed budget a slow frame (a big window, software
 --drawing, vsync) could take as long as the work itself, and loading took up to twice as long
-OVERLAYTASK_BUDGET = 1/240
-OVERLAYTASK_MAXBUDGET = 1/120 --cap work between frames so loading overlays stay responsive
-OVERLAYTASK_WORKSHARE = 0.5 --the share of the time the work gets
+OVERLAYTASK_BUDGET = 1/30
+OVERLAYTASK_MAXBUDGET = 0.25 --never longer than this between frames, so the window keeps handling its events
+OVERLAYTASK_WORKSHARE = 0.9 --the share of the time the work gets
 OVERLAYTASK_BACKGROUND_BUDGET = 1/240 --background work gets only a small slice of each frame
 OVERLAYTASK_DOTTIME = 0.5 --seconds between each step of the "..." animation
 

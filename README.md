@@ -463,7 +463,7 @@ The **Shaders Don't Affect Transitions** accessibility setting changes the warp 
 #### 🪟 Editor and Loading
 
 * Liquid glass panels stay transparent while the editor menu zooms in and out, instead of appearing as black areas.
-* Mappack asset loading yields in shorter slices, keeping loading screens responsive instead of causing severe frame drops.
+* Mappack asset loading yields in shorter slices, keeping mappack loading responsive without slowing other loading operations.
 
 ### ❌ Removals
 
