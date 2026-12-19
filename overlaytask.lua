@@ -116,11 +116,26 @@ end
 --dimming or the text (overlaytask_draw puts the status overlays, the dimming and the text over it)
 function overlaytask_snapshot(donotupdate)
 	overlaysnapshot = nil
-	love.draw(donotupdate, true)
-	--Capture the completed window frame, after letterboxing and shader passes.
-	--Copying the game canvas here would miss both of those final draw steps.
+	overlaycapturepending = true
+	overlaycapturestarted = false
+
+	--Wait for the normal love.draw callback to render and capture the finished frame.
+	while not overlaysnapshot do
+		coroutine.yield()
+	end
+
+	overlaycapturepending = false
+	overlaycapturestarted = false
+end
+
+--Called at the end of love.draw, once letterboxing and shader passes are complete.
+function overlaytask_captureframe()
+	if not overlaycapturepending or overlaycapturestarted then
+		return
+	end
+
+	overlaycapturestarted = true
 	love.graphics.captureScreenshot(function(imagedata) overlaysnapshot = love.graphics.newImage(imagedata) end)
-	love.graphics.present()
 end
 
 --drawn by lovedraw in place of the game while the work runs. Returns true if it drew

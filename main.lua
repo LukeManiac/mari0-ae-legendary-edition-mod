@@ -1357,7 +1357,10 @@ function love.draw(donotupdate, snapshotting)
 	else
 		lovedraw(donotupdate, snapshotting)
 	end
-	
+
+	if overlaytask_captureframe then
+		overlaytask_captureframe()
+	end
 end
 
 local memoryunits = {"B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"}
