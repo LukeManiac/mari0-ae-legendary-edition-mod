@@ -117,29 +117,10 @@ end
 function overlaytask_snapshot(donotupdate)
 	overlaysnapshot = nil
 	love.draw(donotupdate, true)
-	if (resizable or android) and canvas then
-		--love.draw drew the frame into the game's canvas first: keep a copy of it
-		local w, h = canvas:getDimensions()
-		local copy = love.graphics.newCanvas(w, h)
-		copy:setFilter("nearest", "nearest")
-		love.graphics.push("all")
-		love.graphics.setCanvas(copy)
-		love.graphics.origin()
-		love.graphics.setScissor()
-		love.graphics.setShader()
-		love.graphics.setBlendMode("replace", "premultiplied")
-		love.graphics.setColor(255, 255, 255)
-		love.graphics.draw(canvas, 0, 0)
-		love.graphics.pop()
-		overlaysnapshot = copy
-		love.graphics.present()
-	else
-		--drawn straight onto the window: take a screenshot of it when it's shown
-		love.graphics.captureScreenshot(function(imagedata)
-			overlaysnapshot = love.graphics.newImage(imagedata)
-		end)
-		love.graphics.present()
-	end
+	--Capture the completed window frame, after letterboxing and shader passes.
+	--Copying the game canvas here would miss both of those final draw steps.
+	love.graphics.captureScreenshot(function(imagedata) overlaysnapshot = love.graphics.newImage(imagedata) end)
+	love.graphics.present()
 end
 
 --drawn by lovedraw in place of the game while the work runs. Returns true if it drew
