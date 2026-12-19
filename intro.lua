@@ -1,6 +1,6 @@
 local intro_finish_menu
 local introoffsetmult = 0.125 --offset seconds added per character index
-local introfactor = 5 --the intro's length is its sound's length, rounded up to a multiple of this (seconds)
+local introfactor = 2.5 --the intro's length is its sound's length, rounded up to a multiple of this (seconds)
 local intro_mappackloadtask
 local intro_mappackloadtarget
 local intro_mappackloaded
@@ -47,7 +47,7 @@ function intro_load()
 			marioworld, mariolevel, mariosublevel, actualsublevel = 1, 1, 0, 0
 			local background = intro_menu_background()
 			intro_mappackloadtarget = {folder = mappackfolder, pack = mappack, background = background}
-			intro_mappackloadtask = coroutine.create(function() loadbackground(background) optionsskins_preload() end)
+			intro_mappackloadtask = function() loadbackground(background) optionsskins_preload() end
 		end
 	end
 end
@@ -63,11 +63,11 @@ function intro_update(dt)
 
 	if not intro_started then
 		if intro_mappackloadtask then
-			if overlaytask_resumebackground(intro_mappackloadtask) then
-				return
-			end
-			intro_mappackloaded = intro_mappackloadtarget
+			--runs straight through, never in the background: the window stays unresponsive until it's done
+			local task = intro_mappackloadtask
 			intro_mappackloadtask = nil
+			task()
+			intro_mappackloaded = intro_mappackloadtarget
 		end
 		intro_start()
 		return

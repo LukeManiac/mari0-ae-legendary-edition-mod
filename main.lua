@@ -1361,6 +1361,10 @@ function love.draw(donotupdate, snapshotting)
 	else
 		lovedraw(donotupdate, snapshotting)
 	end
+
+	if overlayfrozen then
+		overlaytask_drawoverlay(overlaytask_statusdraw)
+	end
 end
 
 local memoryunits = {"B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"}
@@ -1542,7 +1546,8 @@ function lovedraw(donotupdate, snapshotting)
 		statusunderoverlay = drawstatusoverlays
 	end
 	shaders:predraw()
-	if overlaytask_draw(statusunderoverlay) then
+	if overlaytask_draw() then
+		overlaytask_statusdraw = statusunderoverlay
 		shaders:postdraw()
 		love.graphics.setColor(255, 255, 255)
 		return

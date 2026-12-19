@@ -169,12 +169,11 @@ function overlaytask_capture(donotupdate)
 	overlaysnapshot = love.graphics.newImage(target:newImageData())
 end
 
---drawn by lovedraw in place of the game while the work runs. Returns true if it drew
+--drawn by lovedraw in place of the game while the work runs: just the frozen picture. Returns true if it drew
 --It's drawn between shaders:predraw and shaders:postdraw like the game is, so the letterboxing and the shaders come
---from the normal drawing and the frozen picture (taken without them, see overlaytask_capture) gets them once
---drawunder (optional) is run after the frozen picture and before the dimming and the text, so what it draws (the status
---overlays) is under the overlay but over everything else
-function overlaytask_draw(drawunder)
+--from the normal drawing and the picture (taken without them, see overlaytask_capture) gets them once. The overlay
+--itself (status overlays, dimming, text) isn't in here: it goes on top afterwards, without the shaders
+function overlaytask_draw()
 	if not overlayfrozen then
 		return false
 	end
@@ -192,6 +191,24 @@ function overlaytask_draw(drawunder)
 		love.graphics.rectangle("fill", 0, 0, ww, wh)
 	end
 	love.graphics.pop()
+	return true
+end
+
+--drawn at the very end of love.draw while the work runs, over the finished (shaded, letterboxed) frame: the status
+--overlays, the dimming and the text, with no shader on them. They're game drawing, so they're drawn on the game's canvas
+--and put on the window the way love.draw puts the game on it
+--drawunder (optional) is run before the dimming and the text, so what it draws (the status overlays) is under them
+function overlaytask_drawoverlay(drawunder)
+	if not overlayfrozen then
+		return
+	end
+	local gamecanvas = nil
+	local cw, ch = getproperwindowsize()
+	if (resizable or android) and canvas then
+		gamecanvas = canvas
+		love.graphics.setCanvas({gamecanvas, stencil=true})
+		love.graphics.clear(0, 0, 0, 0)
+	end
 	if drawunder then
 		drawunder()
 	end
@@ -200,11 +217,27 @@ function overlaytask_draw(drawunder)
 	love.graphics.setScissor()
 	love.graphics.setShader()
 	love.graphics.setColor(0, 0, 0, 127)
-	love.graphics.rectangle("fill", 0, 0, ww, wh)
+	love.graphics.rectangle("fill", 0, 0, cw, ch)
 	love.graphics.setColor(255, 255, 255, 255)
 	centerprintscreen(overlay_animatedtext(overlayfrozen.text, overlayfrozen.start))
 	love.graphics.pop()
-	return true
+	if gamecanvas then
+		love.graphics.setCanvas()
+		love.graphics.push("all")
+		love.graphics.origin()
+		love.graphics.setScissor()
+		love.graphics.setShader()
+		love.graphics.setBlendMode("alpha", "premultiplied")
+		love.graphics.setColor(255, 255, 255, 255)
+		local tw, th = winwidth, winheight
+		if letterboxfullscreen then
+			local s = math.min(tw/cw, th/ch)
+			love.graphics.draw(gamecanvas, tw/2, th/2, 0, s, s, cw/2, ch/2)
+		else
+			love.graphics.draw(gamecanvas, 0, 0, 0, tw/cw, th/ch)
+		end
+		love.graphics.pop()
+	end
 end
 
 --vsync is turned off while the work runs: with it on, every frame waits for the monitor, and a frame whose work runs
