@@ -155,7 +155,16 @@ function overlaytask_draw(drawunder)
 	love.graphics.setShader()
 	if overlaysnapshot then
 		love.graphics.setColor(255, 255, 255)
-		love.graphics.draw(overlaysnapshot, 0, 0)
+		if (resizable or android) and letterboxfullscreen and not (shaders.passes[1].on or shaders.passes[2].on) then
+			local sw, sh = overlaysnapshot:getDimensions()
+			local tw, th = winwidth, winheight
+			local s
+			if sw/tw > sh/th then s = tw/sw
+			else s = th/sh end
+			love.graphics.draw(overlaysnapshot, tw/2, th/2, 0, s, s, sw/2, sh/2)
+		else
+			love.graphics.draw(overlaysnapshot, 0, 0)
+		end
 	else
 		love.graphics.setColor(0, 0, 0, 255)
 		local ww, wh = getproperwindowsize()

@@ -6733,7 +6733,7 @@ local function stoptestingbutton_shown()
 	if menuprompttimer > 0 or desktopprompttimer > 0 or suspendprompttimer > 0 or highscoreprompttimer > 0 then
 		return false
 	end
-	if controlspopupvisible() then
+	if controlspopupvisible() or pausemenu_isopen() then
 		return false
 	end
 	return true

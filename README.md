@@ -452,6 +452,8 @@ The **Shaders Don't Affect Transitions** accessibility setting changes the warp 
 
 ### ✨ Improvements
 
+* The **stop testing level** button is inactive while the pause menu is open, so it can't be hovered or clicked behind the menu.
+
 #### 🎮 Gameplay and Animation
 
 * Players wearing a shoe, stiletto, Lakitu cloud or Dry Bones shell no longer automatically climb vines.
