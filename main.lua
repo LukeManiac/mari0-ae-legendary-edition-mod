@@ -1305,6 +1305,14 @@ function love.update(dt)
 end
 
 function love.draw(donotupdate, snapshotting)
+	--background work is running (see overlaytask.lua): the frozen picture goes straight onto the window, so the
+	--canvas, the letterboxing and the shader passes below must not run over it a second time
+	if overlayfrozen then
+		lovedraw(donotupdate, snapshotting)
+		return
+	end
+	--the frame that's being captured for the frozen picture has no status overlays: they're drawn live over it
+	snapshotting = snapshotting or (overlaycapturepending and not overlaycapturestarted)
 	if resizable or android then
 		if letterboxfullscreen and (shaders.passes[1].on or shaders.passes[2].on) then
 			love.graphics.setColor(0, 0, 0)
@@ -1357,10 +1365,7 @@ function love.draw(donotupdate, snapshotting)
 	else
 		lovedraw(donotupdate, snapshotting)
 	end
-
-	if overlaytask_captureframe then
-		overlaytask_captureframe()
-	end
+	
 end
 
 local memoryunits = {"B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"}
