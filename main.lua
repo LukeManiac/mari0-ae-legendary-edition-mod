@@ -1549,6 +1549,26 @@ local function drawstatusoverlays()
 	love.graphics.setColor(255, 255, 255, 255)
 end
 
+--with fadeavoidantshaders: the status overlays are drawn after the warp fade, and they still get the shaders. They go
+--through the passes on a layer of their own with their transparency kept (shaders:drawthrough), over the fade
+local function drawstatusoverlaysshaded()
+	if shaders.curcanvas then
+		shaders:drawthrough(drawstatusoverlays)
+	else
+		drawstatusoverlays()
+	end
+end
+
+--a shader pass leaves the window as the draw target, so what's drawn after shaders:postdraw would land on it unscaled
+--(and the status overlays and the vignette would sit in the wrong place in a resized window). It's drawn on the game's
+--canvas instead, which love.draw puts on the window the same way it does without shaders
+local function drawaftershaders()
+	if shaders.curcanvas and (resizable or android) and canvas then
+		love.graphics.setCanvas({canvas, stencil=true})
+		love.graphics.clear(0, 0, 0, 0)
+	end
+end
+
 function lovedraw(donotupdate, snapshotting)
 	if gamestate == "intro" and intro_isloading() then
 		love.graphics.clear(0, 0, 0)
@@ -1565,6 +1585,11 @@ function lovedraw(donotupdate, snapshotting)
 	if overlaytask_draw() then
 		overlaytask_statusdraw = statusunderoverlay
 		shaders:postdraw()
+		--the warp fade goes over the shaded frozen picture, as it does over the live game
+		if overlayfadesnapshot then
+			drawaftershaders()
+			overlaytask_drawfade()
+		end
 		love.graphics.setColor(255, 255, 255)
 		return
 	end
@@ -1621,16 +1646,13 @@ function lovedraw(donotupdate, snapshotting)
 	
 	shaders:postdraw()
 	if FadeAvoidantShaders then
-		--a shader pass leaves the window as the draw target, so what's drawn now would land on it unscaled (and the
-		--status overlays and the vignette would sit in the wrong place in a resized window). It's drawn on the game's
-		--canvas instead, which love.draw puts on the window the same way it does without shaders
-		if shaders.curcanvas and (resizable or android) and canvas then
-			love.graphics.setCanvas({canvas, stencil=true})
-			love.graphics.clear(0, 0, 0, 0)
+		drawaftershaders()
+		--the snapshot for a loading overlay leaves the fade out: it's taken on its own (overlaytask_capture)
+		if not snapshotting then
+			warptransition_draw()
 		end
-		warptransition_draw()
 		if not snapshotting and statusafterfade then
-			drawstatusoverlays()
+			drawstatusoverlaysshaded()
 		end
 	end
 	

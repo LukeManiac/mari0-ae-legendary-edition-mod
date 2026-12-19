@@ -284,3 +284,147 @@ function shaders:postdraw()
 	love.graphics.setBlendMode(blendmode)
 	love.graphics.setShader()
 end
+
+-- Draws something through the shader passes onto whatever canvas is current, keeping its transparency, so it can go
+-- over a picture the shaders were already applied to (the warp fade with fadeavoidantshaders, see lovedraw).
+-- drawfn draws the thing in the game's own coordinates.
+-- The passes only give back opaque pictures (some of them flip or bend the picture, so the original alpha can't just
+-- be put back), so the layer goes through them twice, over black and over white. The difference between the two
+-- results is how see-through each pixel is, and the one over black is its colour.
+local scratch = {}
+
+local function scratchcanvas(name)
+	local c = scratch[name]
+	if not c or c:getWidth() ~= shaders.xres or c:getHeight() ~= shaders.yres then
+		c = love.graphics.newCanvas(shaders.xres, shaders.yres)
+		c:setFilter("nearest", "nearest")
+		scratch[name] = c
+	end
+	return c
+end
+
+local mattesource = [[
+extern Image whitebg;
+vec4 effect(vec4 color, Image tex, vec2 uv, vec2 screen_coords)
+{
+	vec3 overblack = Texel(tex, uv).rgb;
+	vec3 overwhite = Texel(whitebg, uv).rgb;
+	float alpha = clamp(1.0 - (overwhite.r + overwhite.g + overwhite.b - overblack.r - overblack.g - overblack.b) / 3.0, 0.0, 1.0);
+	return vec4(min(overblack, vec3(alpha)), alpha);
+}
+]]
+local matteshader, mattefailed = nil, false
+
+local function getmatteshader()
+	if not matteshader and not mattefailed then
+		local ok, result = pcall(love.graphics.newShader, mattesource)
+		if ok then
+			matteshader = result
+		else
+			mattefailed = true
+			print("shader error: could not make the alpha shader:\n", result)
+		end
+	end
+	return matteshader
+end
+
+-- puts source through the active passes one after the other, like postdraw does, and leaves the result on dest
+local function runpasses(source, dest, active)
+	love.graphics.setShader()
+	love.graphics.setBlendMode("alpha", "premultiplied")
+	love.graphics.setColor(255, 255, 255, 255)
+	love.graphics.setCanvas(active[1].canvas.canvas)
+	love.graphics.clear(0, 0, 0, 0)
+	love.graphics.draw(source, 0, 0)
+
+	for i, pass in ipairs(active) do
+		local effect = shaders.effects[pass.cureffect]
+		for def in pairs(effect[3]) do
+			if pass.defs[def] then
+				if def == "time" then
+					pass.defs[def] = love.timer.getTime()
+				end
+				effect[1]:send(def, pass.defs[def])
+			end
+		end
+		if effect.supported == nil then
+			effect.supported = pcall(love.graphics.setShader, effect[1])
+			if not effect.supported then
+				print(string.format("Error setting shader: %s!", pass.cureffect))
+			end
+		end
+
+		love.graphics.setCanvas(i < #active and active[i+1].canvas.canvas or dest)
+		love.graphics.clear(0, 0, 0, 0)
+		if effect.supported then
+			love.graphics.setShader(effect[1])
+		else
+			love.graphics.setShader()
+		end
+		love.graphics.draw(pass.canvas.canvas, pass.canvas.quad, 0, 0)
+		love.graphics.setShader()
+	end
+end
+
+function shaders:drawthrough(drawfn)
+	local active = {}
+	for i, pass in ipairs(self.passes) do
+		if supported and pass.on and pass.canvas and pass.defs and self.effects[pass.cureffect] then
+			table.insert(active, pass)
+		end
+	end
+
+	local previous = love.graphics.getCanvas()
+	love.graphics.push("all")
+	love.graphics.origin()
+	love.graphics.setScissor()
+	love.graphics.setShader()
+
+	local layer = scratchcanvas("layer")
+	love.graphics.setCanvas({layer, stencil=true})
+	love.graphics.clear(0, 0, 0, 0)
+	drawfn()
+	love.graphics.setShader()
+
+	local matte = #active > 0 and getmatteshader()
+	local outblack, outwhite
+	if matte then
+		local background = scratchcanvas("background")
+		outblack, outwhite = scratchcanvas("outblack"), scratchcanvas("outwhite")
+		for i = 1, 2 do
+			love.graphics.setCanvas(background)
+			if i == 1 then
+				love.graphics.clear(0, 0, 0, 255)
+			else
+				love.graphics.clear(255, 255, 255, 255)
+			end
+			love.graphics.setBlendMode("alpha", "premultiplied")
+			love.graphics.setColor(255, 255, 255, 255)
+			love.graphics.draw(layer, 0, 0)
+			runpasses(background, i == 1 and outblack or outwhite, active)
+		end
+	end
+
+	if previous then
+		love.graphics.setCanvas({previous, stencil=true})
+	else
+		love.graphics.setCanvas()
+	end
+	love.graphics.setBlendMode("alpha", "premultiplied")
+	love.graphics.setColor(255, 255, 255, 255)
+	if matte then
+		matte:send("whitebg", outwhite)
+		love.graphics.setShader(matte)
+		love.graphics.draw(outblack, 0, 0)
+		love.graphics.setShader()
+	else
+		--no passes to apply (or the alpha shader didn't compile): the layer goes on as it is
+		love.graphics.draw(layer, 0, 0)
+	end
+	love.graphics.pop()
+	if previous then
+		love.graphics.setCanvas({previous, stencil=true})
+	else
+		love.graphics.setCanvas()
+	end
+end

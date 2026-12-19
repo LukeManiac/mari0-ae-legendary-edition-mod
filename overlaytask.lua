@@ -29,6 +29,7 @@ OVERLAYTASK_DOTTIME = 0.5 --seconds between each step of the "..." animation
 overlaytask = nil --the work running in the background: {co = coroutine, done?}
 overlayfrozen = nil --{text, start}: the overlay drawn over the frozen picture
 overlaysnapshot = nil --the frozen picture
+overlayfadesnapshot = nil --the warp fade on its own (with fadeavoidantshaders it goes over the shaded frozen picture)
 
 local handlerco = nil --the callback coroutine running right now (nil outside of one)
 local backgroundco = nil --a coroutine that yields while the game keeps running
@@ -116,6 +117,7 @@ end
 --dimming or the text (overlaytask_draw puts the status overlays, the dimming and the text over it)
 function overlaytask_snapshot(donotupdate)
 	overlaysnapshot = nil
+	overlayfadesnapshot = nil
 	overlaycapturepending = true
 	overlaycapturestarted = false
 
@@ -166,7 +168,39 @@ function overlaytask_capture(donotupdate)
 		error(err, 0)
 	end
 
-	overlaysnapshot = love.graphics.newImage(target:newImageData())
+	local snapshotdata = target:newImageData()
+
+	--with fadeavoidantshaders lovedraw leaves the warp fade out of the picture (it would get the shaders): it's taken
+	--on its own here, so the frozen frame can put it over the shaded picture (overlaytask_drawfade)
+	overlayfadesnapshot = nil
+	if FadeAvoidantShaders and warptransition_active() then
+		love.graphics.setCanvas({target, stencil=true})
+		love.graphics.clear(0, 0, 0, 0)
+		local okfade, errfade = pcall(warptransition_draw)
+		love.graphics.setCanvas()
+		if not okfade then
+			error(errfade, 0)
+		end
+		overlayfadesnapshot = love.graphics.newImage(target:newImageData())
+	end
+
+	overlaysnapshot = love.graphics.newImage(snapshotdata)
+end
+
+--drawn by lovedraw over the frozen picture once the shaders are on it (with fadeavoidantshaders): the warp fade
+function overlaytask_drawfade()
+	if not overlayfrozen or not overlayfadesnapshot then
+		return
+	end
+	local ww, wh = getproperwindowsize()
+	local sw, sh = overlayfadesnapshot:getDimensions()
+	love.graphics.push("all")
+	love.graphics.origin()
+	love.graphics.setScissor()
+	love.graphics.setShader()
+	love.graphics.setColor(255, 255, 255, 255)
+	love.graphics.draw(overlayfadesnapshot, 0, 0, 0, ww/sw, wh/sh)
+	love.graphics.pop()
 end
 
 --drawn by lovedraw in place of the game while the work runs: just the frozen picture. Returns true if it drew
@@ -267,6 +301,7 @@ local function finish()
 	overlaytask = nil
 	overlayfrozen = nil
 	overlaysnapshot = nil
+	overlayfadesnapshot = nil
 	vsyncrestore()
 end
 
