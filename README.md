@@ -56,7 +56,7 @@ The project covers a broad range of Mari0 AE systems, including:
 
 # What's New?
 
-* 🎨 Nine new shaders: **Amber Terminal**, **Dream Warp**, **Golden Hour**, **Horror**, **LCD Grid**, **Pencil Sketch**, **Rain on Glass**, and **Solarize** (see **New Shaders** under v1.9.0)
+* 🎨 Six new shaders: **Amber Terminal**, **Dream Warp**, **Golden Hour**, **LCD Grid**, **Pencil Sketch**, and **Solarize** (see **New Shaders** under v1.9.0)
 * 🧭 The options menu's tab dropdown is now a row of icon buttons for **controls**, **skins**, **misc.**, **cheats** and **accessibility**, so any tab is one click away (see **Icon Tabs** under v1.8.0)
 * 🛠️ The level editor's tabs and subtabs are icon buttons too (see **Icon Tabs in the Editor** under v1.8.0)
 * 💧 Tab names and accessibility descriptions now pop up like drops of liquid glass, on real springs (see **Liquid Jelly Tooltips** under v1.8.0)
@@ -452,10 +452,8 @@ The **Shaders Don't Affect Transitions** accessibility setting changes the warp 
 * Amber Terminal: Amber phosphor monitor: dark brown to bright amber, a soft glow, scanlines, light noise and a very slight flicker.
 * Dream Warp: A slow wobble that breathes in and out, a faint ghost of the picture a moment ago, soft bloom and a lilac pastel wash.
 * Golden Hour: Low warm sunlight: amber highlights, rosy shadows, a soft glow around the bright parts and a haze of light from the top right.
-* Horror: Drained, sickly colour and crushed blacks, with darkness and dark red veins creeping in from the screen's edges to a heartbeat. Every few seconds a pair of pale eyes opens in the dark at the side of the screen, watches, blinks and vanishes. The picture breathes, the edges fringe with colour and the light rarely dips. No fast strobing.
 * LCD Grid: Handheld screen look: every game pixel is its own cell with dark gaps and faint red, green and blue stripes, slightly washed out. Best at a window scale of 2 or more.
 * Pencil Sketch: Ink-grey outlines and crosshatching that gets denser in the dark parts, over a faint colour wash on grainy paper. The lines redraw 8 times a second, so it looks hand drawn.
-* Rain on Glass: A fogged, blurry window. Drops of two sizes slide down it and leave clear streaks, and each drop flips and magnifies the picture behind it like a tiny lens.
 * Solarize: Tones brighter than a threshold flip to their negative, per colour channel. The three thresholds drift slowly out of step, so the colours keep shifting.
 
 #### 🧢 Hat Assets
