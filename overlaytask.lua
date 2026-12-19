@@ -116,69 +116,82 @@ end
 --dimming or the text (overlaytask_draw puts the status overlays, the dimming and the text over it)
 function overlaytask_snapshot(donotupdate)
 	overlaysnapshot = nil
-	love.draw(donotupdate, true)
-	if (resizable or android) and canvas then
-		--love.draw drew the frame into the game's canvas first: keep a copy of it
-		local w, h = canvas:getDimensions()
-		local copy = love.graphics.newCanvas(w, h)
-		copy:setFilter("nearest", "nearest")
-		love.graphics.push("all")
-		love.graphics.setCanvas(copy)
-		love.graphics.origin()
-		love.graphics.setScissor()
-		love.graphics.setShader()
-		love.graphics.setBlendMode("replace", "premultiplied")
-		love.graphics.setColor(255, 255, 255)
-		love.graphics.draw(canvas, 0, 0)
-		love.graphics.pop()
-		overlaysnapshot = copy
-		love.graphics.present()
-	else
-		--drawn straight onto the window: take a screenshot of it when it's shown
-		love.graphics.captureScreenshot(function(imagedata)
-			overlaysnapshot = love.graphics.newImage(imagedata)
-		end)
-		love.graphics.present()
+	overlaycapturepending = true
+	overlaycapturestarted = false
+
+	--Wait for the normal love.draw callback to render and capture the finished frame.
+	while not overlaysnapshot do
+		coroutine.yield()
 	end
+
+	overlaycapturepending = false
+	overlaycapturestarted = false
+end
+
+--Called at the start of love.draw while a snapshot is wanted. Draws the game once more into a canvas of its own, with
+--the shader passes off and without the status overlays. The letterboxing and the shaders aren't in the picture: the
+--frozen frame goes through them like the live game does, so they're applied once
+local overlaysnapcanvas = nil
+
+function overlaytask_capture(donotupdate)
+	overlaycapturestarted = true
+
+	local target
+	if (resizable or android) and canvas then
+		target = canvas
+	else
+		local ww, wh = love.graphics.getDimensions()
+		if not overlaysnapcanvas or overlaysnapcanvas:getWidth() ~= ww or overlaysnapcanvas:getHeight() ~= wh then
+			overlaysnapcanvas = love.graphics.newCanvas(ww, wh)
+			overlaysnapcanvas:setFilter("nearest", "nearest")
+		end
+		target = overlaysnapcanvas
+	end
+
+	local passeson = {}
+	for i, pass in ipairs(shaders.passes) do
+		passeson[i] = pass.on
+		pass.on = false
+	end
+
+	love.graphics.setCanvas({target, stencil=true})
+	love.graphics.clear(love.graphics.getBackgroundColor())
+	local ok, err = pcall(lovedraw, donotupdate, true)
+	love.graphics.setCanvas()
+
+	for i, pass in ipairs(shaders.passes) do
+		pass.on = passeson[i]
+	end
+	if not ok then
+		error(err, 0)
+	end
+
+	overlaysnapshot = love.graphics.newImage(target:newImageData())
 end
 
 --drawn by lovedraw in place of the game while the work runs. Returns true if it drew
---The frozen picture is a picture of the window (see overlaytask_captureframe), so the letterbox bars and the shaders
---are already in it. It goes straight onto the window: not through the game's canvas, the letterboxing or the shader
---passes, which would do all of that a second time. The status overlays, the dimming and the text are game drawing, so
---they're drawn on the game's canvas and put on the window the way love.draw puts the game on it
+--It's drawn between shaders:predraw and shaders:postdraw like the game is, so the letterboxing and the shaders come
+--from the normal drawing and the frozen picture (taken without them, see overlaytask_capture) gets them once
 --drawunder (optional) is run after the frozen picture and before the dimming and the text, so what it draws (the status
 --overlays) is under the overlay but over everything else
 function overlaytask_draw(drawunder)
 	if not overlayfrozen then
 		return false
 	end
-	local gamecanvas = nil
-	local ww, wh = love.graphics.getDimensions()
-	if (resizable or android) and canvas then
-		gamecanvas = canvas
-		ww, wh = winwidth, winheight
-	end
-
-	love.graphics.setCanvas()
+	local ww, wh = getproperwindowsize()
 	love.graphics.push("all")
 	love.graphics.origin()
 	love.graphics.setScissor()
 	love.graphics.setShader()
-	love.graphics.setColor(0, 0, 0, 255)
-	love.graphics.rectangle("fill", 0, 0, ww, wh)
 	if overlaysnapshot then
 		local sw, sh = overlaysnapshot:getDimensions()
-		local s = math.min(ww/sw, wh/sh)
-		love.graphics.setColor(255, 255, 255, 255)
-		love.graphics.draw(overlaysnapshot, ww/2, wh/2, 0, s, s, sw/2, sh/2)
+		love.graphics.setColor(255, 255, 255)
+		love.graphics.draw(overlaysnapshot, 0, 0, 0, ww/sw, wh/sh)
+	else
+		love.graphics.setColor(0, 0, 0, 255)
+		love.graphics.rectangle("fill", 0, 0, ww, wh)
 	end
 	love.graphics.pop()
-
-	if gamecanvas then
-		love.graphics.setCanvas({gamecanvas, stencil=true})
-		love.graphics.clear(0, 0, 0, 0)
-	end
 	if drawunder then
 		drawunder()
 	end
@@ -187,29 +200,10 @@ function overlaytask_draw(drawunder)
 	love.graphics.setScissor()
 	love.graphics.setShader()
 	love.graphics.setColor(0, 0, 0, 127)
-	local dimw, dimh = getproperwindowsize()
-	love.graphics.rectangle("fill", 0, 0, dimw, dimh)
+	love.graphics.rectangle("fill", 0, 0, ww, wh)
 	love.graphics.setColor(255, 255, 255, 255)
 	centerprintscreen(overlay_animatedtext(overlayfrozen.text, overlayfrozen.start))
 	love.graphics.pop()
-
-	if gamecanvas then
-		love.graphics.setCanvas()
-		love.graphics.push("all")
-		love.graphics.origin()
-		love.graphics.setScissor()
-		love.graphics.setShader()
-		love.graphics.setBlendMode("alpha", "premultiplied")
-		love.graphics.setColor(255, 255, 255, 255)
-		local cw, ch = gamecanvas:getDimensions()
-		if letterboxfullscreen then
-			local s = math.min(ww/cw, wh/ch)
-			love.graphics.draw(gamecanvas, ww/2, wh/2, 0, s, s, cw/2, ch/2)
-		else
-			love.graphics.draw(gamecanvas, 0, 0, 0, ww/cw, wh/ch)
-		end
-		love.graphics.pop()
-	end
 	return true
 end
 
