@@ -1318,9 +1318,16 @@ function love.draw(donotupdate, snapshotting)
 		love.graphics.clear()
 		lovedraw(donotupdate, snapshotting)
 		love.graphics.setCanvas()
-		if letterboxfullscreen and not (shaders.passes[1].on or shaders.passes[2].on) then
-			love.graphics.setColor(0, 0, 0)
-			love.graphics.rectangle("fill", 0, 0, winwidth, winheight)
+		local shaderson = shaders.passes[1].on or shaders.passes[2].on
+		if letterboxfullscreen then
+			--with shaders on, the game was already put on the window by the shaders, so the canvas only holds what
+			--lovedraw drew after them (the warp fade and status overlays with fadeavoidantshaders): it goes on top
+			if shaderson then
+				love.graphics.setBlendMode("alpha", "premultiplied")
+			else
+				love.graphics.setColor(0, 0, 0)
+				love.graphics.rectangle("fill", 0, 0, winwidth, winheight)
+			end
 			local cw, ch = canvas:getWidth(), canvas:getHeight()--current size
 			local tw, th = winwidth, winheight--target size
 			local s
@@ -1328,9 +1335,18 @@ function love.draw(donotupdate, snapshotting)
 			else s = th/ch end
 			love.graphics.setColor(255, 255, 255)
 			love.graphics.draw(canvas, winwidth/2, winheight/2, 0, s, s, cw/2, ch/2)
+			if shaderson then
+				love.graphics.setBlendMode("alpha")
+			end
 		else
 			love.graphics.setColor(255, 255, 255)
+			if shaderson then
+				love.graphics.setBlendMode("alpha", "premultiplied")
+			end
 			love.graphics.draw(canvas, 0, 0, 0, winwidth/(width*16*scale), winheight/(224*scale))
+			if shaderson then
+				love.graphics.setBlendMode("alpha")
+			end
 		end
 
 		if android and not androidLowRes then
@@ -1605,6 +1621,13 @@ function lovedraw(donotupdate, snapshotting)
 	
 	shaders:postdraw()
 	if FadeAvoidantShaders then
+		--a shader pass leaves the window as the draw target, so what's drawn now would land on it unscaled (and the
+		--status overlays and the vignette would sit in the wrong place in a resized window). It's drawn on the game's
+		--canvas instead, which love.draw puts on the window the same way it does without shaders
+		if shaders.curcanvas and (resizable or android) and canvas then
+			love.graphics.setCanvas({canvas, stencil=true})
+			love.graphics.clear(0, 0, 0, 0)
+		end
 		warptransition_draw()
 		if not snapshotting and statusafterfade then
 			drawstatusoverlays()
