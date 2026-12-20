@@ -378,6 +378,9 @@ end
 
 local function setmouseownerforpage(page, player)
 	page = page or keybindpage
+	if playeraimsource_reset then
+		playeraimsource_reset() --(aiming starts from the mouse again)
+	end
 	if page == 1 then
 		mouseowner = player
 	elseif page == 2 then
@@ -580,6 +583,11 @@ optionscontrols_change_page = function(delta)
 	keybindpage = page
 	if guielements["ctrl_mouse"] then
 		guielements["ctrl_mouse"].var = (getmouseownerforpage(keybindpage) == skinningplayer)
+	end
+	--a page where the mouse is used has no aimx row or the ones under it: a row the keyboard is on there moves up to
+	--the last one that's left, the pause row
+	if optionsselection > optionscontrols_lastselection() then
+		optionsselection = optionscontrols_lastselection()
 	end
 	for _, name in ipairs(optionscontrols_controlnames) do
 		local el = guielements["ctrl_" .. name]
@@ -1051,6 +1059,18 @@ local function resetwarning_layout()
 	local resetx = 130 - ((resetlength + backlength)*8 + gap)/2
 	local backx = resetx + resetlength*8 + gap
 	return resetx, resetlength*8, backx, backlength*8
+end
+
+--x position and width of the new game warning's two options, shared by drawing and mouse selection. The pair is centred
+--as a whole, with the same gap as the reset warning, whatever the translations' lengths are ("go back" is "back" in
+--Better English, so adding the lengths and not subtracting them matters)
+local function newgamewarning_layout()
+	local newlength = utf8.len(TEXT["new game"])
+	local backlength = utf8.len(TEXT["go back"])
+	local gap = 32
+	local newx = math.floor(130 - ((newlength + backlength)*8 + gap)/2)
+	local backx = newx + newlength*8 + gap
+	return newx, newlength*8, backx, backlength*8
 end
 
 local function resetwarning_updatemouse(x, y)
@@ -4117,18 +4137,19 @@ function menu_draw()
             properprintF(TEXT["starting a new game will"], (130-(utf8.len(TEXT["starting a new game will"])*4))*scale, 100*scale)
             properprintF(TEXT["delete your existing save!"], (130-(utf8.len(TEXT["delete your existing save!"])*4))*scale, 110*scale)
             
+            local newx, newwidth, backx, backwidth = newgamewarning_layout()
             if newgamewarningcursor == 1 then
-                properprintF(">", (120-((utf8.len(TEXT["new game"])+utf8.len(TEXT["go back"]))*4)-16)*scale, 130*scale)
+                properprintF(">", (newx-10)*scale, 130*scale)
                 love.graphics.setColor(255, 255, 255, 255)
-                properprintF(TEXT["new game"], (130-((utf8.len(TEXT["new game"])+utf8.len(TEXT["go back"]))*4)-16)*scale, 130*scale)
+                properprintF(TEXT["new game"], newx*scale, 130*scale)
                 love.graphics.setColor(100, 100, 100, 255)
-                properprintF(TEXT["go back"], (130-((utf8.len(TEXT["new game"])-utf8.len(TEXT["go back"]))*4)+16)*scale, 130*scale)
+                properprintF(TEXT["go back"], backx*scale, 130*scale)
             else
-                properprintF(">", (120-((utf8.len(TEXT["new game"])-utf8.len(TEXT["go back"]))*4)+16)*scale, 130*scale)
+                properprintF(">", (backx-10)*scale, 130*scale)
                 love.graphics.setColor(100, 100, 100, 255)
-                properprintF(TEXT["new game"], (130-((utf8.len(TEXT["new game"])+utf8.len(TEXT["go back"]))*4)-16)*scale, 130*scale)
+                properprintF(TEXT["new game"], newx*scale, 130*scale)
                 love.graphics.setColor(255, 255, 255, 255)
-                properprintF(TEXT["go back"], (130-((utf8.len(TEXT["new game"])-utf8.len(TEXT["go back"]))*4)+16)*scale, 130*scale)
+                properprintF(TEXT["go back"], backx*scale, 130*scale)
             end
 
             love.graphics.pop()
@@ -6041,10 +6062,11 @@ end
 function menu_updatemouseselection(x,y)
 	if newgamewarning then
 		local x, y = x/scale, y/scale
-		local option1start = (130-((utf8.len(TEXT["new game"])+utf8.len(TEXT["go back"]))*4)-16) - 2
-		local option1end = option1start + (utf8.len(TEXT["new game"])*8) + 2
-		local option2start = (130-((utf8.len(TEXT["new game"])-utf8.len(TEXT["go back"]))*4)+16) - 2
-		local option2end = option2start + (utf8.len(TEXT["go back"])*8) + 2
+		local newx, newwidth, backx, backwidth = newgamewarning_layout()
+		local option1start = newx - 2
+		local option1end = newx + newwidth + 2
+		local option2start = backx - 2
+		local option2end = backx + backwidth + 2
 		if x > option1start and x < option1end and y > 128 and y < 140 then
 			newgamewarningcursor = 1
 		elseif x > option2start and x < option2end and y > 128 and y < 140 then

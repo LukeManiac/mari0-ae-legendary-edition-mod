@@ -56,6 +56,7 @@ The project covers a broad range of Mari0 AE systems, including:
 
 # What's New?
 
+* 🧱 With **Respawn where you died** off, the pause menu stacks **start over**, **accessibility** and **skip course**; camera setting changes show while paused; **skip course** freezes the game while fading; keyboard and joystick are off during the warp fade (see v1.9.1)
 * 🎨 Six new shaders: **Amber Terminal**, **Dream Warp**, **Golden Hour**, **LCD Grid**, **Pencil Sketch**, and **Solarize** (see **New Shaders** under v1.9.0)
 * 🧭 The options menu's tab dropdown is now a row of icon buttons for **controls**, **skins**, **misc.**, **cheats** and **accessibility**, so any tab is one click away (see **Icon Tabs** under v1.8.0)
 * 🛠️ The level editor's tabs and subtabs are icon buttons too (see **Icon Tabs in the Editor** under v1.8.0)
@@ -410,6 +411,61 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 # Changelog
 
 All notable releases and updates to **Legendary Edition** are documented here.
+
+## v1.9.1
+
+### ✨ Improvements
+
+#### 🧱 Pause Menu Button Stack
+
+With **Respawn where you died** off, **start over** was never given a position, so it was drawn in the top left corner of the window. The code that places the stacked buttons looped over a list whose first entry (the respawn button) is missing when that setting is off, and the loop stopped at the gap. Each button is placed on its own now.
+
+* **Respawn where you died off:** a stack, top to bottom: **start over**, **accessibility**, **skip course**. **Skip course** is left out until it's on offer, and **accessibility** drops to the bottom then. The pause menu's two columns move up to make room, like they do for any other stacked button.
+* **Respawn where you died on:** unchanged: **start over**, **respawn at previous death**, then a row with **accessibility** and **skip course** side by side.
+* **Keyboard and joystick:** Up and Down step through the stack one button at a time. Left and Right only do something in the side by side row. Down from the last button still goes to the accessibility page.
+
+#### 🎥 Cameras Update While Paused
+
+Changing **splitscreen multiplayer** or **horizontal splitscreen viewports** from the pause menu's accessibility page now fixes the camera at once, even though the game doesn't update while paused. Before, the old layout stayed on screen until the pause menu closed.
+
+* **No splitscreen:** when splitscreen is switched off, the shared camera goes back to the players and the tiles are built for it again.
+* **Splitscreen (vertical only):** with **horizontal splitscreen viewports** off, the viewports sit side by side, each with its camera on its player.
+* **Splitscreen (horizontal only):** with **horizontal splitscreen viewports** on, the viewports sit one above the other, each with its camera on its player.
+* **Switch order doesn't matter:** all three layouts are updated whichever one was on before, and **horizontal splitscreen viewports** can be changed while splitscreen is off, so the next time it's switched on it already has the right layout.
+
+#### ⏭️ Skip Course Freezes the Game
+
+When **skip course** is pressed in the pause menu, the game stays frozen while the screen fades out, as if it were still paused. Before, the pause menu closed and the game ran again under the fade. The freeze ends when the fade is over and the next course is loading (or straight away when transitions are off).
+
+#### 🚫 Inputs Off During the Warp Fade
+
+While the warp fade to black is on its way up, no keyboard or joystick input reaches the game. The pause key and the pause button are included.
+
+* **Presses:** key and button presses are ignored, so the game can't be paused, and nothing can be started, during the fade.
+* **Held controls:** held keys, joystick buttons, sticks and hats count as let go until the fade is over (`checkkey` and `joystickaxisdown` return false).
+* **Releases:** releases still go through, so nothing stays stuck.
+* **Mouse:** not affected.
+
+#### 🖱️ Mouse or Aim Axis, Whichever Was Used Last
+
+A player who uses the mouse (on any keybind page, **Uses the mouse**) and also has aim axes bound (`aimx` / `aimy`) now aims with whichever of the two was used last, only while the game is updating (not paused, not frozen, not in the Course Maker).
+
+* **Moving the mouse:** sets the portal gun to the mouse. It aims at the cursor, and the left and right mouse buttons shoot the portals.
+* **Pushing a bound aim axis:** sets the portal gun to the control-dependent inputs. It aims with the axes, and the **portal1** and **portal2** binds shoot, joystick buttons included. The mouse buttons shoot nothing for that player until the mouse is moved again.
+* **A held stick:** only counts when it has moved since last time, so a stick held still doesn't keep taking the aim back from the mouse.
+* **Every keybind page:** the mouse buttons used to shoot for the page 1 mouse owner only, while aiming already followed the mouse owner of any page. They now shoot for every player whose portal gun is on the mouse.
+* **Starting point:** the mouse, as before. Ticking or unticking **Uses the mouse** starts it again from the mouse.
+* **Without aim axes:** a player who uses the mouse but has no aim axes bound always uses the mouse.
+
+#### 🎛️ Controls Menu Row on Page Change
+
+In the controls menu (the options menu's **controls** tab and the pause menu's controls popup), a page where **Uses the mouse** is on has no **aimx** row or the ones under it. When the page is changed to one of those pages with the keyboard or joystick on **aimx** or a row under it, the selection moves up to the **pause** row, the last row that's left. Before, it stayed on a row that wasn't there.
+
+#### 🧭 New Game Warning Alignment
+
+The main menu's "starting a new game will delete your existing save!" popup now centres its **new game** and **go back** options as a pair, with the same gap as the reset warning's two options. Before, **go back** was placed with the two lengths subtracted instead of added, so it only lined up when both words were nearly as long as each other. With **Better English**, where it reads **back**, it ran straight on from **new game** (NEW GAMEBACK). The mouse's hit areas use the same layout (`newgamewarning_layout()` in `menu.lua`).
+
+For anyone working with the code: `gameinputblocked()` in `game.lua` is the one check for this. It's true while `warpfade` is set in the game. `accessibility_skipfrozen()` and `accessibility_refreshcameras()` are in `accessibility.lua`.
 
 ## v1.9.0
 

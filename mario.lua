@@ -3067,6 +3067,19 @@ local function getjoystickaimaxis(player, name)
 	return selectedvalue
 end
 
+--the bound aim axes' values (x, y) for a player, or nil when they have none bound
+function playeraimaxis(player)
+	if #getcontrolbindings(player, "aimx") == 0 and #getcontrolbindings(player, "aimy") == 0 then
+		return nil
+	end
+	local x = getjoystickaimaxis(player, "aimx")
+	local y = getjoystickaimaxis(player, "aimy")
+	if not x or not y then
+		return nil
+	end
+	return x, y
+end
+
 function mario:updateangle()
 	--UPDATE THE PLAYER ANGLE
 	if (self.portalgun == false) and (not self.characterdata.aimwithoutportalgun) and (not (playertype and playertype == "minecraft")) then
@@ -3101,7 +3114,7 @@ function mario:updateangle()
 		return false
 	end
 	
-	if playermouses(self.playernumber) then
+	if playeraimsmouse(self.playernumber) then
 		local scale = scale
 		if shaders and shaders.scale then scale = shaders.scale end
 		--where the mouse is in the level: in splitscreen, inside of this player's own viewport (see splitscreen_mouseworld)

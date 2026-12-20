@@ -1198,6 +1198,11 @@ function game_update(dt)
 		return
 	end
 
+	--"skip course" from the pause menu: the game stays frozen, as if it was still paused, while the screen fades out
+	if accessibility_skipfrozen() then
+		return
+	end
+
 	--accessibility (game speed): gameplay runs slower, from here on (the pause menu and its prompts above don't).
 	--Not in the Course Maker itself, and not online, where everyone has to run at the same speed
 	if not editormode and not (SERVER or CLIENT) then
@@ -1318,6 +1323,9 @@ function game_update(dt)
 		return
 	end
 	
+	--the portal gun goes to the control-dependent inputs when a bound aim axis is used (see playeraimsmouse)
+	aimsource_update()
+
 	--multiplayer flagpole: waiting for the others (see flagpole_update)
 	flagpole_update(dt)
 	
@@ -6291,6 +6299,9 @@ function player_joystickreleased(i, bind, joystick, button, enabled)
 end
 
 function game_keypressed(key, textinput, isrepeat)
+	if gameinputblocked() then
+		return --the screen is fading out: no keys reach the game, the pause key included
+	end
 	if key ~= "left" and key ~= "right" and key ~= "a" and key ~= "d" then
 		sliderkey_cancel()
 	end
@@ -6934,11 +6945,17 @@ function game_mousepressed(x, y, button)
 			editor_mousepressed(x, y, button)
 		end
 		
-		if not noupdate and objects["player"][mouseowner] then
-			if button == "l" then
-				objects["player"][mouseowner]:shootportal(1)
-			elseif button == "r" then
-				objects["player"][mouseowner]:shootportal(2)
+		if not noupdate and (button == "l" or button == "r") then
+			--every player whose portal gun is on the mouse (on any keybind page, see playeraimsmouse)
+			for i = 1, players do
+				local shooter = objects["player"][i]
+				if shooter and playeraimsmouse(i) then
+					if button == "l" then
+						shooter:shootportal(1)
+					else
+						shooter:shootportal(2)
+					end
+				end
 			end
 		end
 			
@@ -9653,6 +9670,82 @@ function playermouses(player)
 		or (mouseowner4 or 0) == player
 end
 
+--what a player who uses the mouse and also has aim axes bound (aimx / aimy) aims with right now: "mouse" or "control".
+--Whichever was used last while the game is updating wins: moving the mouse sets the portal gun to the mouse (it aims
+--at the cursor, and the mouse buttons shoot), pushing a bound aim axis sets it to the control-dependent inputs (it aims
+--with the axes, and the portal1 / portal2 binds shoot). nil: the mouse, as before
+playeraimsource = {}
+local aimaxislast = {} --the aim axes' values last seen, so a stick held still doesn't keep taking the aim back
+
+local function playerhasaimbindings(player)
+	return #getcontrolbindings(player, "aimx") > 0 or #getcontrolbindings(player, "aimy") > 0
+end
+
+--whether the player's portal gun is aimed (and shot) with the mouse
+function playeraimsmouse(player)
+	if not playermouses(player) then
+		return false
+	end
+	if playeraimsource[player] == "control" and playerhasaimbindings(player) then
+		return false
+	end
+	return true
+end
+
+--the mouse owner has been set again (the controls menu): start from the mouse
+function playeraimsource_reset()
+	playeraimsource = {}
+	aimaxislast = {}
+end
+
+--whether the game is running right now: not in the editor, not paused, not frozen
+local function gameisupdating()
+	if gamestate ~= "game" or editormode or noupdate or axefreezetimer then
+		return false
+	end
+	if pausemenu_isopen() or accessibility_skipfrozen() then
+		return false
+	end
+	if minigameplaying and minigame_hardfrozen() then
+		return false
+	end
+	return true
+end
+
+--love.mousemoved: the mouse moved, so the portal guns of the players who use it are set to it
+function aimsource_mousemoved(dx, dy)
+	if (dx or 0) == 0 and (dy or 0) == 0 then
+		return
+	end
+	if not gameisupdating() or not players then
+		return
+	end
+	for i = 1, players do
+		if playermouses(i) and playerhasaimbindings(i) then
+			playeraimsource[i] = "mouse"
+		end
+	end
+end
+
+--every frame the game updates: a bound aim axis that's pushed out past the deadzone and has moved since last time sets
+--the portal gun to the control-dependent inputs
+function aimsource_update()
+	for i = 1, players do
+		if playermouses(i) and playerhasaimbindings(i) then
+			local x, y = playeraimaxis(i)
+			if x and y and joystickpastdeadzone(math.sqrt(x*x + y*y)) then
+				local last = aimaxislast[i]
+				if not last or math.abs(x - last[1]) > 0.02 or math.abs(y - last[2]) > 0.02 then
+					playeraimsource[i] = "control"
+				end
+				aimaxislast[i] = {x, y}
+			else
+				aimaxislast[i] = nil
+			end
+		end
+	end
+end
+
 function clearadditionalcontrolbindings(player)
 	for page = 2, 4 do
 		local controlset = getcontrolset(page)
@@ -9689,6 +9782,12 @@ end
 --(minigames without one: Snake Slither Scramble, Boo Baffler Bash, Block Beat Bonanza)
 function controlplayers()
 	return math.max(players or 0, 1)
+end
+
+--whether keyboard and joystick input is off: the screen is fading out to the next map (warpfade is set from the moment
+--the fade starts until the next map is loading)
+function gameinputblocked()
+	return gamestate == "game" and warpfade ~= nil
 end
 
 function isPauseKey(key)
@@ -9847,6 +9946,9 @@ local function checkkeybinding(s, i, n)
 end
 
 function checkkey(s,i,n)
+	if gameinputblocked() then
+		return false --held keys and buttons count as let go while the screen fades out
+	end
 	if android and androidButtonDown(i,n) then
 		return true
 	end
@@ -9911,6 +10013,9 @@ function controlinputrelease(player, name)
 end
 
 function joystickaxisdown(player, name)
+	if gameinputblocked() then
+		return false
+	end
 	for _, binding in ipairs(getcontrolbindings(player, name)) do
 		if binding[1] == "joy" and binding[3] ~= "but" and checkkeybinding(binding, player, name) then
 			return true
@@ -9970,6 +10075,9 @@ function joystickvirtualbuttons_update()
 end
 
 function game_joystickpressed( joystick, button )
+	if gameinputblocked() then
+		return --the screen is fading out: no buttons reach the game, the pause button included
+	end
 	if minigameplaying and minigame_hardfrozen() then
 		return --frozen before the results screen: no controls at all (see minigame_finish)
 	end
@@ -10031,14 +10139,14 @@ function game_joystickpressed( joystick, button )
 				end
 				
 				if controlbindingmatchesjoy(i, "portal1", joystick, button) then
-					if i ~= mouseowner and controlinputpress(i, "portal1", "joybutton", joystick, button) then
+					if not playeraimsmouse(i) and controlinputpress(i, "portal1", "joybutton", joystick, button) then
 						player:shootportal(1)
 					end
 					return
 				end
 				
 				if controlbindingmatchesjoy(i, "portal2", joystick, button) then
-					if i ~= mouseowner and controlinputpress(i, "portal2", "joybutton", joystick, button) then
+					if not playeraimsmouse(i) and controlinputpress(i, "portal2", "joybutton", joystick, button) then
 						player:shootportal(2)
 					end
 					return

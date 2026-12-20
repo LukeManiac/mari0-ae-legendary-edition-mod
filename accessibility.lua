@@ -281,6 +281,40 @@ function accessibility_loadconfigvalue(name, value)
 	return true
 end
 
+--the camera settings: no split screen, split screen (viewports side by side), split screen (horizontal viewports, one
+--above the other)
+local CAMERALAYOUTKEYS = {splitscreenmultiplayer = true, horizontalsplitscreenviewports = true}
+
+--puts the cameras into the layout the settings pick, straight away. The pause menu doesn't update the game, so without
+--this a change would only show once the game runs again. It goes for all three layouts, whichever of them was on before:
+--the viewports are laid out again with their cameras on their players, and when split screen has just gone off the
+--shared camera goes back to the players and the tiles are built for it
+function accessibility_refreshcameras()
+	if gamestate ~= "game" or not (objects and objects["player"] and objects["player"][1]) then
+		return
+	end
+	local wassplit = splitscreenwasactive
+	splitscreen_reset() --(forgets the viewports' cameras, fades and layout animation)
+	splitscreenviewscache = nil
+	splitscreencanvases = {} --(a viewport's canvas remembers how much of the level it showed in the old layout)
+	if camerasmoothingstate then
+		for i = 1, 4 do
+			camerasmoothingstate["view" .. i] = nil
+		end
+	end
+	if splitscreenactive() then
+		splitscreen_update(0) --(it snaps every viewport's camera to its player, as the viewports are new)
+	elseif wassplit then
+		camerasnap(nil, nil, true)
+		updatespritebatch()
+		queuespritebatchupdate = false
+		spritebatchX[1] = math.floor(splitxscroll[1])
+		spritebatchY[1] = math.floor(splityscroll[1])
+		prevxscroll = splitxscroll[1]
+		prevyscroll = splityscroll[1]
+	end
+end
+
 --changes a setting and does what it takes for it to show straight away. nosave: don't save yet (a slider being dragged)
 function accessibility_set(key, value, nosave)
 	local item = ITEMS[key]
@@ -301,6 +335,9 @@ function accessibility_set(key, value, nosave)
 	accessibility[key] = value
 	if FROMNITPICKS[key] then
 		applynitpicksetting(key)
+	end
+	if CAMERALAYOUTKEYS[key] then
+		accessibility_refreshcameras()
 	end
 	if not nosave and saveconfig then
 		saveconfig()
@@ -932,6 +969,18 @@ local function skiptonext()
 	nextlevel()
 end
 
+--"skip course" from the pause menu is fading the screen out: the game stays frozen, as if it was still paused
+accessibilityskipfreeze = false
+
+--whether the game is frozen by a "skip course" fade (game_update). It lets go once the fade is over (the next course is
+--loading) or never began (transitions are off, so the next course loaded at once)
+function accessibility_skipfrozen()
+	if accessibilityskipfreeze and (gamestate ~= "game" or not warpfade) then
+		accessibilityskipfreeze = false
+	end
+	return accessibilityskipfreeze
+end
+
 --skips to the next course, from the pause menu
 function accessibility_skipcourse()
 	if gamestate ~= "game" or not accessibility_canskip() then
@@ -939,6 +988,7 @@ function accessibility_skipcourse()
 	end
 	pausemenuopen = false
 	pausedaudio = nil
+	accessibilityskipfreeze = true --the game stays frozen while the screen fades out (see accessibility_skipfrozen)
 	skiptonext()
 end
 
@@ -2104,10 +2154,13 @@ end
 --button that hasn't been made yet counts as one line tall
 function pausemenu_buttonstop()
 	local y = bottomrowy()
-	local stack = {
-		{"pause_respawnbutton", accessibility_respawnpreviousshown()},
-		{"pause_startoverbutton", accessibility_startovershown()},
-	}
+	local stack = {}
+	if not accessibility.respawnwheredied and accessibility_canskip() then
+		--without respawn where you died, "accessibility" sits above "skip course" instead of beside it
+		table.insert(stack, {"pause_a11ybutton", true})
+	end
+	table.insert(stack, {"pause_respawnbutton", accessibility_respawnpreviousshown()})
+	table.insert(stack, {"pause_startoverbutton", accessibility_startovershown()})
 	for _, b in ipairs(stack) do
 		if b[2] then
 			local h = 15
@@ -2130,28 +2183,56 @@ local function stackedpressable(col)
 	return false
 end
 
---the stacked buttons the keyboard can be on, bottom first
-local function stackedbuttons()
-	local stack = {}
-	for _, col in ipairs({PAUSEBUTTON_RESPAWN, PAUSEBUTTON_STARTOVER}) do
+--the buttons the keyboard can be on, as rows from the top down. A row with two buttons has Left and Right between them.
+--With respawn where you died on: "start over", "respawn at previous death", then the bottom row ("accessibility" and
+--"skip course" side by side). With it off: "start over", "accessibility" and "skip course", one under the other
+local function navrows()
+	local rows = {}
+	for _, col in ipairs({PAUSEBUTTON_STARTOVER, PAUSEBUTTON_RESPAWN}) do
 		if stackedpressable(col) then
-			table.insert(stack, col)
+			table.insert(rows, {col})
 		end
 	end
-	return stack
-end
-
---the bottom row button the keyboard was on before going up into the stack, so Down out of it goes back there
-local stackfrom = nil
-
---the bottom row button Down out of the stack goes to: the one the keyboard came up from, or "skip course" (on the right,
---under the right column the keyboard came down from) when it came down into the stack, or "accessibility" without it
-local function stackanchor()
-	if stackfrom ~= PAUSEBUTTON_A11Y and pausemenu_skipshown() then
-		return PAUSEBUTTON_SKIP
+	if accessibility.respawnwheredied then
+		if pausemenu_skipshown() then
+			table.insert(rows, {PAUSEBUTTON_A11Y, PAUSEBUTTON_SKIP})
+		else
+			table.insert(rows, {PAUSEBUTTON_A11Y})
+		end
+	else
+		table.insert(rows, {PAUSEBUTTON_A11Y})
+		if pausemenu_skipshown() then
+			table.insert(rows, {PAUSEBUTTON_SKIP})
+		end
 	end
-	return PAUSEBUTTON_A11Y
+	return rows
 end
+
+--the index of the row a button is in, or nil
+local function rowindex(rows, col)
+	for i, row in ipairs(rows) do
+		for _, c in ipairs(row) do
+			if c == col then
+				return i
+			end
+		end
+	end
+	return nil
+end
+
+--the button the keyboard lands on when it moves into a row with two buttons: the one it came up from, or the one on the
+--right ("skip course", which is under the right column the keyboard came down from)
+local function columninrow(row, preferred)
+	for _, c in ipairs(row) do
+		if c == preferred then
+			return c
+		end
+	end
+	return row[#row]
+end
+
+--the bottom row button the keyboard was on before going up out of it, so Down back into it goes to the same one
+local stackfrom = nil
 
 --the right edge of the pause menu's left column text that runs between top and bottom (game pixels), or 0. The options
 --are drawn at width*8-135, 25 pixels apart, with their second line 10 pixels under the first, moved with the centred
@@ -2212,102 +2293,108 @@ local function pausebuttons()
 		guielements["pause_startoverbutton"] = nil
 	end
 
-	--the bottom row, side by side in the middle
-	local rowy = bottomrowy()
-	local total = buttonwidth(main)
-	if skip then
-		total = total + PAUSEBUTTON_GAP + buttonwidth(skip)
-	end
-	local x = math.floor(width*8 - total/2)
-	main.x, main.y = x, rowy
-	if skip then
-		skip.x, skip.y = x + buttonwidth(main) + PAUSEBUTTON_GAP, rowy
+	--one button in the middle of the pause box, but kept inside it (4 pixels in from its right edge) and clear of the left
+	--column's text beside it, in case a long label can't be in the middle
+	local function placecentred(el, y)
+		local w, h = buttonwidth(el), buttonheight(el)
+		local bx = math.floor(width*8 - w/2)
+		bx = math.min(bx, width*8 + 150 - 4 - w)
+		bx = math.max(bx, leftcolumnright(y, y + h) + 4)
+		el.x, el.y = math.floor(bx), y
 	end
 
-	--the stack above the bottom row, bottom first: each one in the middle of the pause box, but kept inside it (4 pixels
-	--in from its right edge) and clear of the left column's text beside it, in case a long label can't be in the middle
-	local y = rowy
-	for _, el in ipairs({respawn, startover}) do
+	local rowy = bottomrowy()
+	local top = rowy --the top of the highest button placed so far
+	--puts a button above the highest one so far (a missing one is left out)
+	local function stackabove(el)
 		if el then
-			local w, h = buttonwidth(el), buttonheight(el)
-			y = y - PAUSEBUTTON_STACKGAP - h
-			local bx = math.floor(width*8 - w/2)
-			bx = math.min(bx, width*8 + 150 - 4 - w)
-			bx = math.max(bx, leftcolumnright(y, y + h) + 4)
-			el.x, el.y = math.floor(bx), y
+			local y = top - PAUSEBUTTON_STACKGAP - buttonheight(el)
+			placecentred(el, y)
+			top = y
 		end
 	end
 
+	if accessibility.respawnwheredied then
+		--the bottom row, side by side in the middle
+		local total = buttonwidth(main)
+		if skip then
+			total = total + PAUSEBUTTON_GAP + buttonwidth(skip)
+		end
+		local x = math.floor(width*8 - total/2)
+		main.x, main.y = x, rowy
+		if skip then
+			skip.x, skip.y = x + buttonwidth(main) + PAUSEBUTTON_GAP, rowy
+		end
+	else
+		--one under the other: "skip course" at the bottom (when it's on offer), "accessibility" above it
+		if skip then
+			placecentred(skip, rowy)
+			stackabove(main)
+		else
+			placecentred(main, rowy)
+		end
+	end
+
+	--the stack above, bottom first. (Each one is checked on its own: a table with a missing button in the middle would
+	--end a loop over it early, and everything after it would stay in the top left corner)
+	stackabove(respawn)
+	stackabove(startover)
+
 	--the keyboard can't stay on a button that's gone, or that can't be pressed
-	if pausemenubuttoncol == PAUSEBUTTON_SKIP and not skip then
+	if not rowindex(navrows(), pausemenubuttoncol) then
 		pausemenubuttoncol = PAUSEBUTTON_A11Y
-	elseif (pausemenubuttoncol == PAUSEBUTTON_RESPAWN or pausemenubuttoncol == PAUSEBUTTON_STARTOVER)
-		and not stackedpressable(pausemenubuttoncol) then
-		pausemenubuttoncol = stackanchor()
 	end
 	return main, skip, respawn, startover
 end
 
-local function isstacked(col)
-	return col == PAUSEBUTTON_RESPAWN or col == PAUSEBUTTON_STARTOVER
-end
-
---the keyboard on the pause menu's button rows: Left and Right move along the bottom row
+--the keyboard on the pause menu's button rows: Left and Right move along a row with two buttons (the bottom row, with
+--respawn where you died on)
 function pausemenu_buttonmove(dir)
-	if isstacked(pausemenubuttoncol) then
-		return --above the row: Up and Down move from it
+	local rows = navrows()
+	local at = rowindex(rows, pausemenubuttoncol)
+	local row = at and rows[at]
+	if not row or #row < 2 then
+		return
 	end
-	if pausemenu_skipshown() then
-		pausemenubuttoncol = math.max(PAUSEBUTTON_A11Y, math.min(PAUSEBUTTON_SKIP, pausemenubuttoncol + dir))
-	else
-		pausemenubuttoncol = PAUSEBUTTON_A11Y
+	for n, c in ipairs(row) do
+		if c == pausemenubuttoncol then
+			pausemenubuttoncol = row[math.max(1, math.min(#row, n + dir))]
+			return
+		end
 	end
 end
 
---the keyboard coming down onto the buttons from the row above: onto the top of the stack, since it's the nearest
+--the keyboard coming down onto the buttons from the row above: onto the top one, since it's the nearest
 function pausemenu_buttonenter()
 	stackfrom = nil
-	local stack = stackedbuttons()
-	if #stack > 0 then
-		pausemenubuttoncol = stack[#stack]
-	elseif isstacked(pausemenubuttoncol) then
-		pausemenubuttoncol = PAUSEBUTTON_A11Y
+	local first = navrows()[1]
+	for _, c in ipairs(first) do
+		if c == pausemenubuttoncol then
+			return --(already on a button of the top row)
+		end
 	end
+	pausemenubuttoncol = first[1]
 end
 
---Up (dir -1) or Down (dir 1) on the buttons: through the stack, and between it and the bottom row under it.
---Returns true when it moved, false when the key leaves the buttons as usual
+--Up (dir -1) or Down (dir 1) on the buttons: from one row to the next. Returns true when it moved, false when the key
+--leaves the buttons as usual (up from the top row, down from the bottom one)
 function pausemenu_buttonvertical(dir)
-	local stack = stackedbuttons()
-	if #stack == 0 then
+	local rows = navrows()
+	local at = rowindex(rows, pausemenubuttoncol)
+	if not at then
 		return false
 	end
-	local at = 0 --0: the bottom row
-	for i, col in ipairs(stack) do
-		if col == pausemenubuttoncol then
-			at = i
-		end
-	end
-	if at == 0 then
-		--up from either button of the bottom row, since the stack is over the middle of both
-		if dir < 0 then
-			stackfrom = pausemenubuttoncol
-			pausemenubuttoncol = stack[1]
-			return true
-		end
+	local target = at + dir
+	if target < 1 or target > #rows then
 		return false
 	end
-	if dir < 0 then
-		if at < #stack then
-			pausemenubuttoncol = stack[at + 1]
-			return true
-		end
-		return false --up from the top of the stack: the row above
+	if #rows[at] > 1 then
+		stackfrom = pausemenubuttoncol
 	end
-	if at > 1 then
-		pausemenubuttoncol = stack[at - 1]
+	if #rows[target] > 1 then
+		pausemenubuttoncol = columninrow(rows[target], stackfrom)
 	else
-		pausemenubuttoncol = stackanchor()
+		pausemenubuttoncol = rows[target][1]
 	end
 	return true
 end

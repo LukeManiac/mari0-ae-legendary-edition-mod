@@ -2921,6 +2921,7 @@ function love.mousemoved(x, y, dx, dy, istouch)
 		if editormode then
 			editor_mousemoved(x, y, dx, dy)
 		end
+		aimsource_mousemoved(dx, dy) --the portal gun goes to the mouse (only while the game is updating)
 	end
 end
 
