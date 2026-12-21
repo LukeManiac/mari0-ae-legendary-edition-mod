@@ -56,6 +56,7 @@ The project covers a broad range of Mari0 AE systems, including:
 
 # What's New?
 
+* 🎵 Music changers have a new **top priority** checkbox: a top priority one that's on plays over everything else in the music priority (see v1.9.2)
 * 🧱 With **Respawn where you died** off, the pause menu stacks **start over**, **accessibility** and **skip course**; camera setting changes show while paused; **skip course** freezes the game while fading; keyboard and joystick are off during the warp fade (see v1.9.1)
 * 🎨 Six new shaders: **Amber Terminal**, **Dream Warp**, **Golden Hour**, **LCD Grid**, **Pencil Sketch**, and **Solarize** (see **New Shaders** under v1.9.0)
 * 🧭 The options menu's tab dropdown is now a row of icon buttons for **controls**, **skins**, **misc.**, **cheats** and **accessibility**, so any tab is one click away (see **Icon Tabs** under v1.8.0)
@@ -411,6 +412,34 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 # Changelog
 
 All notable releases and updates to **Legendary Edition** are documented here.
+
+## v1.9.2
+
+### 🧩 New Features
+
+#### 🎵 Top Priority Music Changers
+
+Music changers have a new **top priority** checkbox in their right-click menu (attribute `toppriority`, off by default). While a top priority music changer is on, its song plays before anything else in the music priority.
+
+The order, from the top:
+
+1. Top priority music changers
+2. Mega Mushroom
+3. Starman
+4. DK Hammer
+5. Swimwing
+6. P-Switch
+7. Other music changers
+8. The course's music
+
+* **Several on at once:** the last one in the list plays. The list goes through the course row by row, top to bottom and left to right, so the lowest one wins, and the rightmost of those in the same row. The order they were switched on doesn't matter.
+* **Staying on:** switching on a music changer never switches off a top priority one. A normal music changer still replaces other normal ones.
+* **Waiting underneath:** a normal music changer switched on during a top priority song stays on, and plays once every top priority one is off and no powerup or P-Switch theme is going.
+* **Switching off:** the music goes to the next top priority music changer that's on, then to whatever is next in the order above.
+* **Low time:** the warning sound still plays first. The top priority song follows it, using its fast version if it has one.
+* **Older courses:** their music changers have **top priority** off, so they work like before.
+
+For anyone working with the code: `musicchanger:gettoppriority()` returns the music changer that wins, or `nil`, and `playtopprioritychanger()` in `game.lua` plays its song. The attribute is the fourth value of the music changer's right-click data.
 
 ## v1.9.1
 

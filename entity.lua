@@ -1243,7 +1243,7 @@ rightclicktype["kingbill"] = {
 }
 rightclicktype["musicchanger"] = {
 	name = "music changer",
-	default = "overworld|1|false",
+	default = "overworld|1|false|false",
 	varfunc = function(v, i)
 		if i == 1 then
 			local f = 1
@@ -1272,6 +1272,7 @@ rightclicktype["musicchanger"] = {
 	end,
 	format = {
 		{"checkbox", 3, "visible"},
+		{"checkbox", 4, "top priority"},
 		"change music to",
 		{"dropdown", 1, 15, function(v) rightclickobjects[3].var = v; rightclickvalues2[1] = rightclicktype["musicchanger"].t[v] end, {"overworld", "underground", "castle", "underwater", "star", "custom", "none"}}, --"dropdown", var, width (in chars), func, {entries}
 		"custom music id",

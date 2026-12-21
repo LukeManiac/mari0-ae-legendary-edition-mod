@@ -518,7 +518,12 @@ function animation:update(dt)
 							custommusic = musicname
 						end
 					end
-					playmusictrack(musicname)
+					local forced = musicchanger:gettoppriority()
+					if forced then
+						playtopprioritychanger(forced)
+					else
+						playmusictrack(musicname)
+					end
 					--playmusic()
 				end
 			elseif v[1] == "playsound" then

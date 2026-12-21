@@ -37,6 +37,7 @@ function musicchanger:init(x, y, r, music)
 		self.music = mappackfolder .. "/" .. mappack .. "/" .. self.m
 	end
 	self.visible = ((vars[3] or "true") == "true")
+	self.toppriority = (vars[4] == "true")
 	self.on = false
 	
 	self.outtable = {}
@@ -61,14 +62,35 @@ function musicchanger:draw()
 	end
 end
 
+--the last music changer in the list that's both on and top priority, nil if there isn't one
+function musicchanger:gettoppriority()
+	if not (objects and objects["musicchanger"]) then
+		return nil
+	end
+	local lasttoppriority = nil
+	for j, w in ipairs(objects["musicchanger"]) do
+		if w.on and w.toppriority then
+			lasttoppriority = w
+		end
+	end
+	return lasttoppriority
+end
+
 function musicchanger:play()
-	--stop all music changers
-	for j, w in pairs(objects["musicchanger"]) do
-		if w.cox ~= self.cox or w.coy ~= self.coy then
-			w:cease()
+	--a normal music changer replaces the other normal ones. top priority ones are never switched off by another
+	if not self.toppriority then
+		for j, w in pairs(objects["musicchanger"]) do
+			if w ~= self and not w.toppriority then
+				w:cease()
+			end
 		end
 	end
 	self.on = true
+	local top = musicchanger:gettoppriority()
+	if top then
+		playtopprioritychanger(top)
+		return
+	end
 	if topprioritytheme() then
 		return --a powerup or p-switch theme beats it: it starts when that's over (see updatemusicpriority)
 	end
@@ -78,16 +100,25 @@ function musicchanger:play()
 end
 
 function musicchanger:stop()
-	stopmusictrack(self.music)
-	self.on = false
-	if not topprioritytheme() then
+	self:cease()
+	local top = musicchanger:gettoppriority()
+	if top then
+		playtopprioritychanger(top)
+	elseif self.toppriority then
+		--hand back to a powerup theme, a normal music changer or the level music
+		stopmusic()
+		updatemusicpriority()
+	elseif not topprioritytheme() then
 		playmusic()
 	end
 end
 
 function musicchanger:cease()
-	stopmusictrack(self.music)
 	self.on = false
+	local top = musicchanger:gettoppriority()
+	if not (top and top.music == self.music) then
+		stopmusictrack(self.music) --(left alone if the top priority song is the same one)
+	end
 end
 
 function musicchanger:input(t)

@@ -10174,7 +10174,9 @@ function mario:star()
 	self.starglowtimer = 0
 	self.starred = true
 	self.starcombo = 1 --a new star starts the star combo over
-	music:stop(custommusic)
+	if not musicchanger:gettoppriority() then
+		music:stop(custommusic)
+	end
 	updatemusicpriority()
 end
 

@@ -10251,6 +10251,11 @@ function playmusic()
 	if (editormode and (not PlayMusicInEditor)) or NoMusic then
 		return
 	end
+	local top = musicchanger:gettoppriority()
+	if top then
+		playtopprioritychanger(top)
+		return
+	end
 	if musici >= 7 then
 		if custommusic then
 			music:play(custommusic, not nolowtime and (mariotime < 100 and mariotime > 0))
@@ -10394,8 +10399,28 @@ function dkhammeractive()
 	return false
 end
 
---the music changer that's switched on, if there is one
+--plays a top priority music changer's song over everything else. nothing restarts if it's already playing
+function playtopprioritychanger(changer)
+	if queuelowtime or levelfinished then
+		return --the low time warning calls updatemusicpriority when it's done
+	end
+	for _, name in ipairs({"megamushroom", "starmusic", "dkhammer", "swimwing", "pbutton"}) do
+		if name ~= changer.music then
+			music:stoptrack(name)
+		end
+	end
+	if not music:trackplaying(changer.music) then
+		stopmusic()
+		playmusictrack(changer.music)
+	end
+end
+
+--the music changer that's switched on, if there is one (top priority ones come first)
 function activemusicchanger()
+	local top = musicchanger:gettoppriority()
+	if top then
+		return top
+	end
 	if not (objects and objects["musicchanger"]) then
 		return nil
 	end
@@ -10440,10 +10465,16 @@ function playprioritytrack(name)
 	end
 end
 
---priority: 1. megamushroom, 2. starmusic, 3. dkhammer, 4. swimwing, 5. pbutton, 6. an active music changer, 7. level music
+--priority: 1. a top priority music changer, 2. megamushroom, 3. starmusic, 4. dkhammer, 5. swimwing, 6. pbutton, 7. any other active music changer, 8. level music
 function updatemusicpriority()
 	if queuelowtime then
 		return --the low time warning calls this again when it's done
+	end
+	
+	local forced = musicchanger:gettoppriority()
+	if forced then
+		playtopprioritychanger(forced)
+		return
 	end
 	
 	local top = topprioritytheme()

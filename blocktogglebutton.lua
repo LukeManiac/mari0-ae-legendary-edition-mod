@@ -329,7 +329,8 @@ function blocktogglebutton:press(a, b)
 		playsound(bulletbillsound)
 		if self.t == "p" then
 			local top = topprioritytheme()
-			local higherpriority = top and top ~= "pbutton" --mega mushroom, starman, dk hammer or swimwing
+			local forced = musicchanger:gettoppriority()
+			local higherpriority = forced or (top and top ~= "pbutton") --top priority music changer, mega mushroom, starman, dk hammer or swimwing
 			if not higherpriority then
 				stopmusic()
 			end
