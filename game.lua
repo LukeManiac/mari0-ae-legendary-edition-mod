@@ -10410,7 +10410,7 @@ function playtopprioritychanger(changer)
 		end
 	end
 	if not music:trackplaying(changer.music) then
-		stopmusic()
+		music:stopall() --whatever else is playing, not just the songs stopmusic knows about
 		playmusictrack(changer.music)
 	end
 end

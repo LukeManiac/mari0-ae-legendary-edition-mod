@@ -1,5 +1,7 @@
 musicchanger = class:new()
 
+local playcount = 0 --goes up every time a music changer is switched on
+
 function musicchanger:init(x, y, r, music)
 	self.x = x
 	self.y = y
@@ -39,6 +41,7 @@ function musicchanger:init(x, y, r, music)
 	self.visible = ((vars[3] or "true") == "true")
 	self.toppriority = (vars[4] == "true")
 	self.on = false
+	self.playorder = 0
 	
 	self.outtable = {}
 end
@@ -62,18 +65,18 @@ function musicchanger:draw()
 	end
 end
 
---the last music changer in the list that's both on and top priority, nil if there isn't one
+--the top priority music changer that was switched on last, nil if none is on
 function musicchanger:gettoppriority()
 	if not (objects and objects["musicchanger"]) then
 		return nil
 	end
-	local lasttoppriority = nil
+	local newest = nil
 	for j, w in ipairs(objects["musicchanger"]) do
-		if w.on and w.toppriority then
-			lasttoppriority = w
+		if w.on and w.toppriority and ((not newest) or w.playorder > newest.playorder) then
+			newest = w
 		end
 	end
-	return lasttoppriority
+	return newest
 end
 
 function musicchanger:play()
@@ -86,6 +89,13 @@ function musicchanger:play()
 		end
 	end
 	self.on = true
+	playcount = playcount + 1
+	self.playorder = playcount
+	--a top priority song doesn't wait for the low time warning, it cuts it off
+	if self.toppriority and queuelowtime and not levelfinished then
+		lowtimesound:stop()
+		queuelowtime = false
+	end
 	local top = musicchanger:gettoppriority()
 	if top then
 		playtopprioritychanger(top)

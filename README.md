@@ -419,7 +419,7 @@ All notable releases and updates to **Legendary Edition** are documented here.
 
 #### 🎵 Top Priority Music Changers
 
-Music changers have a new **top priority** checkbox in their right-click menu (attribute `toppriority`, off by default). While a top priority music changer is on, its song plays before anything else in the music priority.
+Music changers have a new **top priority** checkbox in their right-click menu (attribute `toppriority`, off by default). While a top priority music changer is on, its song plays before anything else in the music priority. It starts the moment the changer is switched on, whatever music is playing, including the star theme while a player has a Starman.
 
 The order, from the top:
 
@@ -432,11 +432,11 @@ The order, from the top:
 7. Other music changers
 8. The course's music
 
-* **Several on at once:** the last one in the list plays. The list goes through the course row by row, top to bottom and left to right, so the lowest one wins, and the rightmost of those in the same row. The order they were switched on doesn't matter.
+* **Several on at once:** the one switched on last plays. Where the changers sit in the course doesn't matter.
 * **Staying on:** switching on a music changer never switches off a top priority one. A normal music changer still replaces other normal ones.
 * **Waiting underneath:** a normal music changer switched on during a top priority song stays on, and plays once every top priority one is off and no powerup or P-Switch theme is going.
-* **Switching off:** the music goes to the next top priority music changer that's on, then to whatever is next in the order above.
-* **Low time:** the warning sound still plays first. The top priority song follows it, using its fast version if it has one.
+* **Switching off:** the music goes back to the most recently switched on top priority music changer that's still on, then to whatever is next in the order above.
+* **Low time:** switching one on during the warning sound cuts the warning off and starts the song straight away. If it's already on when the warning starts, the warning plays first and the song follows. Either way, it uses its fast version if it has one.
 * **Older courses:** their music changers have **top priority** off, so they work like before.
 
 For anyone working with the code: `musicchanger:gettoppriority()` returns the music changer that wins, or `nil`, and `playtopprioritychanger()` in `game.lua` plays its song. The attribute is the fourth value of the music changer's right-click data.
