@@ -466,6 +466,10 @@ Climbing down off the bottom of a fence now switches to the regular falling anim
 
 The same check is used in all split screen, so other things that only happen on screen now cover the whole of each viewport too.
 
+#### 🎥 Camera on Teleports
+
+When an animation or an enemy teleports a player, the camera now cuts straight to where it's going, with **smooth camera** on or off. The previous and current camera are both set to the new position, so nothing eases over from the old spot, including with the centered and modern multiplayer cameras. In split screen, only the viewports following a teleported player move. Disabled scrolling and autoscrolling are left as they are. As before, an enemy's teleport only counts when it moves the player more than 4 tiles across or down.
+
 #### 🚪 Warps and Fades
 
 * The whole game now freezes while the screen fades to black.

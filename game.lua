@@ -308,20 +308,63 @@ local function interpolatecenteredcamera(axis, split, target)
 	return lerp(from, target, p)
 end
 
-function registercameraportaltransition()
-	if CompletelyCenteredCamera then
-		startcenteredcameraanimation()
-	end
-	if ModernMultiplayerCamera and players >= 2 and not CLIENT and not SERVER and not splitscreenactive() then
-		local last = modernmultiplayerlastfocus
-		if last then
-			modernmultiplayeranim = {
-				fromx = last.x,
-				fromy = last.y,
-				start = love.timer.getTime()
-			}
+--an animation or an enemy teleported the players in "teleported": the camera cuts straight to where it's going, with
+--camerasmoothing on or off. The previous and current camera are both set there, so nothing eases from the old spot
+function registercameraportaltransition(teleported)
+	centeredcameraanim = nil
+	centeredseeking = false
+	modernmultiplayeranim = nil
+	modernmultiplayerlastfocus = nil
+
+	if splitscreenactive() then
+		--only the viewports following a teleported player move
+		local views = getsplitscreenviews()
+		for i = 1, #views do
+			local p = splitscreen_viewtarget(i)
+			if p and tablecontains(teleported, p) then
+				camerasmoothing_restore("view" .. i, splitcamx, splitcamy, i)
+				local oldx, oldy = splitcamx[i], splitcamy[i]
+				splitscreen_updatecamera(i, views[i], p, nil, 0, true)
+				--an axis that isn't allowed to scroll, or that autoscrolls, stays where it is
+				if oldx and (autoscrollx == false or autoscrollingx) then
+					splitcamx[i] = oldx
+				end
+				if oldy and (autoscrolly == false or autoscrollingy) then
+					splitcamy[i] = oldy
+				end
+				camerasmoothingstate["view" .. i] = nil
+			end
 		end
+		return
 	end
+
+	if not autoscroll then
+		return
+	end
+
+	--work from the real camera, not the smoothed one
+	camerasmoothing_restore("shared", splitxscroll, splityscroll, 1)
+	xscroll, yscroll = splitxscroll[1], splityscroll[1]
+	local oldx, oldy = xscroll, yscroll
+
+	camerasnap(nil, nil, false, false, true)
+
+	--autoscrolling stays in charge of its axis, and camera setting 3 never scrolls back
+	if autoscrollingx or (camerasetting == 3 and xscroll < oldx) then
+		xscroll = oldx
+	end
+	if autoscrollingy then
+		yscroll = oldy
+	end
+
+	splitxscroll[1], splityscroll[1] = xscroll, yscroll
+	prevxscroll, prevyscroll = xscroll, yscroll
+	yscrolltarget = yscroll
+	camerasmoothingstate["shared"] = nil
+
+	updateenemycamerarelativepositions()
+	generatespritebatch()
+	spritebatchX[1], spritebatchY[1] = math.floor(xscroll), math.floor(yscroll)
 end
 
 --whether the pause menu counts as open: open, or still closing. The game stays paused until it has finished closing
@@ -10838,7 +10881,7 @@ function cameraypan(target, t)
 	ypantimer = 0
 end
 
-function camerasnap(targetx, targety, anim, nospawn)
+function camerasnap(targetx, targety, anim, nospawn, followfocus)
 	if (not autoscroll) and (not anim) then
 		return
 	end
@@ -10873,6 +10916,14 @@ function camerasnap(targetx, targety, anim, nospawn)
 			end
 		end
 		local fastestplayer = getcameraplayer(objects["player"][fastestplayer]) --(the unducked hitbox)
+		if followfocus then
+			--the modern multiplayer camera follows the group instead of one player
+			local focusx, focusy = getmodernmultiplayerfocus()
+			if focusx then
+				local w, h = fastestplayer.width, fastestplayer.height
+				fastestplayer = {x = focusx - w/2, y = focusy - h/2, width = w, height = h}
+			end
+		end
 		focus = fastestplayer
 		if CompletelyCenteredCamera then
 			-- fully center on the focus player so load / pipe / door land correctly

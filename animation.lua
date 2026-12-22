@@ -448,28 +448,28 @@ function animation:update(dt)
 			elseif v[1] == "enablehorscroll" then
 				autoscrollx = true
 			elseif v[1] == "setx" then
-				local teleported = false
+				local teleported = {}
 				local x = tonumber(v[3])
 				animation_each_alive_player(v[2], function(player)
 					if player.x ~= x then
 						player.x = x
-						teleported = true
+						table.insert(teleported, player)
 					end
 				end)
-				if teleported and registercameraportaltransition then
-					registercameraportaltransition()
+				if #teleported > 0 and registercameraportaltransition then
+					registercameraportaltransition(teleported)
 				end
 			elseif v[1] == "sety" then
-				local teleported = false
+				local teleported = {}
 				local y = tonumber(v[3])
 				animation_each_alive_player(v[2], function(player)
 					if player.y ~= y then
 						player.y = y
-						teleported = true
+						table.insert(teleported, player)
 					end
 				end)
-				if teleported and registercameraportaltransition then
-					registercameraportaltransition()
+				if #teleported > 0 and registercameraportaltransition then
+					registercameraportaltransition(teleported)
 				end
 			elseif v[1] == "playerwalk" then
 				animation_each_alive_player(v[2], function(player)

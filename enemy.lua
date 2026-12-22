@@ -1814,7 +1814,7 @@ function enemy:update(dt)
 		if type(self.teleportplayer) == "boolean" then
 			startp, endp = 1, players
 		end
-		local teleported = false
+		local teleported = {}
 		for i = startp, endp do
 			local p = objects["player"][i]
 			if p then
@@ -1823,7 +1823,7 @@ function enemy:update(dt)
 				local y = (self.y+self.height/2)-(p.height/2)+oy
 				if p.x ~= x or p.y ~= y then
 					if math.abs(p.x-x) > cameralerp_teleportdist or math.abs(p.y-y) > cameralerp_teleportdist then --(only a far jump counts for the camera: a character that moves the player a little every frame, like Sonic, kept restarting the centered camera's animation)
-						teleported = true
+						table.insert(teleported, p)
 					end
 					p.x = x
 					p.y = y
@@ -1834,8 +1834,8 @@ function enemy:update(dt)
 				end
 			end
 		end
-		if teleported and registercameraportaltransition then
-			registercameraportaltransition()
+		if #teleported > 0 and registercameraportaltransition then
+			registercameraportaltransition(teleported)
 		end
 	end
 	
