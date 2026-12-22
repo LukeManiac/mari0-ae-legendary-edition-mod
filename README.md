@@ -56,7 +56,7 @@ The project covers a broad range of Mari0 AE systems, including:
 
 # What's New?
 
-* 🚩 On-off switch colours now start off after a death and on every new level, only your latest checkpoint flag stays on, mappack selection follows the input you used last, and the unsaved changes warning, error window and dialog box are liquid glass (see v1.9.3)
+* 🚩 On-off switch colours now start off after a death and on every new level, only your latest checkpoint flag stays on, mappack selection follows the input you used last, the unsaved changes warning, error window and dialog box are liquid glass, and fire and tail attacks finish before a pipe, door or vine takes you (see v1.9.3)
 * 🙃 With purple gel gravity, block hits, enemy stomps and custom enemy kill sides now turn with you, and holding jump onto a gel ceiling works (see v1.9.2)
 * 🎵 Music changers have a new **top priority** checkbox: a top priority one that's on plays over everything else in the music priority, and it works for custom enemies too (see v1.9.2)
 * 🧱 With **Respawn where you died** off, the pause menu stacks **start over**, **accessibility** and **skip course**; camera setting changes show while paused; **skip course** freezes the game while fading; keyboard and joystick are off during the warp fade (see v1.9.1)
@@ -453,9 +453,8 @@ Before, a colour you'd switched on for good, such as with a big toggle button, s
 * Your current flag shows as collected when you come back to its map, for example after a trip through a pipe to another sublevel. It remembers the colour of the player who got it.
 * If you load in already touching a flag, you now collect it straight away.
 
-### 🐛 Fixes
-
-* Changing size while floating, flying or tail attacking no longer stretches the sprite. A form that doesn't have the pose shows its idle pose instead.
+* Changing size while floating, flying, cape flying, in statue form or tail attacking no longer stretches the sprite. A form that doesn't have the pose shows its idle pose instead.
+* Entering a pipe or door, or climbing a vine to another area, no longer cuts off or freezes a fire or tail attack. The attack plays out first, then the pipe, door or vine animation starts.
 
 ## v1.9.2
 
