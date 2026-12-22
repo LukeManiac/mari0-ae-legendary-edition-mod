@@ -10286,6 +10286,10 @@ function stopmusic()
 			end
 		end
 	end
+	--so do the songs of anything else that's on with toppriority (custom enemies)
+	for i, w in ipairs(musicchanger:gettopprioritylist()) do
+		stopmusictrack(w.music)
+	end
 	music:disableintromusic()
 end
 
@@ -10404,14 +10408,15 @@ function playtopprioritychanger(changer)
 	if queuelowtime or levelfinished then
 		return --the low time warning calls updatemusicpriority when it's done
 	end
+	local song = changer.music or "none" --an enemy might not have a song, which means silence
 	for _, name in ipairs({"megamushroom", "starmusic", "dkhammer", "swimwing", "pbutton"}) do
-		if name ~= changer.music then
+		if name ~= song then
 			music:stoptrack(name)
 		end
 	end
-	if not music:trackplaying(changer.music) then
+	if not music:trackplaying(song) then
 		music:stopall() --whatever else is playing, not just the songs stopmusic knows about
-		playmusictrack(changer.music)
+		playmusictrack(song)
 	end
 end
 

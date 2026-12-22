@@ -65,14 +65,25 @@ function musicchanger:draw()
 	end
 end
 
---the top priority music changer that was switched on last, nil if none is on
-function musicchanger:gettoppriority()
-	if not (objects and objects["musicchanger"]) then
-		return nil
+--everything that's switched on and has toppriority. besides music changers, that's anything using
+--a music changer's functions on itself, like a custom enemy
+function musicchanger:gettopprioritylist()
+	local list = {}
+	for name, group in pairs(objects or {}) do
+		for j, w in pairs(group) do
+			if w.on and w.toppriority then
+				table.insert(list, w)
+			end
+		end
 	end
+	return list
+end
+
+--the one in that list that was switched on last, nil if the list is empty
+function musicchanger:gettoppriority()
 	local newest = nil
-	for j, w in ipairs(objects["musicchanger"]) do
-		if w.on and w.toppriority and ((not newest) or w.playorder > newest.playorder) then
+	for i, w in ipairs(musicchanger:gettopprioritylist()) do
+		if (not newest) or (w.playorder or 0) > (newest.playorder or 0) then
 			newest = w
 		end
 	end
@@ -90,7 +101,7 @@ function musicchanger:play()
 	end
 	self.on = true
 	playcount = playcount + 1
-	self.playorder = playcount
+	self.playorder = math.max(self.playorder or 0, playcount) --an enemy can set a higher playorder to stay on top
 	--a top priority song doesn't wait for the low time warning, it cuts it off
 	if self.toppriority and queuelowtime and not levelfinished then
 		lowtimesound:stop()
@@ -110,7 +121,7 @@ function musicchanger:play()
 end
 
 function musicchanger:stop()
-	self:cease()
+	musicchanger.cease(self) --self can be an enemy, which has no cease of its own
 	local top = musicchanger:gettoppriority()
 	if top then
 		playtopprioritychanger(top)
@@ -134,17 +145,17 @@ end
 function musicchanger:input(t)
 	if t == "off" then
 		if self.on then
-			self:stop()
+			musicchanger.stop(self)
 		end
 	elseif t == "on" then
 		if not self.on then
-			self:play()
+			musicchanger.play(self)
 		end
 	else
 		if self.on then
-			self:stop()
+			musicchanger.stop(self)
 		else
-			self:play()
+			musicchanger.play(self)
 		end
 	end
 end
