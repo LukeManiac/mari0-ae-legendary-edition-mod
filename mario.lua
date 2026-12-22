@@ -1346,6 +1346,23 @@ function mario:update(dt)
 		end
 	end
 
+	--an attack going on as they entered a pipe, door or vine finishes before the transition moves (see waitforattack)
+	if self.attackwait then
+		local a = self.animation
+		if a == "pipeup" or a == "pipedown" or a == "pipeleft" or a == "piperight" or a == "door" or a == "vine" then
+			self:updateattacktimers(dt)
+			self:setquad()
+			if not self:attacking() then
+				if self.attackwait ~= true then
+					playsound(self.attackwait)
+				end
+				self.attackwait = nil
+			end
+			return
+		end
+		self.attackwait = nil
+	end
+
 	if self.animation == "animationwalk" and not self.spring and not self.greenspring then
 		if self.animationmisc[2] then
 			if self.animationmisc[1] == "right" then
@@ -2274,28 +2291,7 @@ function mario:update(dt)
 		return
 	end
 	
-	if self.fireanimationtimer < fireanimationtime then
-		self.fireanimationtimer = self.fireanimationtimer + dt
-		if self.fireanimationtimer > fireanimationtime then
-			self.fireanimationtimer = fireanimationtime
-			self.fireenemyfireanim = nil
-		end
-	end
-	
-	if self.spinanimationtimer < raccoonspintime then
-		self.spinanimationprogress = self.spinanimationprogress + dt*raccoonspinanimationspeed
-		while self.spinanimationprogress >= 4 do
-			self.spinanimationprogress = self.spinanimationprogress - 3
-		end
-		if self.spinframez == 4 then
-			self.spinframez = 1
-		end
-		self.spinframez = math.floor(self.spinanimationprogress)
-		self.spinanimationtimer = self.spinanimationtimer + dt
-		if self.spinanimationtimer > raccoonspintime then
-			self.spinanimationtimer = raccoonspintime
-		end
-	end
+	self:updateattacktimers(dt)
 
 	--coins
 	if not editormode then
@@ -3915,6 +3911,49 @@ function mario:underwatermovement(dt)
 	end
 end
 
+--the fire pose and the tail attack's spin run on these
+function mario:updateattacktimers(dt)
+	if self.fireanimationtimer < fireanimationtime then
+		self.fireanimationtimer = self.fireanimationtimer + dt
+		if self.fireanimationtimer > fireanimationtime then
+			self.fireanimationtimer = fireanimationtime
+			self.fireenemyfireanim = nil
+		end
+	end
+	
+	if self.spinanimationtimer < raccoonspintime then
+		self.spinanimationprogress = self.spinanimationprogress + dt*raccoonspinanimationspeed
+		while self.spinanimationprogress >= 4 do
+			self.spinanimationprogress = self.spinanimationprogress - 3
+		end
+		if self.spinframez == 4 then
+			self.spinframez = 1
+		end
+		self.spinframez = math.floor(self.spinanimationprogress)
+		self.spinanimationtimer = self.spinanimationtimer + dt
+		if self.spinanimationtimer > raccoonspintime then
+			self.spinanimationtimer = raccoonspintime
+		end
+	end
+end
+
+function mario:attacking()
+	return self.fireanimationtimer < fireanimationtime or self.spinanimationtimer < raccoonspintime
+end
+
+--entering a pipe, door or vine in the middle of an attack: the attack plays out first (see mario:update), then the
+--transition starts, with its sound
+function mario:waitforattack(sound)
+	if self:attacking() then
+		self.attackwait = sound or true
+	else
+		self.attackwait = nil
+		if sound then
+			playsound(sound)
+		end
+	end
+end
+
 function mario:setquad(anim, s)
 	local angleframe = getAngleFrame(self.pointingangle+self.rotation, self)
 	if playertype == "minecraft" then
@@ -4068,6 +4107,14 @@ function mario:setquad(anim, s)
 			self:setquadframe(set,angleframe,"grow")
 		elseif animationstate == "grownogun" and smallset then
 			self:setquadframe(set,angleframe,"grownogun")
+		else
+			--this form has no such pose (still floating after a size change...): idle, rather than keeping a quad cut
+			--for another sheet, which would be drawn stretched
+			if self.characterdata.idleframes > 1 then
+				self:setquadframe(set,angleframe,"idleanim",self.idleframe)
+			else
+				self:setquadframe(set,angleframe,"idle")
+			end
 		end
 	end
 end
@@ -9400,7 +9447,6 @@ function mario:pipe(x, y, dir, i)--, warppipe)
 	self.active = false
 	self.animation = "pipe" .. dir
 	self.animationstate = (dir == "left" or dir == "right") and "running" or "idle"
-	self.fireanimationtimer = fireanimationtime
 	self.jumping = false
 	self.falling = false
 	self.invincible = false
@@ -9409,7 +9455,7 @@ function mario:pipe(x, y, dir, i)--, warppipe)
 	self.animationy = y
 	self.animationtimer = 0
 	self.controlsenabled = false
-	playsound(pipesound)
+	self:waitforattack(pipesound)
 
 	--travel to another pipe in same sublevel
 	local linked = false
@@ -9622,7 +9668,6 @@ function mario:door(x, y, i)
 	if not multiplayerpipecanenterdoor(x or math.ceil(self.x+self.width/2), y or math.floor(self.y+self.height), i) then
 		return false
 	end
-	playsound(dooropensound)
 	if self.ducking then
 		self:duck(false)
 	end
@@ -9631,7 +9676,7 @@ function mario:door(x, y, i)
 	self.active = false
 	self.animation = "door"
 	self.animationstate = "idle"
-	self.fireanimationtimer = fireanimationtime
+	self:waitforattack(dooropensound)
 	self:setquad()
 	self.invincible = false
 	self.drawable = true
@@ -10405,6 +10450,7 @@ function mario:vineanimation()
 	self.animationmisc = map[self.vinex][self.viney][3]
 	self.active = false
 	self.vine = false
+	self:waitforattack()
 	multiplayerpipeenter(self)
 end
 

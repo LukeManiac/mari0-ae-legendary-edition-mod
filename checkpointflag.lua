@@ -58,6 +58,9 @@ function checkpointflag:init(x, y, r, i)
 end
 
 function checkpointflag:update(dt)
+	if self.waitforexit then
+		self.waitforexit = self:touchingplayer()
+	end
 	if self.activatetimer then
 		self.activatetimer = self.activatetimer + 20*dt
 		if self.activatetimer >= 5 then
@@ -132,7 +135,7 @@ function checkpointflag:passivecollide(a, b)
 end
 
 function checkpointflag:globalcollide(a, b)
-	if a == "player" then
+	if a == "player" and not self.waitforexit then
 		self:activate(b.playernumber)
 		if self.powerup == 1 then
 		elseif self.powerup == 2 then
@@ -151,8 +154,34 @@ function checkpointflag:activate(playeri)
 	checkpointi = self.i
 	checkpointx = self.cox--checkpoints[checkpointi]
 	checkpointsublevel = actualsublevel
-	collectedflags[loadedmapkey .. ":" .. self.cox] = playeri
-	checkpointflag.setcollected(self, playeri)
+
+	--only one flag is ever on: forget every other collected flag, on this map and all others
+	collectedflags = {[loadedmapkey .. ":" .. self.cox] = playeri}
+	for x, flag in pairs(objects["checkpointflag"]) do
+		if flag ~= self and not flag.active then
+			flag:turnoff()
+		end
+	end
+	self:setcollected(self, playeri)
+end
+
+function checkpointflag:turnoff()
+	self.active = true
+	self.color = {0,0,0}
+	self.symbolcolor = {255,255,255}
+	self.activatetimer = false
+	--a player still standing in it has to leave first, or two players in two flags would swap them every frame
+	self.waitforexit = self:touchingplayer()
+end
+
+function checkpointflag:touchingplayer()
+	for i = 1, players do
+		local p = objects["player"][i]
+		if p and p.active and aabb(p.x, p.y, p.width, p.height, self.x, self.y, self.width, self.height) then
+			return true
+		end
+	end
+	return false
 end
 
 --only changes how the flag looks and stops it being touched again: the current checkpoint stays as it is

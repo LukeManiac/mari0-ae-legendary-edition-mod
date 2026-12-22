@@ -16,6 +16,11 @@ end
 
 function levelscreen_load(reason, i)
 	--BLOCKTOGGLE STUFF
+	--every load after a death, and every trip to a level or world, starts with every on-off switch colour off,
+	--even if it's the same map. Sublevel trips are left to startlevel, and a continued game keeps its saved colours
+	if reason ~= "sublevel" and reason ~= "vine" and reason ~= "initial" then
+		solidblockperma = {false, false, false, false}
+	end
 	solidblocksred = true
 	solidblocksblue = true
 	solidblocksyellow = true

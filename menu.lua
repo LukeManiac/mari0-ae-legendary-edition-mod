@@ -4368,6 +4368,7 @@ function loadbackground(background, assetsalreadyloaded)
 
 	--BLOCKTOGGLE STUFF
 	solidblockperma = {false, false, false, false}
+	loadedmapkey = nil --no map yet, so startlevel doesn't wipe the colours a continued game restores
 	collectables = {} --[marioworld-mariolevel-mariosublevel][x-y]
 	collectableslist = {{},{},{},{},{},{},{},{},{},{}}
 	collectablescount = {0,0,0,0,0,0,0,0,0,0}

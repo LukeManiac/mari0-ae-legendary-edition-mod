@@ -5119,10 +5119,10 @@ function startlevel(level, reason)
 
 	--a different map (world, level or sublevel) starts with every on-off switch colour off
 	local mapkey = tostring(mappack) .. "/" .. tostring(level)
-	if mapkey ~= loadedmapkey then
+	if loadedmapkey and mapkey ~= loadedmapkey then
 		solidblockperma = {false, false, false, false}
-		loadedmapkey = mapkey
 	end
+	loadedmapkey = mapkey
 
 	--collected checkpoint flags are remembered until the checkpoint itself is forgotten (or in the editor)
 	if editormode or not checkpointx then

@@ -56,7 +56,7 @@ The project covers a broad range of Mari0 AE systems, including:
 
 # What's New?
 
-* 🚩 On-off switch colours now start off on every new map, collected checkpoint flags stay collected when a map loads again, mappack selection follows the input you used last, and the unsaved changes warning, error window and dialog box are liquid glass (see v1.9.3)
+* 🚩 On-off switch colours now start off after a death and on every new level, only your latest checkpoint flag stays on, mappack selection follows the input you used last, and the unsaved changes warning, error window and dialog box are liquid glass (see v1.9.3)
 * 🙃 With purple gel gravity, block hits, enemy stomps and custom enemy kill sides now turn with you, and holding jump onto a gel ceiling works (see v1.9.2)
 * 🎵 Music changers have a new **top priority** checkbox: a top priority one that's on plays over everything else in the music priority, and it works for custom enemies too (see v1.9.2)
 * 🧱 With **Respawn where you died** off, the pause menu stacks **start over**, **accessibility** and **skip course**; camera setting changes show while paused; **skip course** freezes the game while fading; keyboard and joystick are off during the warp fade (see v1.9.1)
@@ -434,16 +434,28 @@ The Course Maker's unsaved changes warning, the JSON error window and the animat
 * **Dialog box:** a glass window with a small glass name tag for the speaker. The size, position, text and timing haven't changed. This finishes the change described under **Glass Dialog Box** in v1.8.0, as the box was still drawing in black.
 * **Reduce transparency** and **Increase contrast** (accessibility) apply to all three, like other glass panels.
 
-#### 🔀 On-Off Switch Colours Between Maps
+#### 🔀 On-Off Switch Colours Reset on Level Load
 
-Loading a different map (another world, level or sublevel) now turns off every on-off switch colour. Before, a colour you'd switched on for good, such as with a big toggle button, stayed on in the next map. Reloading the map you're already in leaves the colours as they are.
+Every on-off switch colour now turns off when:
+
+* the level loads after you die, even if it's the same map
+* you travel to another level or world, including through a world warp or an animation's **load level**
+* you move on to the next level
+* you travel to a different sublevel
+
+Before, a colour you'd switched on for good, such as with a big toggle button, stayed on. Continuing a saved game still restores the colours you saved.
 
 ### ✨ Improvements
 
-#### 🚩 Checkpoint Flags on Map Load
+#### 🚩 One Checkpoint Flag at a Time
 
-* A flag you've collected now shows as collected when you come back to its map, for example after a trip through a pipe to another sublevel. It remembers the colour of the player who got it, and it doesn't move your checkpoint back to that flag.
+* Collecting a checkpoint flag now turns off every other flag you've collected, on this map and all others. You can collect an old one again to move your checkpoint back to it. If someone's still standing in it, they need to step out first.
+* Your current flag shows as collected when you come back to its map, for example after a trip through a pipe to another sublevel. It remembers the colour of the player who got it.
 * If you load in already touching a flag, you now collect it straight away.
+
+### 🐛 Fixes
+
+* Changing size while floating, flying or tail attacking no longer stretches the sprite. A form that doesn't have the pose shows its idle pose instead.
 
 ## v1.9.2
 
