@@ -361,7 +361,7 @@ function blocktogglebutton:floorcollide(a, b)
 			playsound(blockhitsound)
 		end
 	elseif self.dir == "up" then
-		if self:press(a, b) then
+		if (a ~= "player" or b.gravitydir == "down") and self:press(a, b) then
 			return false
 		end
 	end

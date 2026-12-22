@@ -237,7 +237,7 @@ function flipblock:hit()
 end
 
 function flipblock:floorcollide(a, b)
-	if a == "player" or a == "spikeball" then
+	if (a == "player" and b.gravitydir == "down") or a == "spikeball" then
 		self:hit()
 	end
 end

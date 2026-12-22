@@ -56,6 +56,8 @@ The project covers a broad range of Mari0 AE systems, including:
 
 # What's New?
 
+* 🚩 On-off switch colours now start off on every new map, collected checkpoint flags stay collected when a map loads again, and mappack selection follows the input you used last (see v1.9.3)
+* 🙃 With purple gel gravity, block hits, enemy stomps and custom enemy kill sides now turn with you, and holding jump onto a gel ceiling works (see v1.9.2)
 * 🎵 Music changers have a new **top priority** checkbox: a top priority one that's on plays over everything else in the music priority, and it works for custom enemies too (see v1.9.2)
 * 🧱 With **Respawn where you died** off, the pause menu stacks **start over**, **accessibility** and **skip course**; camera setting changes show while paused; **skip course** freezes the game while fading; keyboard and joystick are off during the warp fade (see v1.9.1)
 * 🎨 Six new shaders: **Amber Terminal**, **Dream Warp**, **Golden Hour**, **LCD Grid**, **Pencil Sketch**, and **Solarize** (see **New Shaders** under v1.9.0)
@@ -413,6 +415,27 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 
 All notable releases and updates to **Legendary Edition** are documented here.
 
+## v1.9.3
+
+### ✨ Improvements
+
+#### 🎮 One Input at a Time in Mappack Selection
+
+Mappack selection now takes navigation from whichever of the keyboard, mouse or joystick you used last. Using a different one hands control straight to it, and that first press, click or movement still counts.
+
+For example, pressing a key while a list is still sliding from the mouse wheel stops the slide, so the frame under the cursor can't take your selection back. A key you're still holding stops repeating once you move the mouse or use a joystick.
+
+### 🐛 Bug Fixes
+
+#### 🔀 On-Off Switch Colours Between Maps
+
+Loading a different map (another world, level or sublevel) now turns off every on-off switch colour. Before, a colour you'd switched on for good, such as with a big toggle button, stayed on in the next map. Reloading the map you're already in leaves the colours as they are.
+
+#### 🚩 Checkpoint Flags on Map Load
+
+* A flag you've collected now shows as collected when you come back to its map, for example after a trip through a pipe to another sublevel. It remembers the colour of the player who got it, and it doesn't move your checkpoint back to that flag.
+* If you load in already touching a flag, you now collect it straight away.
+
 ## v1.9.2
 
 ### 🧩 New Features
@@ -450,11 +473,48 @@ Custom enemies that use a music changer's functions can be top priority too. Giv
 
 For anyone working with the code: `musicchanger:gettopprioritylist()` returns everything that's on with `toppriority`, whether it's a music changer or not. `musicchanger:gettoppriority()` returns the one that wins, or `nil`, and `playtopprioritychanger()` in `game.lua` plays its song. For music changers, the attribute is the fourth value of the right-click data.
 
+#### 🙃 Head Hits, Stomps and Kills Follow Your Gravity
+
+With gravity pointing left, right or up (from purple gel), blocks and enemies now work from your point of view instead of the screen's.
+
+| Gravity | Hit blocks on their | Stomp enemies on their | Stomp bounces you |
+|---|---|---|---|
+| Down | bottom | top | up |
+| Left | left side | right side | right |
+| Right | right side | left side | left |
+| Up | top | bottom | down |
+
+* **Blocks:** bumping the old "ceiling" side no longer counts as a head hit unless your gravity is down. This covers tiles, flip blocks, POW blocks and block switches that are pressed from below.
+* **Stomping:** works for built-in and custom enemies, and only from the side listed above. Resting shells still get kicked.
+* **Up gravity and plain ground:** landing on ground that isn't a block still gives you normal gravity back.
+
+Custom enemy kill attributes turn with you too. This table shows which sides of the enemy each one covers (`kills` still covers all of them):
+
+| Attribute | Down | Left | Right | Up |
+|---|---|---|---|---|
+| `killsontop` | top | right | left | bottom |
+| `killsonbottom` | bottom | left | right | top |
+| `killsonleft` | left | top | bottom | left |
+| `killsonright` | right | bottom | top | right |
+| `killsonsides` | left, right | top, bottom | top, bottom | left, right |
+
 ### ✨ Improvements
 
 * Quadgroup index crashes occur when attempted to index where quadgroup isn't a table.
 
 ### 🐛 Bug Fixes
+
+#### 💾 Saving Built-in Mappacks
+
+Saving a level in a mappack that comes with the game, such as `smb`, `portal` or `alesans_entities_mappack`, now works. The game saw the mappack's folder inside itself and never made one in the save directory, so there was nowhere to write the file. Your changes go to the save directory and load in place of the built-in files.
+
+#### 🟪 Holding Jump onto Purple Gel
+
+Jumping onto purple gel on a ceiling while still holding jump now sticks you to it properly. Before, the game thought you were still falling until you let go of the button.
+
+#### 👟 Stomp Bounces with Up Gravity
+
+Bouncing off some enemies with up gravity used the wrong bounce speed, which could break your movement. They now bounce you away normally.
 
 #### 🧗 Falling Off a Fence
 

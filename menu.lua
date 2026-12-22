@@ -2667,6 +2667,7 @@ function menu_update(dt)
 		if hasjoystickaxisbinding(1, "right") then
 			if joystickaxisdown(1, "right") then
 				if not oldjoystick[1] then
+					menuinput_use("joystick")
 					menu_keypressed("right")
 					oldjoystick[1] = true
 				end
@@ -2677,6 +2678,7 @@ function menu_update(dt)
 		if hasjoystickaxisbinding(1, "left") then
 			if joystickaxisdown(1, "left") then
 				if not oldjoystick[2] then
+					menuinput_use("joystick")
 					menu_keypressed("left")
 					oldjoystick[2] = true
 				end
@@ -2687,6 +2689,7 @@ function menu_update(dt)
 		if hasjoystickaxisbinding(1, "down") then
 			if joystickaxisdown(1, "down") then
 				if not oldjoystick[3] then
+					menuinput_use("joystick")
 					menu_keypressed("down")
 					oldjoystick[3] = true
 				end
@@ -2697,6 +2700,7 @@ function menu_update(dt)
 		if hasjoystickaxisbinding(1, "up") then
 			if joystickaxisdown(1, "up") then
 				if not oldjoystick[4] then
+					menuinput_use("joystick")
 					menu_keypressed("up")
 					oldjoystick[4] = true
 				end
@@ -3525,6 +3529,30 @@ function mappackgui_update(dt)
 				end
 			end
 		end
+	end
+end
+
+--lets go of whatever the mouse was still doing to a list, so it can't override the keyboard or joystick
+local function mappackgui_dropmouse()
+	for _, gui in pairs(mappackgui) do
+		gui.wheelanim = nil
+		if gui.scrollbar then
+			gui.scrollbar:unclick(love.mouse.getX(), love.mouse.getY())
+		end
+	end
+	if mappacktype == "minigames" then
+		minigame_menu_mousereleased(love.mouse.getX(), love.mouse.getY(), "l")
+	end
+end
+
+--navigation in the mappack menu belongs to whichever of "keyboard", "mouse" or "joystick" was used last
+function menuinput_use(device)
+	if device == menuinputdevice then
+		return
+	end
+	menuinputdevice = device
+	if device ~= "mouse" and gamestate == "mappackmenu" then
+		mappackgui_dropmouse()
 	end
 end
 

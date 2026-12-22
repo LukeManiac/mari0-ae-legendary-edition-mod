@@ -151,6 +151,12 @@ function checkpointflag:activate(playeri)
 	checkpointi = self.i
 	checkpointx = self.cox--checkpoints[checkpointi]
 	checkpointsublevel = actualsublevel
+	collectedflags[loadedmapkey .. ":" .. self.cox] = playeri
+	checkpointflag.setcollected(self, playeri)
+end
+
+--only changes how the flag looks and stops it being touched again: the current checkpoint stays as it is
+function checkpointflag:setcollected(playeri)
 	self.active = false
 	self.color = mariocolors[playeri][1]
 	if (self.color[1]+self.color[2]+self.color[3])/3 > 200 then --is the color bright? if so, use a black symbol

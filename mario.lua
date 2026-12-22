@@ -5571,6 +5571,11 @@ function mario:floorcollide(a, b)
 		end
 	end
 
+	local bonk = self:headbonk(a, b, "top")
+	if bonk then
+		return bonk ~= "pass"
+	end
+
 	if a == "tile" then
 		local x, y = b.cox, b.coy
 
@@ -5815,14 +5820,14 @@ function mario:floorcollide(a, b)
 			self.falling = fall
 			self.animationstate = anim
 			return false
-		elseif b.stompable then
+		elseif self.gravitydir == "down" and b.stompable then
 			if b.stompbounce or (b.stompbounceifsmall and self.size ~= 16) then--bounce off of enemy
 				self:stompbounce(a, b)
 			else
 				self:stompenemy(a, b)
 			end
 			return false
-		elseif b.kills or b.killsontop then
+		elseif self:enemyhurts(b, "top") then
 			if self.invincible then
 				return not not b.solidkill
 			elseif self.shoe and (not b.resistsshoe) and ((not b.resistsstar) or (b.resistsstarnotshoe)) then		
@@ -5880,8 +5885,13 @@ function mario:floorcollide(a, b)
 		self.falling = fall
 		self.animationstate = anim
 		return false
-	elseif (a == "goomba" and b.t ~= "spikey" and  b.t ~= "spikeyfall" and b.t ~= "spiketop" and b.t ~= "bigspikey" and (b.t ~= "shyguy" or self.groundpounding)) or a == "bulletbill" or a == "flyingfish" or a == "lakito" or a == "hammerbro" or (a == "koopa" and b.t ~= "downspikey" and b.t ~= "spikeyshell") or a == "bigbill" or a == "cannonball" or a == "splunkin" or a == "bigkoopa" or (a == "drybones" and not b.spiked) or a == "ninji" or a == "mole" or (a == "bomb" and not b.explosion)
-		or (a == "boomboom" and b.ducking == false and b.stomped == false) or (a == "squid" and b.color == "pink") or (a == "pokey" and b.t == "snowpokey") or a == "rockywrench" or (a == "koopaling" and b.stompable) or a == "magikoopa" or a == "spike" or (a == "spikeball" and b.stompable) or (a == "plantcreeper" and b.stompable) then
+	elseif self.gravitydir ~= "down" and a == "koopa" and b.small and b.speedx == 0 then
+		b:stomp(self.x, self) --a resting shell gets kicked
+		playsound(shotsound)
+		addpoints(500, b.x, b.y)
+		return false
+	elseif self.gravitydir == "down" and ((a == "goomba" and b.t ~= "spikey" and  b.t ~= "spikeyfall" and b.t ~= "spiketop" and b.t ~= "bigspikey" and (b.t ~= "shyguy" or self.groundpounding)) or a == "bulletbill" or a == "flyingfish" or a == "lakito" or a == "hammerbro" or (a == "koopa" and b.t ~= "downspikey" and b.t ~= "spikeyshell") or a == "bigbill" or a == "cannonball" or a == "splunkin" or a == "bigkoopa" or (a == "drybones" and not b.spiked) or a == "ninji" or a == "mole" or (a == "bomb" and not b.explosion)
+		or (a == "boomboom" and b.ducking == false and b.stomped == false) or (a == "squid" and b.color == "pink") or (a == "pokey" and b.t == "snowpokey") or a == "rockywrench" or (a == "koopaling" and b.stompable) or a == "magikoopa" or a == "spike" or (a == "spikeball" and b.stompable) or (a == "plantcreeper" and b.stompable)) then
 		if b.stompbounce or (b.stompbounceifsmall and self.size ~= 16) then--bounce off of enemy
 			self:stompbounce(a, b)
 		else
@@ -5889,7 +5899,7 @@ function mario:floorcollide(a, b)
 		end
 		return false
 	elseif a == "plant" or a == "bowser" or a == "cheep" or a == "upfire" or (a == "goomba" and b.t ~= "shyguy") or a == "koopa" or a == "squid" or a == "hammer" or a == "downplant" or a == "sidestepper" or a == "barrel" or a == "angrysun" or a == "splunkin" or a == "biggoomba" or a == "brofireball" or a == "skewer" or a == "fishbone" or a == "meteor" or (a == "boomerang" and b.kills)
-		or a == "ninji" or a == "boo" or a == "mole" or a == "bomb" or a == "fireplant" or a == "downfireplant" or a == "plantfire" or a == "torpedoted" or a == "torpedolauncher" or a == "boomboom" or a == "amp" or a == "fuzzy" or a == "longfire" or a == "turretrocket" or a == "glados" or a == "pokey" or a == "chainchomp" or a == "rockywrench" or a == "wrench" or (a == "drybones" and b.spiked) or a == "koopaling" or (a == "spikeball" and not b.stompable) or a == "plantcreeper" then --KILL
+		or a == "ninji" or a == "boo" or a == "mole" or a == "bomb" or a == "fireplant" or a == "downfireplant" or a == "plantfire" or a == "torpedoted" or a == "torpedolauncher" or a == "boomboom" or a == "amp" or a == "fuzzy" or a == "longfire" or a == "turretrocket" or a == "glados" or a == "pokey" or a == "chainchomp" or a == "rockywrench" or a == "wrench" or (a == "drybones" and b.spiked) or a == "koopaling" or (a == "spikeball" and not b.stompable) or a == "plantcreeper" or (self.gravitydir ~= "down" and self:canstomp(a, b)) then --KILL
 		if self.invincible then
 			self.jumping = jump
 			self.falling = fall
@@ -6056,6 +6066,10 @@ function mario:purplegel(dir)
 	self.gravitydir = dir
 	self.falling = false
 	self.jumping = false
+	if dir == "up" and (self.animationstate == "jumping" or self.animationstate == "falling") then
+		self.animationstate = self.speedx == 0 and "idle" or "running"
+		self:setquad()
+	end
 end
 
 function mario:addstompcombo()
@@ -6124,6 +6138,206 @@ function mario:addstarcombo(points)
 	end
 end
 
+--GRAVITY DIRECTIONS
+--the side of an enemy the player's feet come down on, and the side of a block their head points at
+local FEETSIDE = {down = "top", up = "bottom", left = "right", right = "left"}
+local HEADFACE = {down = "bottom", up = "top", left = "left", right = "right"}
+
+--which custom enemy kill attributes count on each physical side of the enemy ("kills" always does)
+local KILLSON = {
+	down = {top = {"killsontop"}, bottom = {"killsonbottom"}, left = {"killsonsides", "killsonleft"}, right = {"killsonsides", "killsonright"}},
+	up = {top = {"killsonbottom"}, bottom = {"killsontop"}, left = {"killsonsides", "killsonleft"}, right = {"killsonsides", "killsonright"}},
+	left = {top = {"killsonsides", "killsonleft"}, bottom = {"killsonsides", "killsonright"}, right = {"killsontop"}, left = {"killsonbottom"}},
+	right = {top = {"killsonsides", "killsonright"}, bottom = {"killsonsides", "killsonleft"}, left = {"killsontop"}, right = {"killsonbottom"}},
+}
+
+--the enemy's own "ignore" attribute for each of its sides
+local IGNORESIDE = {top = "ignoreceilcollide", bottom = "ignorefloorcollide", left = "ignoreleftcollide", right = "ignorerightcollide"}
+
+function mario:enemyhurts(b, side)
+	if b.kills then
+		return true
+	end
+	for _, name in ipairs(KILLSON[self.gravitydir][side]) do
+		if b[name] then
+			return true
+		end
+	end
+	return false
+end
+
+--the side of b the player is mostly on, for overlaps where the physics doesn't say
+function mario:touchingside(b)
+	local dx = ((self.x+self.width/2)-(b.x+b.width/2))/(self.width+b.width)
+	local dy = ((self.y+self.height/2)-(b.y+b.height/2))/(self.height+b.height)
+	if math.abs(dx) > math.abs(dy) then
+		if dx < 0 then
+			return "left"
+		end
+		return "right"
+	end
+	if dy < 0 then
+		return "top"
+	end
+	return "bottom"
+end
+
+--whether landing feet first on b stomps it
+function mario:canstomp(a, b)
+	if a == "enemy" then
+		return not not b.stompable
+	elseif a == "goomba" then
+		return b.t ~= "spikey" and b.t ~= "spikeyfall" and b.t ~= "spiketop" and b.t ~= "bigspikey" and (b.t ~= "shyguy" or not not self.groundpounding)
+	elseif a == "koopa" then
+		return b.t ~= "downspikey" and b.t ~= "spikeyshell"
+	elseif a == "drybones" then
+		return not b.spiked
+	elseif a == "bomb" then
+		return not b.explosion
+	elseif a == "boomboom" then
+		return b.ducking == false and b.stomped == false
+	elseif a == "squid" then
+		return b.color == "pink"
+	elseif a == "pokey" then
+		return b.t == "snowpokey"
+	elseif a == "koopaling" or a == "spikeball" or a == "plantcreeper" then
+		return not not b.stompable
+	end
+	return a == "bulletbill" or a == "flyingfish" or a == "lakito" or a == "hammerbro" or a == "bigbill" or a == "cannonball"
+		or a == "splunkin" or a == "bigkoopa" or a == "ninji" or a == "mole" or a == "rockywrench" or a == "magikoopa" or a == "spike"
+end
+
+--stomping with gravity pointing up, left or right (floorcollide handles down). side is the enemy's side being touched.
+--Returns true if it was a stomp
+function mario:gravitystomp(a, b, side)
+	if self.gravitydir == "down" or FEETSIDE[self.gravitydir] ~= side or a == "tile" or not self:canstomp(a, b) then
+		return false
+	end
+	if a == "enemy" and (b[IGNORESIDE[side]] or b.dontstopmario) then
+		return false
+	end
+	if b.stompbounce or (b.stompbounceifsmall and self.size ~= 16) then
+		self:stompbounce(a, b)
+	else
+		self:stompenemy(a, b)
+	end
+	return true
+end
+
+--sends the player away from whatever is under their feet
+function mario:bounceaway(speed)
+	if self.gravitydir == "up" then
+		self.speedy = speed
+	elseif self.gravitydir == "left" then
+		self.speedx = speed
+	elseif self.gravitydir == "right" then
+		self.speedx = -speed
+	else
+		self.speedy = -speed
+	end
+end
+
+--puts the player's feet just clear of the enemy they stomped, if there's room
+function mario:clearstomped(b)
+	local x, y = self.x, self.y
+	if self.gravitydir == "up" then
+		y = b.y + b.height+1/16
+	elseif self.gravitydir == "left" then
+		x = b.x + b.width+1/16
+	elseif self.gravitydir == "right" then
+		x = b.x - self.width-1/16
+	else
+		y = b.y - self.height-1/16
+	end
+	if not checkintile(x, y, self.width, self.height, {}, self, "ignoreplatforms") then
+		self.x, self.y = x, y
+	end
+end
+
+--hitting a tile or block with your head while gravity points up, left or right. face is the block's side being touched.
+--Returns true if it was a head hit, "pass" if the player goes through, nil if it wasn't one
+function mario:headbonk(a, b, face)
+	local dir = self.gravitydir
+	if dir == "down" or HEADFACE[dir] ~= face or (self.size == 14 and self.ducking) then
+		return nil
+	end
+
+	if a == "tile" then
+		local x, y = b.cox, b.coy
+		if map[x][y]["gels"][face] == 4 and not self.shoe then
+			return nil --purple gel: walk onto it instead
+		end
+		local t = tilequads[map[x][y][1]]
+		if t.invisible then
+			--only solid when the head comes at it from outside
+			local outside
+			if dir == "up" then
+				outside = self.y+self.height-self.speedy*gdt <= y-1+1/16
+			elseif dir == "left" then
+				outside = self.x+self.width-self.speedx*gdt <= x-1+1/16
+			else
+				outside = self.x-self.speedx*gdt >= x-1/16
+			end
+			if not outside then
+				return "pass"
+			end
+		elseif dir == "up" and not (t.breakable or t.coinblock or t.debris or t.noteblock) then
+			return nil --plain ground still gives normal gravity back
+		end
+
+		--the block level with the player's centre is the one that gets hit, if it's solid
+		local cx, cy = x, y
+		if dir == "up" then
+			cx = math.floor(self.x+self.width/2)+1
+		else
+			cy = math.floor(self.y+self.height/2)+1
+		end
+		if ismaptile(cx, cy) and tilequads[map[cx][cy][1]].collision == true then
+			x, y = cx, cy
+			t = tilequads[map[x][y][1]]
+		end
+
+		local spikes = {top = "spikesup", left = "spikesleft", right = "spikesright"}
+		if t:getproperty(spikes[face], x, y) and not (self.invincible or hasstarpower(self) or editormode) then
+			self:die("Enemy (headcollided)")
+		end
+		if t.lava then
+			self:die("lava")
+		end
+
+		if not editormode and bigmario then
+			destroyblock(x, y)
+			return "pass"
+		elseif not editormode and (self.size == 8 or self.size == 16) and (t.breakable or (t.debris and blockdebrisquads[t.debris])) then
+			destroyblock(x, y)
+		else
+			hitblock(x, y, self)
+		end
+	elseif a == "flipblock" or a == "powblock" then
+		b:hit()
+	elseif a == "blocktogglebutton" then
+		if b.dir ~= "up" then
+			return nil
+		end
+		b:press("player", self)
+	elseif a == "buttonblock" or a == "frozencoin" then
+		playsound(blockhitsound)
+	else
+		return nil
+	end
+
+	self.jumping = false
+	self.falling = true
+	if dir == "up" then
+		self.speedy = -headforce
+	elseif dir == "left" then
+		self.speedx = -headforce
+	else
+		self.speedx = headforce
+	end
+	return true
+end
+
 function mario:stompenemy(a, b)
 	local bounce = false
 	local function setanim()
@@ -6178,13 +6392,9 @@ function mario:stompenemy(a, b)
 						end
 					end
 					
-					self.speedy = -bouncespeed
+					self:bounceaway(bouncespeed)
 					setanim()
-					if not side then
-						if not checkintile(self.x, b.y - self.height-1/16, self.width, self.height, {}, self, "ignoreplatforms") then
-							self.y = b.y - self.height-1/16
-						end
-					end
+					self:clearstomped(b)
 				elseif b.x > self.x then
 					b.x = self.x + b.width + self.speedx*gdt + 0.05
 					local col = checkrect(b.x, b.y, b.width, b.height, {"tile"})
@@ -6225,9 +6435,6 @@ function mario:stompenemy(a, b)
 				self:addstompcombo()
 			
 				local grav = self.gravity or yacceleration
-				if self.gravitydir == "up" then
-					grav = -self.gravity or -yacceleration
-				end
 				
 				local bouncespeed = math.sqrt(2*grav*bounceheight)
 				if mariomakerphysics and (not portalphysics) then
@@ -6239,11 +6446,9 @@ function mario:stompenemy(a, b)
 					end
 				end
 				
-				self.speedy = -bouncespeed
+				self:bounceaway(bouncespeed)
 				setanim()
-				if not checkintile(self.x, b.y - self.height-1/16, self.width, self.height, {}, self, "ignoreplatforms") then
-					self.y = b.y - self.height-1/16
-				end
+				self:clearstomped(b)
 			elseif b.x > self.x then
 				b.x = self.x + b.width + self.speedx*gdt + 0.05
 				local col = checkrect(b.x, b.y, b.width, b.height, {"tile"})
@@ -6295,12 +6500,8 @@ function mario:stompenemy(a, b)
 			end
 		end
 
-		if self.gravitydir == "up" then
-			bouncespeed = self.gravity
-		end
-
 		setanim()
-		self.speedy = -bouncespeed
+		self:bounceaway(bouncespeed)
 	end
 end
 
@@ -6320,10 +6521,6 @@ end
 
 function mario:stompbounce(a, b) --bounce off of enemy (koopaling in shell for example)
 	local grav = self.gravity or yacceleration
-	if self.gravitydir == "up" then
-		grav = -self.gravity or -yacceleration
-	end
-	
 	local multiplier = 2
 	if a == "yoshi" then
 		multiplier = 5
@@ -6343,13 +6540,18 @@ function mario:stompbounce(a, b) --bounce off of enemy (koopaling in shell for e
 	self.falling = true
 	self.landed = false
 	self:setquad()
-	self.speedy = -bouncespeed
+	self:bounceaway(bouncespeed)
 	if b.stompbouncesound then
 		playsound(stompsound)
 	end
 	
 	if b.stompbouncex then
-		self.speedx = ((self.x+self.width/2)-(b.x+b.width/2))*bounceheight*b.stompbouncex --bounce horizontally aswell, SMB3 style
+		--bounce along the surface as well, SMB3 style
+		if self.gravitydir == "left" or self.gravitydir == "right" then
+			self.speedy = ((self.y+self.height/2)-(b.y+b.height/2))*bounceheight*b.stompbouncex
+		else
+			self.speedx = ((self.x+self.width/2)-(b.x+b.width/2))*bounceheight*b.stompbouncex
+		end
 	end
 end
 
@@ -6391,6 +6593,21 @@ function mario:rightcollide(a, b, passive)
 	if hasstarpower(self) or bigmario or self.statue then
 		if self:starcollide(a, b) then
 			return not not b.solidkill
+		end
+	end
+
+	local side = "left"
+	if passive and self.gravitydir ~= "down" and a ~= "tile" and b.width and b.height then
+		side = self:touchingside(b)
+	end
+
+	if not passive then
+		if self:gravitystomp(a, b, side) then
+			return false
+		end
+		local bonk = self:headbonk(a, b, "left")
+		if bonk then
+			return bonk ~= "pass"
 		end
 	end
 
@@ -6460,7 +6677,7 @@ function mario:rightcollide(a, b, passive)
 	elseif a == "enemy" then
 		if b.ignoreleftcollide or b.dontstopmario then
 			return false
-		elseif (b.kills or b.killsonsides or b.killsonleft) then 
+		elseif self:enemyhurts(b, side) then 
 			if self.invincible then
 				if b.shellanimal and b.small and b.speedx == 0 then
 					b:stomp(self.x, self)
@@ -6482,7 +6699,7 @@ function mario:rightcollide(a, b, passive)
 					return false
 				end
 
-				if self.speedy > 2 and b.stompable then --not in orignal SE, stomp if speed is high
+				if self.gravitydir == "down" and self.speedy > 2 and b.stompable then --not in orignal SE, stomp if speed is high
 					if b.stompbounce or (b.stompbounceifsmall and self.size ~= 16) then--bounce off of enemy
 						self:stompbounce(a, b)
 					else
@@ -6517,7 +6734,7 @@ function mario:rightcollide(a, b, passive)
 		return false
 	elseif (a == "plantfire" or a == "brofireball" or a == "castlefirefire" or a == "fire") and self.size == 4 and self.ducking then
 		return false
-	elseif self.speedy > 2 and ((a == "goomba" and b.t ~= "spikey" and  b.t ~= "spikeyfall" and b.t ~= "spiketop" and b.t ~= "bigspikey" and b.t ~= "shyguy") or a == "bulletbill" or a == "flyingfish" or a == "lakito" or a == "hammerbro" or (a == "koopa" and b.t ~= "downspikey" and b.t ~= "spikeyshell") or a == "bigbill" or a == "cannonball" or a == "splunkin" or a == "bigkoopa" or (a == "drybones" and not b.spiked) or a == "ninji" or a == "mole"
+	elseif self.gravitydir == "down" and self.speedy > 2 and ((a == "goomba" and b.t ~= "spikey" and  b.t ~= "spikeyfall" and b.t ~= "spiketop" and b.t ~= "bigspikey" and b.t ~= "shyguy") or a == "bulletbill" or a == "flyingfish" or a == "lakito" or a == "hammerbro" or (a == "koopa" and b.t ~= "downspikey" and b.t ~= "spikeyshell") or a == "bigbill" or a == "cannonball" or a == "splunkin" or a == "bigkoopa" or (a == "drybones" and not b.spiked) or a == "ninji" or a == "mole"
 		or (a == "bomb" and not b.explosion) or (a == "boomboom" and b.ducking == false and b.stomped == false) or (a == "squid" and b.color == "pink") or (a == "pokey" and b.t == "snowpokey") or (a == "koopaling" and b.stompable) or a == "magikoopa" or a == "spike" or (a == "spikeball" and b.stompable) or (a == "plantcreeper" and b.dir ~= "left")) then
 		if b.stompbounce or (b.stompbounceifsmall and self.size ~= 16) then
 			self:stompbounce(a, b)
@@ -6773,6 +6990,16 @@ function mario:leftcollide(a, b)
 		end
 	end
 
+	local side = "right"
+
+	if self:gravitystomp(a, b, side) then
+		return false
+	end
+	local bonk = self:headbonk(a, b, "right")
+	if bonk then
+		return bonk ~= "pass"
+	end
+
 	--generous stomps (accessibility): coming down on an enemy's side with the feet above its middle lands on it
 	if accessibility_generousstomp(self, a, b) then
 		return self:floorcollide(a, b)
@@ -6840,7 +7067,7 @@ function mario:leftcollide(a, b)
 	elseif a == "enemy" then
 		if b.ignorerightcollide or b.dontstopmario then
 			return false
-		elseif (b.kills or b.killsonsides or b.killsonright) then 
+		elseif self:enemyhurts(b, side) then 
 			if self.invincible then
 				if b.shellanimal and b.small and b.speedx == 0 then
 					b:stomp(self.x, self)
@@ -6862,7 +7089,7 @@ function mario:leftcollide(a, b)
 					return false
 				end
 
-				if self.speedy > 2 and b.stompable then --not in orignal SE, stomp if speed is high
+				if self.gravitydir == "down" and self.speedy > 2 and b.stompable then --not in orignal SE, stomp if speed is high
 					if b.stompbounce or (b.stompbounceifsmall and self.size ~= 16) then--bounce off of enemy
 						self:stompbounce(a, b)
 					else
@@ -6896,7 +7123,7 @@ function mario:leftcollide(a, b)
 		return false
 	elseif (a == "plantfire" or a == "brofireball" or a == "castlefirefire" or a == "fire") and self.size == 4 and self.ducking then
 		return false
-	elseif self.speedy > 2 and ((a == "goomba" and b.t ~= "spikey" and  b.t ~= "spikeyfall" and b.t ~= "spiketop" and b.t ~= "bigspikey" and b.t ~= "shyguy") or a == "bulletbill" or a == "flyingfish" or a == "lakito" or a == "hammerbro" or (a == "koopa" and b.t ~= "downspikey" and b.t ~= "spikeyshell") or a == "bigbill" or a == "cannonball" or a == "splunkin" or a == "bigkoopa" or a == "fireball" or a == "iceball" or (a == "drybones" and not b.spiked) or a == "ninji" or a == "mole" or (a == "bomb" and not b.explosion) or (a == "boomboom" and b.ducking == false and b.stomped == false)
+	elseif self.gravitydir == "down" and self.speedy > 2 and ((a == "goomba" and b.t ~= "spikey" and  b.t ~= "spikeyfall" and b.t ~= "spiketop" and b.t ~= "bigspikey" and b.t ~= "shyguy") or a == "bulletbill" or a == "flyingfish" or a == "lakito" or a == "hammerbro" or (a == "koopa" and b.t ~= "downspikey" and b.t ~= "spikeyshell") or a == "bigbill" or a == "cannonball" or a == "splunkin" or a == "bigkoopa" or a == "fireball" or a == "iceball" or (a == "drybones" and not b.spiked) or a == "ninji" or a == "mole" or (a == "bomb" and not b.explosion) or (a == "boomboom" and b.ducking == false and b.stomped == false)
 		or (a == "squid" and b.color == "pink") or (a == "pokey" and b.t == "snowpokey") or (a == "koopaling" and b.stompable) or a == "magikoopa" or a == "spike" or (a == "spikeball" and b.stompable) or (a == "plantcreeper" and b.dir ~= "right")) then
 		if b.stompbounce or (b.stompbounceifsmall and self.size ~= 16) then--bounce off of enemy
 			self:stompbounce(a, b)
@@ -7318,6 +7545,9 @@ function mario:ceilcollideobject(a, b)
 		return false
 	end
 	
+	--only normal gravity hits things with your head here (see mario:headbonk for the others)
+	local gravity = self.gravitydir
+	
 	--star logic
 	if hasstarpower(self) or bigmario or self.statue then
 		if self:starcollide(a, b) then
@@ -7336,6 +7566,10 @@ function mario:ceilcollideobject(a, b)
 		self:setquad()
 	end
 
+	if self:gravitystomp(a, b, "bottom") then
+		return false
+	end
+
 	if self.size == 14 and self.ducking then --blueshell
 		if a ~= "spring" and a ~= "donut" and a ~= "springgreen" and a ~= "bigmole" and a ~= "muncher" and a ~= "koopaling" and a ~= "bowser" and b.shotted then
 			if b.shotted and (not (b.resistsenemykill or b.resistseverything)) then
@@ -7349,7 +7583,7 @@ function mario:ceilcollideobject(a, b)
 	elseif a == "enemy" then
 		if b.ignorefloorcollide or b.dontstopmario then
 			return false
-		elseif (b.kills or b.killsonbottom) then
+		elseif self:enemyhurts(b, "bottom") then
 			if (not self.helmet) and b.helmetable and self:helmeted(b.helmetable) then
 				b.kill = true
 				return false
@@ -7477,7 +7711,7 @@ function mario:ceilcollideobject(a, b)
 				return false
 			end
 		end
-	elseif a == "flipblock" then
+	elseif a == "flipblock" and gravity == "down" then
 		if self.helmet == "spikey" then
 			b:destroy()
 		end
@@ -7485,9 +7719,9 @@ function mario:ceilcollideobject(a, b)
 			b:helmeted()
 			return false
 		end
-	elseif a == "buttonblock" or a == "frozencoin" then
+	elseif (a == "buttonblock" or a == "frozencoin") and gravity == "down" then
 		--Check if it should bounce the block next to it, or push mario instead
-		if self.gravitydir == "down" and self.size ~= 8 and self.size ~= 16 then
+		if self.size ~= 8 and self.size ~= 16 then
 			--corner clipping: reaching cornerclipdist or less into its side, with nothing solid beside it, slides past it
 			local x, y = b.cox, b.coy
 			local function solidbeside(bx)
@@ -7506,6 +7740,11 @@ function mario:ceilcollideobject(a, b)
 	elseif a == "tile" then
 		local x, y = b.cox, b.coy
 		local r = map[x][y]
+
+		--invisible blocks only exist to a head
+		if gravity ~= "down" and tilequads[map[x][y][1]].invisible then
+			return false
+		end
 		
 		if map[x][y]["gels"]["bottom"] == 4 and (not self.shoe) then
 			if self.gravitydir == "left" then
@@ -7515,8 +7754,7 @@ function mario:ceilcollideobject(a, b)
 				self.reversecontrols = true
 				self.speedx = math.min(self.speedx,0)
 			end
-			self.gravitydir = "up"
-			self.falling = false
+			self:purplegel("up")
 		elseif self.gravitydir == "up" then
 			self.gravitydir = "down"
 		end
@@ -7556,7 +7794,7 @@ function mario:ceilcollideobject(a, b)
 			if self.y-self.speedy <= y-1 then
 				return false
 			end
-		else
+		elseif gravity == "down" then
 			if bigmario then
 				destroyblock(x, y)
 				return false
@@ -7571,7 +7809,7 @@ function mario:ceilcollideobject(a, b)
 			
 			--Check if it should bounce the block next to it, or push mario instead (Hello, devin hitch!)
 			--(a minigame can react to the push with cornerslide(x, y, player), a sound for example)
-			if self.gravitydir ~= "up" and self.size ~= 8 and self.size ~= 16 and not b.UPSIDEDOWNSLOPE then
+			if self.size ~= 8 and self.size ~= 16 and not b.UPSIDEDOWNSLOPE then
 				--corner clipping: reaching cornerclipdist or less into its side, with nothing solid beside it, slides past it
 				if self:cornerclip(x, solidceilingtile(x-1, y), solidceilingtile(x+1, y), "ignoreplatforms") then
 					if cornerslide then
@@ -7587,7 +7825,7 @@ function mario:ceilcollideobject(a, b)
 			end
 		end
 
-		if self.gravitydir ~= "up" then
+		if gravity == "down" then
 			hitblock(x, y, self)
 			--a row of blocks: the one beside it gets hit too, if its side is multihitdist or closer to the player's centre
 			if self.size ~= 8 and self.size ~= 16 and not b.UPSIDEDOWNSLOPE and not self.ceilmultihitting then
@@ -7600,8 +7838,7 @@ function mario:ceilcollideobject(a, b)
 			end
 		end
 	elseif (a == "belt") and b:getgel(math.floor(self.x+self.width/2)+1) == 4 then
-		self.gravitydir = "up"
-		self.falling = false
+		self:purplegel("up")
 	elseif (a == "lightbridgebody" or a == "tilemoving") then
 		if b.gels.bottom == 4 and a == "lightbridgebody" then
 			self:purplegel("up")
@@ -7609,11 +7846,15 @@ function mario:ceilcollideobject(a, b)
 		end
 	end
 	
-	if self.gravitydir ~= "up" then
+	if gravity == "down" and self.gravitydir == "up" then
+		return --just landed on purple gel
+	end
+
+	if gravity == "down" or (gravity == "up" and self.gravitydir == "down" and a == "tile") then
 		self.jumping = false
 		self.falling = true
 		self.speedy = headforce
-	elseif a ~= "tile" and a ~= "portaltile" and (not b.doesntchangeplayergravity) then
+	elseif self.gravitydir == "up" and a ~= "tile" and a ~= "portaltile" and (not b.doesntchangeplayergravity) then
 		self.gravitydir = "down"
 	end
 end

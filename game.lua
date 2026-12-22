@@ -5116,6 +5116,19 @@ function startlevel(level, reason)
 		end
 		dcplaying = false
 	end
+
+	--a different map (world, level or sublevel) starts with every on-off switch colour off
+	local mapkey = tostring(mappack) .. "/" .. tostring(level)
+	if mapkey ~= loadedmapkey then
+		solidblockperma = {false, false, false, false}
+		loadedmapkey = mapkey
+	end
+
+	--collected checkpoint flags are remembered until the checkpoint itself is forgotten (or in the editor)
+	if editormode or not checkpointx then
+		collectedflags = {}
+	end
+
 	--dumb stupid work around
 	if animationprevsublevel then
 		prevsublevel = animationprevsublevel
@@ -5629,6 +5642,24 @@ function startlevel(level, reason)
 		camerasnap(nil, nil, true)
 	end
 		
+	if not editormode then
+		for x, flag in pairs(objects["checkpointflag"]) do
+			--collected on an earlier visit to this map: show it as collected again
+			local collector = collectedflags[loadedmapkey .. ":" .. x]
+			if flag.active and collector then
+				flag:setcollected(collector)
+			end
+
+			--a player who loads in already touching a flag collects it straight away
+			for i = 1, players do
+				local p = objects["player"][i]
+				if flag.active and p and p.active and not p.animation and aabb(p.x, p.y, p.width, p.height, flag.x, flag.y, flag.width, flag.height) then
+					flag:globalcollide("player", p)
+				end
+			end
+		end
+	end
+
 	--ADD ENEMIES ON START SCREEN
 	if editormode == false then
 		local xtodo = width*screenzoom2+1

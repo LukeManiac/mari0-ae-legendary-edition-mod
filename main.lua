@@ -2653,6 +2653,12 @@ function love.keypressed(key, scancode, isrepeat, textinput)
 		return
 	end
 
+	--a key held since before the mouse or joystick took over doesn't keep moving the mappack selection
+	if isrepeat and gamestate == "mappackmenu" and menuinputdevice ~= "keyboard" then
+		return
+	end
+	menuinput_use("keyboard")
+
 	--the custom hud value field's suggestions (customhud.lua) take up, down, tab, enter and escape first
 	if customhud_autocompletekeypressed(key) then
 		return
@@ -2789,6 +2795,8 @@ function love.mousepressed(x, y, button, istouch)
 		return
 	end
 
+	menuinput_use("mouse") --clicks and the wheel
+
 	--a notice that stays until it's clicked (accessibility: click to dismiss)
 	if button == "l" and notice.mousepressed(x, y) then
 		return
@@ -2915,6 +2923,9 @@ function love.mousemoved(x, y, dx, dy, istouch)
 		x, y = x/(winwidth/gamewidth), y/(winheight/gameheight)
 		dx, dy = dx/(winwidth/gamewidth), dy/(winheight/gameheight)
 	end
+	if dx ~= 0 or dy ~= 0 then
+		menuinput_use("mouse")
+	end
 	if gamestate == "menu" or gamestate == "options" or gamestate == "mappackmenu" then
 		menu_mousemoved(x, y, dx, dy)
 	elseif gamestate == "game" then
@@ -2998,6 +3009,8 @@ function love.joystickpressed(joystick, button, simulated)
 		return
 	end
 	
+	menuinput_use("joystick")
+
 	if gamestate == "menu" or gamestate == "mappackmenu" or gamestate == "onlinemenu" or gamestate == "lobby" or gamestate == "options" then
 		menu_joystickpressed(joystick, button)
 	elseif gamestate == "game" then

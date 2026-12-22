@@ -1,17 +1,24 @@
+--makes path in the save directory, along with every folder it already has. A built-in mappack's folders exist in the
+--game itself, so getInfo finds them, but nothing can be written into them until the save directory has its own
+local function mirrordirectory(path)
+	local success, message = love.filesystem.createDirectory(path)
+	if not success then
+		error("Could not create mappack directory: " .. tostring(message), 3)
+	end
+
+	for _, name in ipairs(love.filesystem.getDirectoryItems(path)) do
+		if love.filesystem.getInfo(path .. "/" .. name, "directory") then
+			mirrordirectory(path .. "/" .. name)
+		end
+	end
+end
+
 function ensuremappackdirectory()
 	if not mappackfolder or not mappack then
 		error("Cannot save without an active mappack", 2)
 	end
 
-	local path = mappackfolder .. "/" .. mappack
-	if love.filesystem.getInfo(path, "directory") then
-		return true
-	end
-
-	local success, message = love.filesystem.createDirectory(path)
-	if not success then
-		error("Could not create mappack directory: " .. tostring(message), 2)
-	end
+	mirrordirectory(mappackfolder .. "/" .. mappack)
 	return true
 end
 
