@@ -56,7 +56,7 @@ The project covers a broad range of Mari0 AE systems, including:
 
 # What's New?
 
-* 🚩 On-off switch colours now start off on every new map, collected checkpoint flags stay collected when a map loads again, and mappack selection follows the input you used last (see v1.9.3)
+* 🚩 On-off switch colours now start off on every new map, collected checkpoint flags stay collected when a map loads again, mappack selection follows the input you used last, and the unsaved changes warning, error window and dialog box are liquid glass (see v1.9.3)
 * 🙃 With purple gel gravity, block hits, enemy stomps and custom enemy kill sides now turn with you, and holding jump onto a gel ceiling works (see v1.9.2)
 * 🎵 Music changers have a new **top priority** checkbox: a top priority one that's on plays over everything else in the music priority, and it works for custom enemies too (see v1.9.2)
 * 🧱 With **Respawn where you died** off, the pause menu stacks **start over**, **accessibility** and **skip course**; camera setting changes show while paused; **skip course** freezes the game while fading; keyboard and joystick are off during the warp fade (see v1.9.1)
@@ -417,7 +417,7 @@ All notable releases and updates to **Legendary Edition** are documented here.
 
 ## v1.9.3
 
-### ✨ Improvements
+### 🧩 New Features
 
 #### 🎮 One Input at a Time in Mappack Selection
 
@@ -425,11 +425,20 @@ Mappack selection now takes navigation from whichever of the keyboard, mouse or 
 
 For example, pressing a key while a list is still sliding from the mouse wheel stops the slide, so the frame under the cursor can't take your selection back. A key you're still holding stops repeating once you move the mouse or use a joystick.
 
-### 🐛 Bug Fixes
+#### 🫧 Glass Warnings and Dialog Boxes
+
+The Course Maker's unsaved changes warning, the JSON error window and the animation dialog box are liquid glass now, in place of black rectangles with white outlines.
+
+* **Unsaved changes warning:** a glass window over a blurred, lightly dimmed editor. The dimming is weaker than before, so the glass has something to show.
+* **Error window:** a glass window over a blurred background, with a thin divider under the title. It still fades in when it opens.
+* **Dialog box:** a glass window with a small glass name tag for the speaker. The size, position, text and timing haven't changed. This finishes the change described under **Glass Dialog Box** in v1.8.0, as the box was still drawing in black.
+* **Reduce transparency** and **Increase contrast** (accessibility) apply to all three, like other glass panels.
 
 #### 🔀 On-Off Switch Colours Between Maps
 
 Loading a different map (another world, level or sublevel) now turns off every on-off switch colour. Before, a colour you'd switched on for good, such as with a big toggle button, stayed on in the next map. Reloading the map you're already in leaves the colours as they are.
+
+### ✨ Improvements
 
 #### 🚩 Checkpoint Flags on Map Load
 

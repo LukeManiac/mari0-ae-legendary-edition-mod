@@ -35,11 +35,10 @@ end
 function errorwindow:draw(a)
 	a = a or self.a
 	--window
-	love.graphics.setColor(0,0,0,230*(a/255))
-	love.graphics.rectangle("fill", self.x*scale, self.y*scale, self.width*scale, self.height*scale)
-	love.graphics.setColor(255,255,255,a)
-	drawrectangle(self.x, self.y, self.width, 19)
-	drawrectangle(self.x, self.y+18, self.width, self.height-18)
+	guiglass.blurbehind(a/255)
+	guiglass.window(self.x*scale, self.y*scale, self.width*scale, self.height*scale, a/255)
+	--divider under the title
+	guiglass.pill((self.x+padding)*scale, (self.y+18)*scale, (self.width-padding*2)*scale, scale, 0, {255, 255, 255, 80}, 0, a/255)
 	--text
 	love.graphics.setScissor(self.x*scale, self.y*scale, self.width*scale, (self.height-padding-15)*scale)
 	love.graphics.setColor(255,255,255,a)

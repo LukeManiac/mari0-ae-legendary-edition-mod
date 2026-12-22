@@ -3833,7 +3833,7 @@ local function editor_draw_content(menuVisible, minimapOverlay, resizeOverlay, c
 			
 			--GUI not priority
 			for i, v in pairs(guielements) do
-				if not v.priority and v.active then
+				if not v.priority and v.active and v ~= guielements["confirmsave"] and v ~= guielements["confirmexit"] then
 					v:draw()
 				end
 			end
@@ -3867,14 +3867,13 @@ local function editor_draw_content(menuVisible, minimapOverlay, resizeOverlay, c
 		
 		if (confirmmenuopen or confirmprogress > 0) and guielements["confirmsave"] and guielements["confirmexit"] then
 			--the dimmed foreground fades in and out with the popup
-			love.graphics.setColor(0,0,0,200*confirmprogress)
+			love.graphics.setColor(0,0,0,110*confirmprogress)
 			love.graphics.rectangle("fill", 0, 0, width*16*scale, height*16*scale)
+			guiglass.blurbehind(confirmprogress)
 
 			editor_confirm_begin()
-			love.graphics.setColor(0,0,0)
-			love.graphics.rectangle("fill", 69*scale, 71*scale, 262*scale, 82*scale)
+			guiglass.window(69*scale, 71*scale, 262*scale, 82*scale)
 			love.graphics.setColor(255, 255, 255)
-			drawrectangle(70, 72, 260, 80)
 
 			properprintF(TEXT["are you sure?"], (200-utf8.len(TEXT["are you sure?"])*4)*scale, 80*scale)
 			properprintF(TEXT["unsaved changes will be lost!"], (200-utf8.len(TEXT["unsaved changes will be lost!"])*4)*scale, 92*scale)
