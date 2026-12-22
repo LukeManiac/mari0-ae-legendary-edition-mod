@@ -454,6 +454,32 @@ For anyone working with the code: `musicchanger:gettopprioritylist()` returns ev
 
 * Quadgroup index crashes occur when attempted to index where quadgroup isn't a table.
 
+### 🐛 Bug Fixes
+
+#### 🧗 Falling Off a Fence
+
+Climbing down off the bottom of a fence now switches to the regular falling animation. Before, the player let go of the fence but kept the fence climbing pose while falling.
+
+#### 🧱 Silent Head Hits in Split Screen
+
+**Minigame note:** in Rival Rumble Royale, a human player hitting a regular tile (such as the overworld ground tiles) with their head now plays `blockhitsound`. Before, it was often silent with three or four viewports. Those viewports show more of the level than their size, but the on-screen check only counted their size. Roulette blocks weren't affected.
+
+The same check is used in all split screen, so other things that only happen on screen now cover the whole of each viewport too.
+
+#### 🚪 Warps and Fades
+
+* The whole game now freezes while the screen fades to black.
+* **Multiplayer:** the pipe countdown starts as soon as any player starts warping or enters a door. If it runs out while someone is still going in, the fade waits for them.
+* **Multiplayer:** vines that lead to another subzone now use the same delay.
+* **Multiplayer:** while a level warp is waiting, players can only join it. Other pipes, doors and vines are off. Levels loaded by animations still load.
+* Fixed the walk animation freezing when entering a horizontal pipe from a platform.
+
+#### 🌟 Kirby Character HUD
+
+Fixed the HUD of the [Kirby character](https://forum.stabyourself.net/viewtopic.php?t=5533) drawing out of place, with the health bar over the ability name. Camera-relative enemies now keep any position their custom timer or movement gives them, and still follow the camera without lag.
+
+The same fix also brings back the health bars on enemies Kirby attacks, which didn't show in Legendary Edition before. They're part of the character and share the HUD's camera-relative settings, then move to their enemy.
+
 ## v1.9.1
 
 ### ✨ Improvements

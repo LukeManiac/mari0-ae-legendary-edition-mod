@@ -236,11 +236,23 @@ end
 local function updateenemycamerarelativepositions()
 	local xscroll, yscroll = splitxscroll[1], splityscroll[1]
 	for _, enemy in pairs(objects["enemy"]) do
+		--shift by how far the camera (and the offset) changed since the last snap, so that anything which moved the
+		--enemy after it (a custom timer setting x or y, speed) is kept. Enemies not snapped yet are placed directly
 		if enemy.xrelativetocamera then
-			enemy.x = xscroll + enemy.xrelativetocamera
+			if enemy.camerasnapscrollx then
+				enemy.x = enemy.x + (xscroll - enemy.camerasnapscrollx) + (enemy.xrelativetocamera - enemy.camerasnapoffsetx)
+			else
+				enemy.x = xscroll + enemy.xrelativetocamera
+			end
+			enemy.camerasnapscrollx, enemy.camerasnapoffsetx = xscroll, enemy.xrelativetocamera
 		end
 		if enemy.yrelativetocamera then
-			enemy.y = yscroll + enemy.yrelativetocamera
+			if enemy.camerasnapscrolly then
+				enemy.y = enemy.y + (yscroll - enemy.camerasnapscrolly) + (enemy.yrelativetocamera - enemy.camerasnapoffsety)
+			else
+				enemy.y = yscroll + enemy.yrelativetocamera
+			end
+			enemy.camerasnapscrolly, enemy.camerasnapoffsety = yscroll, enemy.yrelativetocamera
 		end
 	end
 end
@@ -1201,6 +1213,16 @@ function game_update(dt)
 	--"skip course" from the pause menu: the game stays frozen, as if it was still paused, while the screen fades out
 	if accessibility_skipfrozen() then
 		return
+	end
+
+	--the screen is fading to black (warp fade): everything in the game is frozen. warptransition_update runs the fade
+	if warpfade then
+		return
+	end
+
+	--multiplayer pipe countdown: runs from the moment the first player starts warping (see multiplayerpipegate)
+	if multiplayerpipe and not multiplayerpipe.traveling then
+		multiplayerpipe.timer = multiplayerpipe.timer + dt
 	end
 
 	--accessibility (game speed): gameplay runs slower, from here on (the pause menu and its prompts above don't).
@@ -11114,9 +11136,6 @@ function multiplayerpipecanenterpipe(p)
 	if not multiplayerpipe then
 		return true
 	end
-	if pipehaslinkedexit(p.cox, p.coy) then
-		return true
-	end
 	if p.t ~= "pipe" and p.t ~= "warppipe" then
 		return true
 	end
@@ -11127,25 +11146,31 @@ function multiplayerpipecanenterdoor(x, y, i)
 	if not multiplayerpipe then
 		return true
 	end
-	local d = objects["doorsprite"][tilemap(x, y)]
-	if d and d.exit then
-		return true
-	end
 	return multiplayerpipeallowed("door:" .. x .. ":" .. y)
+end
+
+function multiplayerpipecanentervine(x, y)
+	return multiplayerpipeallowed("vine:" .. x .. ":" .. y)
 end
 
 function multiplayerpipeenter(p)
 	if not multiplayerpipeenabled() then
 		return
 	end
-	local destination = multiplayerpipedestination(p.animationmisc)
+	local destination, entrykey
+	if p.animation == "vine" then
+		destination = "vine:" .. tostring(p.animationmisc)
+		entrykey = "vine:" .. p.vinex .. ":" .. p.viney
+	else
+		destination = multiplayerpipedestination(p.animationmisc)
+		entrykey = ((p.animation == "door") and "door:" or "pipe:") .. p.animationx .. ":" .. p.animationy
+	end
 	if not destination then
 		return
 	end
-	local entrykey = ((p.animation == "door") and "door:" or "pipe:") .. p.animationx .. ":" .. p.animationy
 	local s = multiplayerpipe
 	if not s then
-		s = {destination = destination, entrykey = entrykey, order = {}, entered = {}, ready = {}, readystart = {}}
+		s = {destination = destination, entrykey = entrykey, order = {}, entered = {}, ready = {}, readystart = {}, timer = 0}
 		multiplayerpipe = s
 	end
 	local n = p.playernumber
@@ -11210,20 +11235,19 @@ function multiplayerpipegate(p)
 	if n ~= lead then
 		return false
 	end
-	if s.leadplayer ~= lead then
-		s.leadplayer = lead
-		s.waitstart = p.animationtimer
-	end
-
-	local allready = true
+	local allready, stillentering = true, false
 	for i = 1, players do
 		local v = objects["player"][i]
 		if v and not v.dead and not s.ready[i] then
 			allready = false
-			break
+			--someone who started warping and is still in the animation: they get to finish it first
+			local a = v.animation
+			if s.entered[i] and a and (a == "door" or a == "vine" or (a:find("pipe") and not a:find("exit"))) then
+				stillentering = true
+			end
 		end
 	end
-	if allready or p.animationtimer - s.waitstart >= multiplayerpipewaittime then
+	if allready or (s.timer >= multiplayerpipewaittime and not stillentering) then
 		multiplayerpipefinalize()
 		return true
 	end
@@ -11376,7 +11400,9 @@ function onscreen(x, y, w, h)
 		for i = 1, #views do
 			local cx, cy = splitcamx[i], splitcamy[i]
 			if cx and cy then
-				local vw, vh = views[i].w/16*screenzoom2, views[i].h/16*screenzoom2
+				--a viewport drawn at half scale shows more of the level than its size (see splitscreen_rangemul)
+				local mul = (splitscreencanvases[i] and splitscreencanvases[i].viewrangemul) or splitscreen_rangemul(views[i])
+				local vw, vh = views[i].w/16*screenzoom2*mul, views[i].h/16*screenzoom2*mul
 				if right >= cx and bottom-.5 >= cy and x <= cx+vw and y-.5 <= cy+vh then
 					return true
 				end

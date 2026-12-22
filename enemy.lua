@@ -588,11 +588,15 @@ end
 
 function enemy:update(dt)
 	--Camera-relative enemies: snap into place before anything else runs this frame
+	--(the scroll and offset used here are remembered for updateenemycamerarelativepositions in game.lua)
+	self.camerasnapscrollx, self.camerasnapscrolly = nil, nil
 	if self.xrelativetocamera then
-		self.x = (splitxscroll[1] or xscroll) + self.xrelativetocamera
+		self.camerasnapscrollx, self.camerasnapoffsetx = splitxscroll[1] or xscroll, self.xrelativetocamera
+		self.x = self.camerasnapscrollx + self.camerasnapoffsetx
 	end
 	if self.yrelativetocamera then
-		self.y = (splityscroll[1] or yscroll) + self.yrelativetocamera
+		self.camerasnapscrolly, self.camerasnapoffsety = splityscroll[1] or yscroll, self.yrelativetocamera
+		self.y = self.camerasnapscrolly + self.camerasnapoffsety
 	end
 
 	--Just spawned

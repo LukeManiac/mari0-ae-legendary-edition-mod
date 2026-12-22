@@ -1398,9 +1398,9 @@ function mario:update(dt)
 			self.x = self.animationx-1-self.width + v*dist
 			
 			--Run animation
-			if self.animationstate == "running" then
-				self:runanimation(dt, pipeanimationrunspeed, self.characterdata.piperunanimationspeed)
-			end
+			--(kept running: a platform underfoot can switch it to idle or falling in the same frame the pipe starts)
+			self.animationstate = "running"
+			self:runanimation(dt, pipeanimationrunspeed, self.characterdata.piperunanimationspeed)
 		else
 			self.x = self.animationx-1-self.width + dist
 			
@@ -1418,9 +1418,9 @@ function mario:update(dt)
 			self.x = self.animationx - v*dist
 			
 			--Run animation
-			if self.animationstate == "running" then
-				self:runanimation(dt, pipeanimationrunspeed, self.characterdata.piperunanimationspeed)
-			end
+			--(kept running: a platform underfoot can switch it to idle or falling in the same frame the pipe starts)
+			self.animationstate = "running"
+			self:runanimation(dt, pipeanimationrunspeed, self.characterdata.piperunanimationspeed)
 		else
 			self.x = self.animationx - dist
 			
@@ -1986,7 +1986,7 @@ function mario:update(dt)
 		self.climbframe = math.max(self.climbframe, 1)
 		self:setquad()
 		
-		if self.y+self.height < -1 then
+		if self.y+self.height < -1 and not warpfade and multiplayerpipegate(self) then
 			local sublevel = self.animationmisc
 			startwarpfade(function()
 				levelscreen_load("vine", sublevel)
@@ -2473,8 +2473,11 @@ function mario:update(dt)
 			self.fenceanimationprogress = ((self.fenceanimationprogress+self.characterdata.fenceanimationspeed*dt-1)%(frames))+1
 			self.fenceframe = math.floor(self.fenceanimationprogress)
 		end
-		self.animationstate = "fence"
-		self:setquad()
+		--moving off the bottom of the fence drops it above, so keep the falling animation then
+		if self.fence then
+			self.animationstate = "fence"
+			self:setquad()
+		end
 		return
 	else
 		local x = math.floor(self.x+self.width/2)+1
@@ -10149,6 +10152,9 @@ function mario:vineanimation()
 	if not (self.vinex and self.viney) then
 		return
 	end
+	if not multiplayerpipecanentervine(self.vinex, self.viney) then
+		return
+	end
 	self.animation = "vine"
 	self.invincible = false
 	self.drawable = true
@@ -10158,6 +10164,7 @@ function mario:vineanimation()
 	self.animationmisc = map[self.vinex][self.viney][3]
 	self.active = false
 	self.vine = false
+	multiplayerpipeenter(self)
 end
 
 function mario:star()
