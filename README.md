@@ -56,7 +56,7 @@ The project covers a broad range of Mari0 AE systems, including:
 
 # What's New?
 
-* 🎵 Music changers have a new **top priority** checkbox: a top priority one that's on plays over everything else in the music priority (see v1.9.2)
+* 🎵 Music changers have a new **top priority** checkbox: a top priority one that's on plays over everything else in the music priority, and it works for custom enemies too (see v1.9.2)
 * 🧱 With **Respawn where you died** off, the pause menu stacks **start over**, **accessibility** and **skip course**; camera setting changes show while paused; **skip course** freezes the game while fading; keyboard and joystick are off during the warp fade (see v1.9.1)
 * 🎨 Six new shaders: **Amber Terminal**, **Dream Warp**, **Golden Hour**, **LCD Grid**, **Pencil Sketch**, and **Solarize** (see **New Shaders** under v1.9.0)
 * 🧭 The options menu's tab dropdown is now a row of icon buttons for **controls**, **skins**, **misc.**, **cheats** and **accessibility**, so any tab is one click away (see **Icon Tabs** under v1.8.0)
@@ -439,7 +439,16 @@ The order, from the top:
 * **Low time:** switching one on during the warning sound cuts the warning off and starts the song straight away. If it's already on when the warning starts, the warning plays first and the song follows. Either way, it uses its fast version if it has one.
 * **Older courses:** their music changers have **top priority** off, so they work like before.
 
-For anyone working with the code: `musicchanger:gettoppriority()` returns the music changer that wins, or `nil`, and `playtopprioritychanger()` in `game.lua` plays its song. The attribute is the fourth value of the music changer's right-click data.
+#### 👾 Top Priority for Custom Enemies
+
+Custom enemies that use a music changer's functions can be top priority too. Give the enemy `"toppriority": true` and it follows the same order as a top priority music changer. It doesn't matter what the enemy calls the functions, so the mappack doesn't need the music player primer's names.
+
+* **Song:** the enemy's `music` value. With no song, or `none`, it's silent.
+* **Staying on top:** an enemy can set a high `playorder` (the music stopper in Super Mario Bros. Encore uses `99e99`) to stay above every other top priority song while it's on.
+* **Stopping:** its song stops with the rest of the music, for example when the player dies.
+* **Crash fix:** an enemy using the music changer's stop function, such as Encore's music resetter, no longer crashes the game.
+
+For anyone working with the code: `musicchanger:gettopprioritylist()` returns everything that's on with `toppriority`, whether it's a music changer or not. `musicchanger:gettoppriority()` returns the one that wins, or `nil`, and `playtopprioritychanger()` in `game.lua` plays its song. For music changers, the attribute is the fourth value of the right-click data.
 
 ## v1.9.1
 
