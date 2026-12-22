@@ -2591,7 +2591,7 @@ function enemy:customtimeraction(action, arg, arg2)
 			local parameter = string.sub(action, 9, string.len(action))
 			self[parameter] = self[parameter] * arg
 		elseif action == "setframe" then
-			if self.quadgroup == nil then print(self.t .. " failed to get " .. arg .. " from nil quadgroup.") end
+			if not type(self.quadgroup) == "table" then print(self.t .. " failed to get " .. arg .. " from non-table quadgroup.") end
 			self.quad = self.quadgroup[arg]
 		elseif action == "print" then --only for advanced users!
 			if self[arg] then

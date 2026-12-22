@@ -450,6 +450,10 @@ Custom enemies that use a music changer's functions can be top priority too. Giv
 
 For anyone working with the code: `musicchanger:gettopprioritylist()` returns everything that's on with `toppriority`, whether it's a music changer or not. `musicchanger:gettoppriority()` returns the one that wins, or `nil`, and `playtopprioritychanger()` in `game.lua` plays its song. For music changers, the attribute is the fourth value of the right-click data.
 
+### ✨ Improvements
+
+* Quadgroup index crashes occur when attempted to index where quadgroup isn't a table.
+
 ## v1.9.1
 
 ### ✨ Improvements
