@@ -1426,7 +1426,7 @@ local function drawstatusoverlays()
 			if FPS == 0 then
 				frameinterval = "INF"
 			else
-				frameinterval = tostring(round(1000 / FPS))
+				frameinterval = tostring(round(1000 / FPS, 3))
 			end
 			local r, g, b
 			if FPS < 0 then

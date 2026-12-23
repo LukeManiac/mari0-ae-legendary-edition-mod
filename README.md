@@ -447,6 +447,13 @@ Before, a colour you'd switched on for good, such as with a big toggle button, s
 
 ### ✨ Improvements
 
+#### ⏱️ More Precise Frame Time
+
+The FPS counter now shows the frame time to the nearest 3 decimal places, in place of a whole number. Trailing zeros are left off.
+
+* At 225 FPS it shows `4.444 ms` (before, `4 ms`).
+* At 200 FPS it shows `5 ms`, and at 0 FPS it still shows `INF ms`.
+
 #### 🚩 One Checkpoint Flag at a Time
 
 * Collecting a checkpoint flag now turns off every other flag you've collected, on this map and all others. You can collect an old one again to move your checkpoint back to it. If someone's still standing in it, they need to step out first.
