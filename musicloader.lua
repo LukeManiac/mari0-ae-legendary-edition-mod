@@ -107,7 +107,13 @@ end
 --stops a song and its intro (even an intro that isn't being followed anymore)
 function music:stopwithintro(name)
 	self:stop(name)
-	local intro = self.loaded[self:introname(name)]
+	self:stop(self:introname(name))
+end
+
+--stops the intro that's being followed, so its song doesn't start after it
+function music:cancelintro()
+	local intro = intromusic and self.loaded[intromusic[1]]
+	intromusic = false
 	if intro then
 		intro:stop()
 	end
@@ -244,11 +250,8 @@ function music:stop(name, isfast)
 			name = self:variant(name, "-fast")
 		end
 		--an intro (normal or fast) that's still playing stops too
-		if intromusic and name == intromusic[2] then
-			if self.loaded[intromusic[1]] then
-				love.audio.stop(self.loaded[intromusic[1]])
-			end
-			self:disableintromusic()
+		if intromusic and (name == intromusic[1] or name == intromusic[2]) then
+			self:cancelintro()
 		end
 		if self.loaded[name] then
 			love.audio.stop(self.loaded[name])
@@ -481,7 +484,7 @@ function music:unfakefast(name)
 	local fastname = self:variant(name, "-fast")
 	if self.pitchmul[fastname] then
 		if self.loaded[fastname] then
-			self.loaded[fastname]:stop()
+			self:stop(fastname)
 		end
 		self.loaded[fastname] = nil
 		self.pitchmul[fastname] = nil
@@ -489,7 +492,7 @@ function music:unfakefast(name)
 	local fastintro = self:variant(name, "-fastintro")
 	if self.pitchmul[fastintro] then
 		if self.loaded[fastintro] then
-			self.loaded[fastintro]:stop()
+			self:stop(fastintro)
 		end
 		self.loaded[fastintro] = nil
 		self.pitchmul[fastintro] = nil
@@ -519,8 +522,21 @@ end
 
 local loveaudiostop = love.audio.stop
 function love.audio.stop(...)
-	if select("#", ...) == 0 or (intromusic and music.loaded[intromusic[1]] == (...)) then
+	if select("#", ...) == 0 then
 		intromusic = false
+	elseif intromusic then
+		--stopping either the intro or the song it leads into (on its own or in a list) ends both
+		local intro, song = music.loaded[intromusic[1]], music.loaded[intromusic[2]]
+		local stopped = {...}
+		if type((...)) == "table" then
+			stopped = (...)
+		end
+		for _, source in pairs(stopped) do
+			if source == intro or source == song then
+				music:cancelintro()
+				break
+			end
+		end
 	end
 	return loveaudiostop(...)
 end

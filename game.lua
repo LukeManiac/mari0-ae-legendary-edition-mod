@@ -1258,8 +1258,8 @@ function game_update(dt)
 		return
 	end
 
-	--the screen is fading to black (warp fade): everything in the game is frozen. warptransition_update runs the fade
-	if warpfade then
+	--the screen is fading to or from black: everything in the game is frozen. warptransition_update runs the fade
+	if warpfade or warpfadein then
 		return
 	end
 
@@ -5389,6 +5389,7 @@ function startlevel(level, reason)
 	else
 		custommusic = custommusics[custommusici]
 	end
+	levelmusici, levelcustommusic = musici, custommusic --the map's own music, before any animation changes it
 	
 	objects["screenboundary"]["right"] = screenboundary:new(mapwidth)
 	
@@ -5676,7 +5677,7 @@ function startlevel(level, reason)
 	--PLAY BGM
 	local doplaymusic = true
 	if continuesublevelmusic then
-		if (not intermission) and musici == oldmusici and custommusic == oldcustommusic then
+		if (not intermission) and (not animationmusic) and musici == oldmusici and custommusic == oldcustommusic then
 			local playing, source = music:getPlaying()
 			if (not (musici ~= 6 and music:trackplaying("starmusic"))) and not sublevelthemestopped then
 				doplaymusic = false
@@ -5690,6 +5691,7 @@ function startlevel(level, reason)
 	else
 		stopmusic()
 	end
+	animationmusic = false
 	if doplaymusic and not NoMusic then
 		if intermission == false then
 			playmusic()
@@ -9880,10 +9882,10 @@ function controlplayers()
 	return math.max(players or 0, 1)
 end
 
---whether keyboard and joystick input is off: the screen is fading out to the next map (warpfade is set from the moment
---the fade starts until the next map is loading)
+--whether keyboard, joystick and mouse input is off: the screen is fading to black (warpfade is set from the moment
+--the fade starts until the next map is loading) or fading back in (warpfadein)
 function gameinputblocked()
-	return gamestate == "game" and warpfade ~= nil
+	return gamestate == "game" and (warpfade ~= nil or warpfadein ~= nil)
 end
 
 function isPauseKey(key)

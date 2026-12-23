@@ -2614,6 +2614,9 @@ end
 ----------------
 
 function love.keypressed(key, scancode, isrepeat, textinput)
+	if gameinputblocked() then
+		return --the screen is fading
+	end
 	if key == "space" then key = " " end
 	if debugconsole then
 		if key == "backspace" and debuginputon then
@@ -2776,6 +2779,9 @@ function love.textinput(c)
 end
 
 function love.mousepressed(x, y, button, istouch)
+	if gameinputblocked() then
+		return --the screen is fading
+	end
 	button = nummousebutton(button)
 	if android then
 		if istouch == true then
@@ -2902,6 +2908,9 @@ function love.mousereleased(x, y, button, istouch)
 end
 
 function love.mousemoved(x, y, dx, dy, istouch)
+	if gameinputblocked() then
+		return --the screen is fading
+	end
 	if android then
 		if istouch == true then
 			return false
@@ -2996,6 +3005,9 @@ function love.keyboard.isDown(k)
 end
 
 function love.joystickpressed(joystick, button, simulated)
+	if gameinputblocked() then
+		return --the screen is fading
+	end
 	local joystick = joystick
 	if not simulated then
 		joystick = joystick:getID()

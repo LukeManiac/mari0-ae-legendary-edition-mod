@@ -460,8 +460,18 @@ The FPS counter now shows the frame time to the nearest 3 decimal places, in pla
 * Your current flag shows as collected when you come back to its map, for example after a trip through a pipe to another sublevel. It remembers the colour of the player who got it.
 * If you load in already touching a flag, you now collect it straight away.
 
-* Changing size while floating, flying, cape flying, in statue form or tail attacking no longer stretches the sprite. A form that doesn't have the pose shows its idle pose instead.
+* Changing size while floating, flying, cape flying, in statue form or tail attacking no longer stretches the sprite. A form that doesn't have the pose shows its jump or fall pose in the air, and its idle pose otherwise.
+* If raccoon Mario takes a hit while flying or floating, or cape Mario while flying with their hands on the cape corners, and turns into big Mario, they're now in the jump pose, or the fall pose if the character has one and they're moving down.
+* If raccoon Mario takes a hit and turns into big Mario while tail attacking, the swing stops and big Mario shows the pose for what you were doing underneath it, such as jumping, running or standing.
 * Entering a pipe or door, or climbing a vine to another area, no longer cuts off or freezes a fire or tail attack. The attack plays out first, then the pipe, door or vine animation starts.
+
+### 🐛 Bug Fixes
+
+* Stopping a song while its intro is still playing now stops the intro too, and the looping part no longer starts afterwards. This covers **P-Switch** and **Mega Mushroom** music too, including when an animation or a custom enemy stops their sound.
+* Music set by an animation no longer carries over to the next map. It still replaces the map's music until you leave, but the next map now starts its own, even if both maps use the same song.
+* The **playmusic** animation action no longer cuts off sound effects. It only stops the music.
+* The game now stays frozen while the screen fades in from black, as it already did while fading out.
+* Keyboard, controller and mouse input is off during both fades, so you can't pause while the screen is fading.
 
 ## v1.9.2
 

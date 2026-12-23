@@ -496,7 +496,8 @@ function animation:update(dt)
 			elseif v[1] == "removedialogbox" then
 				dialogboxes = {}
 			elseif v[1] == "playmusic" then
-				love.audio.stop()
+				music:stopall() --only the music stops, sounds keep playing
+				animationmusic = true --the map's own music isn't what's playing (see startlevel)
 				if v[2] then
 					--if musicname then
 					--	music:stop(musicname)
@@ -518,6 +519,8 @@ function animation:update(dt)
 							custommusic = musicname
 						end
 					end
+					--picking the map's own song again changes nothing for the next map
+					animationmusic = not (music.list[levelmusici-1] == musicname or (levelmusici >= 7 and musicname == levelcustommusic))
 					local forced = musicchanger:gettoppriority()
 					if forced then
 						playtopprioritychanger(forced)
@@ -543,9 +546,9 @@ function animation:update(dt)
 					for i, s in pairs(soundliststring) do
 						if s == v[2] then
 							if customsounds and customsounds[i] then
-								_G[soundliststring[i] .. "sound"]:stop()
+								love.audio.stop(_G[soundliststring[i] .. "sound"])
 							else
-								soundlist[i]:stop()
+								love.audio.stop(soundlist[i])
 							end
 						end
 					end
@@ -554,9 +557,9 @@ function animation:update(dt)
 				if v[2] then
 					for i, s in pairs(soundliststring) do
 						if customsounds and customsounds[i] then
-							_G[soundliststring[i] .. "sound"]:stop()
+							love.audio.stop(_G[soundliststring[i] .. "sound"])
 						else
-							soundlist[i]:stop()
+							love.audio.stop(soundlist[i])
 						end
 					end
 				end

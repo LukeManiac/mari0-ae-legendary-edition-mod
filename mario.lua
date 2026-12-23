@@ -4108,9 +4108,14 @@ function mario:setquad(anim, s)
 		elseif animationstate == "grownogun" and smallset then
 			self:setquadframe(set,angleframe,"grownogun")
 		else
-			--this form has no such pose (still floating after a size change...): idle, rather than keeping a quad cut
-			--for another sheet, which would be drawn stretched
-			if self.characterdata.idleframes > 1 then
+			--this form has no such pose (bunny floating...): the normal one for what the player is doing, rather than
+			--keeping a quad cut for another sheet, which would be drawn stretched
+			local airborne = animationstate ~= "dead" and (self.jumping or self.falling)
+			if airborne and self.characterdata.fallframes > 0 and self.falling and self.speedy > 0 then
+				self:setquadframe(set,angleframe,"fall",self.fallframe)
+			elseif airborne then
+				self:setquadframe(set,angleframe,"jump",self.jumpframe)
+			elseif self.characterdata.idleframes > 1 then
 				self:setquadframe(set,angleframe,"idleanim",self.idleframe)
 			else
 				self:setquadframe(set,angleframe,"idle")
@@ -5157,6 +5162,12 @@ function mario:shrink()
 	playsound(shrinksound)
 	
 	if mariomakerphysics and self.size > 2 and self.size ~= 12 and self.size ~= 8 then --shrink to big mario
+		--hit while floating or flying: big mario is in a jump (setquad shows the fall once speedy > 0)
+		if self.float or self.raccoonfly or self.capefly then
+			self.animationstate = "jumping"
+			self.raccoonfly = false
+			self.capefly = false
+		end
 		local from = nil
 		if self:usesmodernsize(self.size, 2) then
 			from = self:sizesnapshot()
@@ -9741,7 +9752,7 @@ function mario:flag()
 	levelfinish_uncloud(self)
 	if self.size == 8 then
 		--mega mushroom
-		megamushroomsound:stop()
+		music:stoptrack("megamushroom")
 		self.size = 2
 		self:setsize(2)
 		self.largeshrink = true

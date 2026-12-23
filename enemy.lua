@@ -2582,7 +2582,7 @@ function enemy:customtimeraction(action, arg, arg2)
 			if self.sound and arg == self.t then
 				self.sound:stop()
 			elseif _G[arg .. "sound"] then
-				_G[arg .. "sound"]:stop()
+				love.audio.stop(_G[arg .. "sound"])
 			end
 		end
 		if string.sub(action, 0, 7) == "reverse" then
@@ -3529,7 +3529,7 @@ function enemy:output(transformed)
 			if self.sound and (sound == self.t or sound == true) then
 				self.sound:stop()
 			elseif _G[sound .. "sound"] then
-				_G[sound .. "sound"]:stop()
+				love.audio.stop(_G[sound .. "sound"])
 			end
 		end
 	end

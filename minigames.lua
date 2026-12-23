@@ -5187,13 +5187,7 @@ local function rrr_restoremusic()
 	end
 	if rrr_saved then
 		if rrr_saved.star then
-			music.loaded["starmusic"]:stop()
-			if music.loaded["starmusic-intro"] then
-				music.loaded["starmusic-intro"]:stop()
-			end
-			if music.loaded["starmusic-fast"] then
-				music.loaded["starmusic-fast"]:stop()
-			end
+			music:stoptrack("starmusic")
 		end
 		if rrr_saved.star then
 			music.loaded["starmusic"] = rrr_saved.star
