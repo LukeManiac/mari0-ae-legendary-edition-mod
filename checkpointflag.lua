@@ -162,7 +162,7 @@ function checkpointflag:activate(playeri)
 			flag:turnoff()
 		end
 	end
-	self:setcollected(self, playeri)
+	checkpointflag.setcollected(self, playeri)
 end
 
 function checkpointflag:turnoff()
