@@ -76,8 +76,8 @@ function dialogbox:draw()
 	local tagheight = 0 --the speaker's tag sits under the box, which moves up to make room for it
 	local tagpadding = 0
 	if self.speaker and #self.speaker ~= 0 then
-		tagheight = 16
-		tagpadding = (tagheight-lineheight)/2
+		tagheight = 14
+		tagpadding = (tagheight-lineheight-2)/2
 	end
 	local boxy = statusoverlaytop()-boxheight-margin-tagheight --above any status overlays
 	guiglass.window(scale*margin, boxy*scale, (width*16-margin*2)*scale, boxheight*scale)
