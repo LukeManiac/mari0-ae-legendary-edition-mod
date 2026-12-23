@@ -470,8 +470,10 @@ The FPS counter now shows the frame time to the nearest 3 decimal places, in pla
 * Stopping a song while its intro is still playing now stops the intro too, and the looping part no longer starts afterwards. This covers **P-Switch** and **Mega Mushroom** music too, including when an animation or a custom enemy stops their sound.
 * Music set by an animation no longer carries over to the next map. It still replaces the map's music until you leave, but the next map now starts its own, even if both maps use the same song.
 * The **playmusic** animation action no longer cuts off sound effects. It only stops the music.
-* The game now stays frozen while the screen fades in from black, as it already did while fading out.
-* Keyboard, controller and mouse input is off during both fades, so you can't pause while the screen is fading.
+* Using **skip course**, **start over** or **respawn at previous death** while a song's intro is playing no longer starts the looping part as the pause menu closes.
+* Custom enemies no longer sometimes report a missing **animationstart** frame when the JSON has one. This happened with keys written in mixed case, such as `animationStart`, and could drop other settings too.
+* A custom enemy built on a `base` now overrides the base's settings however its keys are capitalised.
+* Mouse input is now off while the screen fades to black, like keyboard and controller input already was. The game and your controls stay live while the screen fades back in, and during the circle vignette.
 
 ## v1.9.2
 

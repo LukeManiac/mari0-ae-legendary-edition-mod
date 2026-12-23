@@ -797,6 +797,15 @@ end
 --(see accessibility_startoverupdate), or nil
 accessibilityrespawnpreviouspending = nil
 
+--for closing the pause menu without bringing its sounds back. They're stopped, not just forgotten: a forgotten one stays
+--paused, so music:update would take a paused intro for a finished one and start its loop
+local function droppausedaudio()
+	if pausedaudio then
+		love.audio.stop(pausedaudio)
+		pausedaudio = nil
+	end
+end
+
 --"respawn at previous death": closes the pause menu, and once it has finished closing, every player dies, with their
 --respawn set to the previous death. It's a death like any other (a life is lost, and skip course counts it), and the
 --next try starts where they last stood before that death, in its area. The new death isn't kept (see
@@ -808,7 +817,7 @@ function accessibility_respawnprevious()
 	accessibilityrespawnpreviouspending = previousdeathindex()
 	accessibilitystartoverpending = false
 	pausemenuopen = false
-	pausedaudio = nil --(the music doesn't come back: everyone dies as soon as the menu has closed)
+	droppausedaudio() --(the music doesn't come back: everyone dies as soon as the menu has closed)
 	return true
 end
 
@@ -842,7 +851,7 @@ function accessibility_startover()
 	accessibilitystartoverpending = true
 	accessibilityrespawnpreviouspending = nil
 	pausemenuopen = false
-	pausedaudio = nil --(the music doesn't come back: everyone dies as soon as the menu has closed)
+	droppausedaudio() --(the music doesn't come back: everyone dies as soon as the menu has closed)
 	return true
 end
 
@@ -987,7 +996,7 @@ function accessibility_skipcourse()
 		return
 	end
 	pausemenuopen = false
-	pausedaudio = nil
+	droppausedaudio()
 	accessibilityskipfreeze = true --the game stays frozen while the screen fades out (see accessibility_skipfrozen)
 	skiptonext()
 end

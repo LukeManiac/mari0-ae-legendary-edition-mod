@@ -231,6 +231,7 @@ function loadenemy(filename, editorFolderCategory)
 		data = data:gsub("\r", "")
 		local jsonEditorCategory
 		local hasJSONEditorCategory = false
+		local ownkeys --a copy of what this file itself sets, without anything it inherits from a base
 		
 		if string.sub(data, 1, 4) == "base" then
 			local split = data:split("\n")
@@ -248,6 +249,8 @@ function loadenemy(filename, editorFolderCategory)
 					jsonerrorwindow:open("JSON ERROR! (" .. s .. ".json)", JSONerror[2], function() enemies_load() end)
 					return false
 				end
+				
+				ownkeys = usebase(temp or {})
 				
 				if temp then
 					for i, v in pairs(temp) do
@@ -274,6 +277,7 @@ function loadenemy(filename, editorFolderCategory)
 			local suc, err = pcall(function() return JSON:decode(data) end)
 			if suc then
 				enemiesdata[s] = err
+				ownkeys = type(err) == "table" and usebase(err) or nil
 				for i, v in pairs(enemiesdata[s]) do
 					if type(i) == "string" and i:lower() == "editorcategory" then
 						jsonEditorCategory = v
@@ -294,33 +298,23 @@ function loadenemy(filename, editorFolderCategory)
 		end
 		
 		--CASE INSENSITVE THING
-		local offsetchangetable = {}
-		for i, v in pairs(enemiesdata[s]) do
+		--this loops over a copy (ownkeys): adding keys to a table while pairs() goes through it can skip entries.
+		--Only the file's own keys are looped over, so they always win over the ones inherited from a base
+		local camelcase = {offsetx = "offsetX", offsety = "offsetY", quadcenterx = "quadcenterX", quadcentery = "quadcenterY"}
+		for i, v in pairs(ownkeys) do
 			local a = i:lower()
-			if a == "offsetx" then
-				offsetchangetable["offsetX"] = v
-			elseif a == "offsety" then
-				offsetchangetable["offsetY"] = v
-			elseif a == "quadcenterx" then
-				offsetchangetable["quadcenterX"] = v
-			elseif a == "quadcentery" then
-				offsetchangetable["quadcenterY"] = v
-			else
-				if type(v) == "string" then
-					enemiesdata[s][a] = v:lower()
-				else
-					enemiesdata[s][a] = v
+			a = camelcase[a] or a
+			--if the file has the same key in two spellings, the exact one wins
+			if i == a or ownkeys[a] == nil then
+				if type(v) == "string" and not camelcase[i:lower()] then
+					v = v:lower()
 				end
+				enemiesdata[s][a] = v
 			end
-		end
-		
-		for i, v in pairs(offsetchangetable) do
-			--doing it up there messed up the order or something
-			enemiesdata[s][i] = v
 		end
 
 		if enemiesdata[s].fireenemy then
-			for i, v in pairs(enemiesdata[s].fireenemy) do
+			for i, v in pairs(usebase(enemiesdata[s].fireenemy)) do
 				local a = i:lower()
 				if type(v) == "string" then
 					enemiesdata[s].fireenemy[a] = v:lower()

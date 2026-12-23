@@ -1258,8 +1258,8 @@ function game_update(dt)
 		return
 	end
 
-	--the screen is fading to or from black: everything in the game is frozen. warptransition_update runs the fade
-	if warpfade or warpfadein then
+	--the screen is fading to black: everything in the game is frozen. warptransition_update runs the fade
+	if warpfade then
 		return
 	end
 
@@ -9883,9 +9883,9 @@ function controlplayers()
 end
 
 --whether keyboard, joystick and mouse input is off: the screen is fading to black (warpfade is set from the moment
---the fade starts until the next map is loading) or fading back in (warpfadein)
+--the fade starts until the next map is loading). Fading back in (warpfadein) and the vignette don't block anything
 function gameinputblocked()
-	return gamestate == "game" and (warpfade ~= nil or warpfadein ~= nil)
+	return gamestate == "game" and warpfade ~= nil
 end
 
 function isPauseKey(key)
