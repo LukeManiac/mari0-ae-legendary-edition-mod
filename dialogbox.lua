@@ -74,18 +74,13 @@ function dialogbox:draw()
 	local margin = 4
 	local lineheight = 10
 	local tagheight = 0 --the speaker's tag sits under the box, which moves up to make room for it
+	local tagpadding = 0
 	if self.speaker and #self.speaker ~= 0 then
-		tagheight = 10
+		tagheight = 16
+		tagpadding = (tagheight-lineheight)/2
 	end
 	local boxy = statusoverlaytop()-boxheight-margin-tagheight --above any status overlays
-	local tagwidth, tagx, tag = 0, 0, nil
-	if tagheight > 0 then
-		tagwidth = 5+#self.speaker*8
-		tagx = (width*16-tagwidth)/2 --centred on the screen
-		tag = {x = (tagx-margin)*scale, w = tagwidth*scale, h = tagheight*scale, r = 5*scale}
-	end
-	--the box and the speaker's tag are one piece of glass
-	guiglass.box(scale*margin, boxy*scale, (width*16-margin*2)*scale, boxheight*scale, 4*scale, 1, {rimstrength = 0.55, tag = tag})
+	guiglass.window(scale*margin, boxy*scale, (width*16-margin*2)*scale, boxheight*scale)
 	love.graphics.setColor(255, 255, 255)
 	
 	local availablepixelsx = width*16-margin*2-6
@@ -110,7 +105,11 @@ function dialogbox:draw()
 	end
 	
 	if self.speaker and #self.speaker ~= 0 then
+		local tagwidth = 5+#self.speaker*8
+		local tagx = (width*16-tagwidth)/2 --centred on the screen
+		guiglass.box(tagx*scale, (boxy+boxheight)*scale, tagwidth*scale, tagheight*scale, 5*scale, 1, {rimstrength = 0.55})
+		
 		love.graphics.setColor(self.color or textcolors["orange"])
-		properprint(self.speaker, (tagx+2)*scale, (boxy+boxheight+2)*scale)
+		properprint(self.speaker, (tagx+2)*scale, (boxy+boxheight+tagpadding+2)*scale)
 	end
 end
