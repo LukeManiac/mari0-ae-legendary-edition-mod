@@ -431,7 +431,7 @@ The Course Maker's unsaved changes warning, the JSON error window and the animat
 
 * **Unsaved changes warning:** a glass window over a blurred, lightly dimmed editor. The dimming is weaker than before, so the glass has something to show.
 * **Error window:** a glass window over a blurred background, with a thin divider under the title. It still fades in when it opens.
-* **Dialog box:** a glass window with a small glass name tag for the speaker. The speaker's name tag is now centred on the screen under the box, instead of sitting on top of it at the left end, and the box moves up by the tag's height to make room. Without a speaker, the box stays at the bottom. The box's size, the text and the timing haven't changed. This finishes the change described under **Glass Dialog Box** in v1.8.0, as the box was still drawing in black.
+* **Dialog box:** a glass window with a small glass name tag for the speaker. The speaker's name tag is now centred on the screen under the box, instead of sitting on top of it at the left end, and the box moves up by the tag's height to make room. The tag and the box are one piece of glass, with rounded inside corners where they meet. Without a speaker, the box stays at the bottom. With status overlays on screen (FPS, memory, draw calls, battery or time), the box and tag move up to sit above the highest one, following it as it slides in and out. The box's size, the text and the timing haven't changed. This finishes the change described under **Glass Dialog Box** in v1.8.0, as the box was still drawing in black.
 * **Reduce transparency** and **Increase contrast** (accessibility) apply to all three, like other glass panels.
 
 #### 🔀 On-Off Switch Colours Reset on Level Load

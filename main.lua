@@ -1412,7 +1412,36 @@ local function statusvalue(key, compute)
 	return unpack(values)
 end
 
+--where each status overlay's text is, top edge in game pixels (they slide in from below the screen)
+local function statusoverlayys()
+	local stackpad = 8
+	local fps_p = overlayanim_progress(overlayanim.fps)
+	local memory_p = overlayanim_progress(overlayanim.memory)
+	local drawcalls_p = overlayanim_progress(overlayanim.drawcalls)
+	local battery_p = overlayanim_progress(overlayanim.battery)
+	local time_p = overlayanim_progress(overlayanim.time)
+	return {
+		fps = lerp(230, 212, fps_p),
+		memory = lerp(230, 212 - stackpad*fps_p, memory_p),
+		drawcalls = lerp(230, 212 - stackpad*(fps_p+memory_p), drawcalls_p),
+		battery = lerp(230, 212, battery_p),
+		time = lerp(230, 212 - stackpad*battery_p, time_p),
+	}
+end
+
+--the top of the highest status overlay on screen, or the bottom of the screen with none (game pixels)
+function statusoverlaytop()
+	local top = height*16
+	for name, y in pairs(statusoverlayys()) do
+		if overlayanim[name].timer > 0 then
+			top = math.min(top, y)
+		end
+	end
+	return top
+end
+
 local function drawstatusoverlays()
+	local ys = statusoverlayys()
 	--FPS: slides in from the bottom-left corner, below memory and draw calls
 	local fps_p = overlayanim_progress(overlayanim.fps)
 	local memory_p = overlayanim_progress(overlayanim.memory)
@@ -1448,7 +1477,7 @@ local function drawstatusoverlays()
 		end)
 		love.graphics.setColor(r, g, b, 255 * fps_p)
 		local fx = lerp(-36, 4, fps_p)
-		local fy = lerp(230, 212, fps_p)
+		local fy = ys.fps
 		properprintFbackground(fpstext, fx*scale, fy*scale)
 	end
 
@@ -1458,7 +1487,7 @@ local function drawstatusoverlays()
 			return "Memory: " .. formatmemoryvalue(collectgarbage("count"))
 		end)
 		local mx = lerp(-48, 4, memory_p)
-		local my = lerp(230, 212 - overlay_stackpad*fps_p, memory_p)
+		local my = ys.memory
 		love.graphics.setColor(255, 255, 255, 255 * memory_p)
 		properprintFbackground(memorytext, mx*scale, my*scale)
 	end
@@ -1469,7 +1498,7 @@ local function drawstatusoverlays()
 			return "Draw calls: " .. love.graphics.getStats().drawcalls
 		end)
 		local dx = lerp(-64, 4, drawcalls_p)
-		local dy = lerp(230, 212 - overlay_stackpad*(fps_p+memory_p), drawcalls_p)
+		local dy = ys.drawcalls
 		love.graphics.setColor(255, 255, 255, 255 * drawcalls_p)
 		properprintFbackground(drawcallstext, dx*scale, dy*scale)
 	end
@@ -1505,7 +1534,7 @@ local function drawstatusoverlays()
 
 		love.graphics.setColor(r, g, b, 255 * battery_p)
 		local bx = lerp((width+3)*16, overlay_stackpad*(2 * width - utf8.len(batterytext) - 1), battery_p)
-		local by = lerp(230, 212, battery_p)
+		local by = ys.battery
 		properprintFbackground(batterytext, bx*scale, by*scale)
 	end
 
@@ -1541,9 +1570,8 @@ local function drawstatusoverlays()
 		end)
 		love.graphics.setColor(cr, cg, cb, 255 * time_p)
 
-		local texty = 212 - 8 * battery_p
 		local tx = lerp(width*16 + 48, width*16 - utf8.len(time)*8 - 8, time_p)
-		local ty = lerp(230, texty, time_p)
+		local ty = ys.time
 		properprintFbackground(time, tx*scale, ty*scale)
 	end
 	love.graphics.setColor(255, 255, 255, 255)
