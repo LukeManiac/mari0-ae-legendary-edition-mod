@@ -447,10 +447,6 @@ Before, a colour you'd switched on for good, such as with a big toggle button, s
 
 ### ✨ Improvements
 
-#### 🧱 Wider Corner Clipping
-
-Corner clipping now slides you past a block's corner when your head reaches 6 pixels or less into its side. Before, it was 4 pixels. This covers tiles and the objects that act like blocks.
-
 #### ⏱️ More Precise Frame Time
 
 The FPS counter now shows the frame time to the nearest 3 decimal places, in place of a whole number. Trailing zeros are left off.
