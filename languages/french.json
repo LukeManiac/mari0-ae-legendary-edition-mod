@@ -360,6 +360,7 @@
 	"a11ydesc colourfilter": "change les couleurs difficiles à distinguer avec ce daltonisme en couleurs plus faciles à voir.",
 	"a11ydesc hudoutline": "entoure de noir le hud et les points qui s'envolent, dans tous les mappacks.",
 	"a11ydesc cursorsize": "la largeur du curseur quand vous écrivez dans une zone de texte.",
+	"a11ydesc shadersdontaffecttransitions": "les fondus de warp et les vignettes sont dessinés par-dessus les shaders, qui ne les changent donc pas.",
 	"a11ydesc reduceflashing": "une super étoile ne fait plus clignoter le joueur en couleurs. une douce lueur arc-en-ciel s'affiche à la place.",
 	"a11ydesc playerindicator": "affiche p1, p2, p3 ou p4 avec une flèche au-dessus de chaque joueur, dans sa couleur.",
 	"a11ydesc aimline": "les points du portal gun deviennent une ligne pleine, rouge là où un portail ne peut pas s'ouvrir.",

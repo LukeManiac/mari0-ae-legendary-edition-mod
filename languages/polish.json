@@ -360,6 +360,7 @@
 	"a11ydesc colourfilter": "zmienia kolory trudne do odróznienia przy tej ślepocie barw na łatwiejsze do zobaczenia.",
 	"a11ydesc hudoutline": "rysuje czarny kontur wokół hud i wylatujących punktów w kazdym mappacku.",
 	"a11ydesc cursorsize": "jak szeroki jest kursor, gdy piszesz w polu tekstowym.",
+	"a11ydesc shadersdontaffecttransitions": "przejścia warp i winiety są rysowane nad shaderami, więc shadery ich nie zmieniają.",
 	"a11ydesc reduceflashing": "supergwiazda nie sprawia juz, ze gracz miga kolorami. zamiast tego widać łagodną tęczową poświatę.",
 	"a11ydesc playerindicator": "pokazuje p1, p2, p3 lub p4 ze strzałką nad kazdym graczem, w jego kolorze.",
 	"a11ydesc aimline": "kropki portal guna stają się linią. jest czerwona tam, gdzie portal się nie otworzy.",

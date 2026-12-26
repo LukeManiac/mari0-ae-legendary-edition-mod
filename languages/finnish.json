@@ -360,6 +360,7 @@
 	"a11ydesc colourfilter": "vaihtaa tällä värisokeudella vaikeasti erotettavat värit helpommin nähtäviin.",
 	"a11ydesc hudoutline": "piirtää mustan ääriviivan hudin ja nousevien pisteiden ympärille joka mappackissa.",
 	"a11ydesc cursorsize": "kuinka leveä kursori on, kun kirjoitat tekstikenttään.",
+	"a11ydesc shadersdontaffecttransitions": "warp-häivytykset ja vinjetit piirretään shaderien päälle, joten shaderit eivät muuta niitä.",
 	"a11ydesc reduceflashing": "supertähti ei enää vilkuta pelaajaa väreissä. sen sijaan näkyy pehmeä sateenkaarihehku.",
 	"a11ydesc playerindicator": "näyttää p1, p2, p3 tai p4 ja nuolen jokaisen pelaajan yllä, pelaajan värissä.",
 	"a11ydesc aimline": "portal gunin pisteistä tulee yhtenäinen viiva. se muuttuu punaiseksi, missä portaali ei aukea.",

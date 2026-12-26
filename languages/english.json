@@ -361,6 +361,7 @@
 	"a11ydesc colourfilter": "shifts colours that are hard to tell apart with this colour blindness into ones that are easier to see.",
 	"a11ydesc hudoutline": "draws a black outline around the hud and the points that float up, in every mappack.",
 	"a11ydesc cursorsize": "how wide the cursor is when you type into a text box.",
+	"a11ydesc shadersdontaffecttransitions": "warp fades and vignettes are drawn over the shaders, so the shaders don't change them.",
 	"a11ydesc reduceflashing": "a starman no longer flashes the player through colours. a soft rainbow glow shows instead.",
 	"a11ydesc playerindicator": "shows p1, p2, p3 or p4 with an arrow above each player, in that player's colour.",
 	"a11ydesc aimline": "the portal gun's dots become a solid line. it turns red where a portal can't open.",

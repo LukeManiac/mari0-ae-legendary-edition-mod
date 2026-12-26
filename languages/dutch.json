@@ -361,6 +361,7 @@
 	"a11ydesc colourfilter": "verschuift kleuren die bij deze kleurenblindheid lastig te onderscheiden zijn naar beter zichtbare kleuren.",
 	"a11ydesc hudoutline": "tekent een zwarte rand om de hud en de punten die omhoog zweven, in elk mappack.",
 	"a11ydesc cursorsize": "hoe breed de cursor is als je in een tekstvak typt.",
+	"a11ydesc shadersdontaffecttransitions": "warpfades en vignetten worden over de shaders heen getekend, zodat de shaders ze niet veranderen.",
 	"a11ydesc reduceflashing": "een superster laat de speler niet meer in kleuren flitsen. er verschijnt een zachte regenboog-gloed.",
 	"a11ydesc playerindicator": "toont p1, p2, p3 of p4 met een pijl boven elke speler, in de kleur van die speler.",
 	"a11ydesc aimline": "de puntjes van de portal gun worden een lijn. die wordt rood waar een portaal niet kan openen.",

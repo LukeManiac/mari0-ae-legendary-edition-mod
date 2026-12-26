@@ -317,6 +317,7 @@
 	"a11ydesc colourfilter": "ŝanĝas kolorojn, kiujn oni malfacile distingas kun ĉi tiu kolorblindeco, al pli videblaj.",
 	"a11ydesc hudoutline": "desegnas nigran konturon ĉirkaŭ la hud kaj la poentoj, kiuj leviĝas, en ĉiu mappack.",
 	"a11ydesc cursorsize": "kiom larĝa estas la kursoro, kiam vi tajpas en tekstujo.",
+	"a11ydesc shadersdontaffecttransitions": "teleportaj malaperoj kaj vinjetoj estas desegnataj super la ombrigiloj, do ili ne ŝanĝas ilin.",
 	"a11ydesc reduceflashing": "stelo ne plu briligas la ludanton en koloroj. anstataŭe montriĝas milda ĉielarka brilo.",
 	"a11ydesc playerindicator": "montras p1, p2, p3 aŭ p4 kun sago super ĉiu ludanto, en ties koloro.",
 	"a11ydesc aimline": "la punktoj de la portalpafilo iĝas linio. ĝi ruĝiĝas, kie portalo ne povas malfermiĝi.",

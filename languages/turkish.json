@@ -321,6 +321,7 @@
 	"a11ydesc colourfilter": "bu renk körlüğünde ayırt etmesi zor renkleri daha kolay görülenlerle değiştirir.",
 	"a11ydesc hudoutline": "her mappackte hud'un ve yukarı süzülen puanların çevresine siyah bir çizgi çizer.",
 	"a11ydesc cursorsize": "metin kutusuna yazarken imlecin genişliği.",
+	"a11ydesc shadersdontaffecttransitions": "warp kararmaları ve vinyetler shaderların üstüne çizilir, böylece shaderlar onları değiştirmez.",
 	"a11ydesc reduceflashing": "yıldız artık oyuncuyu renk renk yakıp söndürmez. onun yerine yumuşak bir gökkuşağı parıltısı görünür.",
 	"a11ydesc playerindicator": "her oyuncunun üstünde, kendi renginde okla p1, p2, p3 ya da p4 gösterir.",
 	"a11ydesc aimline": "portal silahının noktaları düz bir çizgi olur. portal açılamayan yerde kırmızıya döner.",

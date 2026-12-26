@@ -455,6 +455,7 @@ Every colour starts off when you start a new game, from any world. Continuing a 
 ### 🐛 Bug Fixes
 
 * The **press a key** box for controls now wraps long text and grows to fit it, in both the options menu and the pause menu.
+* **Shaders Don't Affect Transitions** (accessibility) now has a description, like every other accessibility setting. It was missing in every language.
 
 ## v1.9.3
 

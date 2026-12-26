@@ -360,6 +360,7 @@
 	"a11ydesc colourfilter": "verschiebt farben, die bei dieser farbenblindheit schwer zu unterscheiden sind, zu besser sichtbaren.",
 	"a11ydesc hudoutline": "zeichnet einen schwarzen rand um das hud und die aufsteigenden punkte, in jedem mappack.",
 	"a11ydesc cursorsize": "wie breit der cursor ist, wenn du in ein textfeld schreibst.",
+	"a11ydesc shadersdontaffecttransitions": "warp-blenden und vignetten werden über den shadern gezeichnet, sodass die shader sie nicht verändern.",
 	"a11ydesc reduceflashing": "ein superstern lässt den spieler nicht mehr bunt blinken. stattdessen leuchtet er sanft in regenbogenfarben.",
 	"a11ydesc playerindicator": "zeigt p1, p2, p3 oder p4 mit einem pfeil über jedem spieler, in seiner farbe.",
 	"a11ydesc aimline": "die punkte der portal gun werden zu einer linie. sie wird rot, wo sich kein portal öffnen kann.",

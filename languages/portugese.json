@@ -321,6 +321,7 @@
 	"a11ydesc colourfilter": "troca as cores difíceis de distinguir com esse daltonismo por outras mais fáceis de ver.",
 	"a11ydesc hudoutline": "desenha um contorno preto no hud e nos pontos que sobem, em todos os mappacks.",
 	"a11ydesc cursorsize": "a largura do cursor ao digitar numa caixa de texto.",
+	"a11ydesc shadersdontaffecttransitions": "os fades de warp e as vinhetas são desenhados por cima dos shaders, que assim não os alteram.",
 	"a11ydesc reduceflashing": "a estrela não faz mais o jogador piscar em cores. em vez disso, aparece um brilho suave de arco-íris.",
 	"a11ydesc playerindicator": "mostra p1, p2, p3 ou p4 com uma seta sobre cada jogador, na cor dele.",
 	"a11ydesc aimline": "os pontos da arma de portais viram uma linha. ela fica vermelha onde um portal não pode abrir.",
