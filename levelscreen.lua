@@ -37,6 +37,13 @@ function levelscreen_load(reason, i)
 		return
 	end
 
+	--"start over" with Ctrl and Shift held (accessibility.lua)
+	local frombeginning = accessibility_takestartfrombeginning()
+	--anything but a death or an area change is a new course (or a new game): forget where the last one began
+	if reason ~= "death" and reason ~= "sublevel" and reason ~= "vine" then
+		coursestartsublevel = nil
+	end
+
 	windsound:stop()
 	if not continuesublevelmusic then
 		music:disableintromusic()
@@ -128,7 +135,14 @@ function levelscreen_load(reason, i)
 		else
 			checkcheckpoint = true
 			
-			if reason == "death" and i then
+			if reason == "death" and frombeginning then
+				--back to the very beginning: the checkpoint is forgotten (and with it the collected flags, see startlevel)
+				checkpointx = nil
+				checkpointsublevel = false
+				respawnsublevel = coursestartsublevel or respawnsublevel
+			elseif reason == "death" and i then
+				--the area the course began in, before a checkpoint's (or a death's) area takes its place
+				coursestartsublevel = coursestartsublevel or respawnsublevel
 				respawnsublevel = i
 				--sublevelscreen_level = i
 			end

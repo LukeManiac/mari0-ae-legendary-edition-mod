@@ -843,6 +843,23 @@ end
 --"start over" is waiting for the pause menu to finish closing (see accessibility_startoverupdate)
 accessibilitystartoverpending = false
 
+--the pending "start over" forgets the checkpoint and goes back to the very beginning (Ctrl and Shift were held)
+local startoverbeginningpending = false
+--the players are dying to go back to the beginning: levelscreen_load takes it (accessibility_takestartfrombeginning)
+local startfrombeginning = false
+
+--whether Ctrl and Shift (either side) are both held
+local function startoverbeginningheld()
+	return (love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl")) and (love.keyboard.isDown("lshift") or love.keyboard.isDown("rshift"))
+end
+
+--levelscreen_load: whether this load goes back to the beginning (and forgets it)
+function accessibility_takestartfrombeginning()
+	local beginning = startfrombeginning
+	startfrombeginning = false
+	return beginning
+end
+
 --"start over" ("start over from checkpoint" once one was reached): closes the pause menu, and once it has finished
 --closing, every player dies. It's a death like any other (a life is lost, and skip course counts it), so the course
 --starts again from its start, or from the checkpoint in the checkpoint's area. Respawn where you died doesn't apply to
@@ -852,6 +869,7 @@ function accessibility_startover()
 		return false
 	end
 	accessibilitystartoverpending = true
+	startoverbeginningpending = accessibility_startoverfromcheckpoint() and startoverbeginningheld()
 	accessibilityrespawnpreviouspending = nil
 	pausemenuopen = false
 	droppausedaudio() --(the music doesn't come back: everyone dies as soon as the menu has closed)
@@ -884,6 +902,7 @@ function accessibility_startoverupdate()
 	end
 	if startover then
 		accessibilitystartingover = true
+		startfrombeginning = startoverbeginningpending
 	else
 		accessibilityrespawningprevious = point
 	end
@@ -2270,7 +2289,151 @@ local function leftcolumnright(top, bottom)
 	return right
 end
 
-local function pausebuttons()
+--The "start over from checkpoint" button turns into "start over" while Ctrl and Shift are held, like a motion
+--graphics edit: the button eases to its new width, the letters both labels share glide into place, the other letters
+--leave and arrive one after another, and a streak of light crosses the button. Letting go plays it backwards
+local STARTOVERMORPH_TIME = 0.45 --seconds
+local STARTOVERMORPH_STAGGER = 0.8 --how far behind the first letter the last one starts
+local STARTOVERMORPH_SHARED = 3 --the fewest letters in a row that glide instead of being swapped
+
+local function textchars(s)
+	local t = {}
+	for _, c in utf8.chars(s) do
+		table.insert(t, c)
+	end
+	return t
+end
+
+local function easeinoutcubic(t)
+	if t < 0.5 then
+		return 4*t*t*t
+	end
+	return 1 - (-2*t + 2)^3/2
+end
+
+--goes a little past the end and settles back
+local function easeoutback(t)
+	local c = 1.70158
+	return 1 + (c + 1)*(t - 1)^3 + c*(t - 1)^2
+end
+
+--draws the label inside the button (guielement's drawcontent: x, y in game pixels)
+local function drawstartovermorph(el, x, y, alpha)
+	local m = el.morph
+	local from, to = el.morphfrom, el.morphto
+	local reduce = accessibility_reducemotion()
+	local e = easeinoutcubic(m)
+	local mid = x + 1 + el.space + el.width/2
+	local fromx, tox = mid - #from*4, mid - #to*4
+	local texty = y + 2 + el.space
+	if reduce then
+		e = m
+	end
+
+	local function letter(char, lx, ly, a)
+		if a > 0 then
+			love.graphics.setColor(255, 255, 255, alpha*math.min(1, a))
+			properprintF(char, math.floor(lx*scale), math.floor(ly*scale))
+		end
+	end
+
+	--cut to the button, wherever the transform (the pause menu's scale-in, the button growing) puts it
+	local bw, bh = 3 + el.width + el.space*2, 1 + el.height*10 + el.space*2
+	local x0, y0 = love.graphics.transformPoint((x+1)*scale, (y+1)*scale)
+	local x1, y1 = love.graphics.transformPoint((x+bw-1)*scale, (y+bh-1)*scale)
+	local sx, sy, sw, sh = love.graphics.getScissor()
+	love.graphics.intersectScissor(math.min(x0, x1), math.min(y0, y1), math.max(1, math.abs(x1-x0)), math.max(1, math.abs(y1-y0)))
+
+	--the letters both labels share, at the start and at the end
+	for i = 1, el.morphprefix do
+		local a, b = fromx + (i-1)*8, tox + (i-1)*8
+		letter(from[i], lerp(a, b, e), texty, 1)
+	end
+	for i = 0, el.morphsuffix-1 do
+		local a, b = fromx + (#from-1-i)*8, tox + (#to-1-i)*8
+		letter(from[#from-i], lerp(a, b, e), texty, 1)
+	end
+
+	--the rest: the old ones lift away, the new ones come up from below
+	local function swap(chars, startx, incoming)
+		local first, last = el.morphprefix+1, #chars - el.morphsuffix
+		for i = first, last do
+			local delay = (i-first)/math.max(1, last-first)*STARTOVERMORPH_STAGGER
+			local t = math.max(0, math.min(1, m*(1+STARTOVERMORPH_STAGGER) - delay))
+			local offy, a = 0, 1 - t
+			if incoming then
+				a = t
+			end
+			if reduce then --(with reduce motion, a plain crossfade)
+				a = incoming and m or 1 - m
+			elseif incoming then
+				offy = (1 - easeoutback(t))*9
+			else
+				offy = -easeinoutcubic(t)*9
+			end
+			letter(chars[i], startx + (i-1)*8, texty + offy, a)
+		end
+	end
+	swap(from, fromx, false)
+	swap(to, tox, true)
+
+	--the streak of light
+	if not reduce and m > 0 and m < 1 then
+		local lx = lerp(x - 12, x + bw + 12, e)
+		love.graphics.setColor(255, 255, 255, 70*math.sin(math.pi*m)*alpha/255)
+		love.graphics.polygon("fill", lx*scale, y*scale, (lx+7)*scale, y*scale, (lx-1)*scale, (y+bh)*scale, (lx-8)*scale, (y+bh)*scale)
+	end
+
+	if sx then
+		love.graphics.setScissor(sx, sy, sw, sh)
+	else
+		love.graphics.setScissor()
+	end
+	love.graphics.setColor(255, 255, 255, alpha)
+end
+
+--sets up the button's two labels once, then moves it towards the one the keys ask for. While the menu doesn't take
+--input (closing after the press, say) it stays on the side it was heading for
+local function updatestartovermorph(el, active, dt)
+	if not el.morph then
+		local from, to = textchars(el.label), textchars(T("start over"))
+		local shortest = math.min(#from, #to)
+		local prefix, suffix = 0, 0
+		while prefix < shortest and from[prefix+1] == to[prefix+1] do
+			prefix = prefix + 1
+		end
+		if prefix < STARTOVERMORPH_SHARED then
+			prefix = 0
+		end
+		while suffix < shortest - prefix and from[#from-suffix] == to[#to-suffix] do
+			suffix = suffix + 1
+		end
+		if suffix < STARTOVERMORPH_SHARED then
+			suffix = 0
+		end
+		el.morphfrom, el.morphto = from, to
+		el.morphprefix, el.morphsuffix = prefix, suffix
+		el.morph, el.morphtarget = 0, 0
+		el.text = "" --drawstartovermorph draws it instead
+		el.drawcontent = drawstartovermorph
+	end
+	if active then
+		el.morphtarget = (accessibility_canstartover() and startoverbeginningheld()) and 1 or 0
+	end
+	local step = dt/STARTOVERMORPH_TIME
+	if el.morph < el.morphtarget then
+		el.morph = math.min(el.morphtarget, el.morph + step)
+	else
+		el.morph = math.max(el.morphtarget, el.morph - step)
+	end
+	local w = el.morph
+	if not accessibility_reducemotion() then
+		w = easeinoutcubic(w)
+	end
+	el.width = lerp(#el.morphfrom*8, #el.morphto*8, w)
+end
+
+local function pausebuttons(active, dt)
 	local label = T("accessibility")
 	if pausemenupage == 2 then
 		label = T("back")
@@ -2301,6 +2464,9 @@ local function pausebuttons()
 			text = T("start over from checkpoint")
 		end
 		startover = makebutton("pause_startoverbutton", text, accessibility_startover)
+		if accessibility_startoverfromcheckpoint() then
+			updatestartovermorph(startover, active and not pausemenupageanim, dt)
+		end
 	else
 		guielements["pause_startoverbutton"] = nil
 	end
@@ -2445,7 +2611,7 @@ function accessibility_pauseupdate(active, dt)
 	local key = pauseselectedkey()
 	updatepage(pausepage, active and idle2, key, dt)
 	updatedesc(pausepage, active and idle2, key, dt)
-	local main, skip, respawn, startover = pausebuttons()
+	local main, skip, respawn, startover = pausebuttons(active, dt)
 	local onrow = pausemenupage == 1 and pausemenu_a11yrow and pausemenuselected == pausemenu_a11yrow()
 	main.active = active and not pausemenupageanim
 	main.nohover = not main.active

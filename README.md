@@ -56,6 +56,7 @@ The project covers a broad range of Mari0 AE systems, including:
 
 # What's New?
 
+* ⏮️ Hold **Ctrl** and **Shift** in the pause menu and **start over from checkpoint** smoothly turns into **start over**, which takes you back to the very beginning of the course (see v1.9.4)
 * ⏸️ New **easy pause buffer inputs** setting, and with **SMBX2-styled size change animation** Rival Rumble Royale power-ups no longer stop you and the world keeps moving after everyone's dead (see v1.9.4)
 * 🔀 On-off switch colours no longer reset when you die or change level: they only start off again in a new game, and a continued save keeps its colours (see v1.9.4)
 * 🚩 On-off switch colours now start off after a death and on every new level, only your latest checkpoint flag stays on, mappack selection follows the input you used last, the unsaved changes warning, error window and dialog box are liquid glass, and fire and tail attacks finish before a pipe, door or vine takes you (see v1.9.3)
@@ -431,6 +432,22 @@ A new nitpick, `easypausebufferinputs`, also found under **accessibility** with 
 * Portal clicks count too, except clicks on the pause menu's buttons and sliders.
 * Nothing is saved while a quit or save prompt or the controls popup is open, or in online play.
 
+#### ⏮️ Start Over from the Very Beginning
+
+Once you've reached a checkpoint, you can still go back to the start of the course.
+
+* In the pause menu, hold **Ctrl** and **Shift** (either side). **start over from checkpoint** turns into **start over**, and it turns back when you let go.
+* Press it, by click or keyboard, while both keys are held. The checkpoint is forgotten, collected checkpoint flags included, and the course starts from its beginning.
+* It's still a death like any other: you lose a life and your form, and **skip course** counts it.
+* The change is animated: the button eases to its new width, the letters both labels share glide into place, the others leave and arrive one after another, and a streak of light crosses the button. With **reduce motion**, the labels crossfade instead.
+* Before you reach a checkpoint the button already says **start over**, so holding the keys does nothing.
+
+For anyone working with the code:
+
+* `accessibility_startover()` reads the keys at the moment of the press. `accessibility_takestartfrombeginning()` hands the choice to `levelscreen_load`, which clears `checkpointx` and `checkpointsublevel`.
+* `coursestartsublevel` remembers the area the course began in, since a death at a checkpoint in another area replaces `respawnsublevel`.
+* The animation is `updatestartovermorph` and `drawstartovermorph` in `accessibility.lua`, with `STARTOVERMORPH_TIME` for its length.
+
 ### ✨ Improvements
 
 #### 🏃 SMBX2-Styled Size Changes Go Further
@@ -442,7 +459,7 @@ With **SMBX2-styled size change animation** on:
 
 #### 🔀 On-Off Switch Colours Stay As You Left Them
 
-We've removed the on-off switch reset added in v1.9.3, as it caused too much confusion in the game, even though it makes no difference.
+We've removed the on-off switch reset added in v1.9.3, as it caused too much confusion in the game, even though it makes no particular difference.
 
 A colour you've switched on for good, such as with a big toggle button, now stays on when you:
 
