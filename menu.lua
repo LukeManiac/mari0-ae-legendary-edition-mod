@@ -1371,6 +1371,7 @@ local nitpickkeys = {
 	"mariomakerblockphysics",
 	"mariomakerplayerphysics",
 	"dontfreezeonsizechange",
+	"easypausebufferinputs",
 	"camerasmoothing",
 	"backwardsmoothing",
 	"automaticenemyreload",
@@ -2982,28 +2983,7 @@ local function options_drawtab()
 			local progress = keypromptscale
 			love.graphics.translate(0, (1 - progress) * 8 * scale)
 
-			local popupradius = math.min(200, 60) * scale * 0.2
-			guiglass.box(30*scale, 100*scale, 200*scale, 60*scale, popupradius, 1)
-			love.graphics.setColor(255, 255, 255)
-			local controlname = optionscontrols_controlnames[optionsselection-4]
-			if controlname == "aimx" then
-				properprintF(TEXT["move stick right"], 40*scale, 110*scale)
-			elseif controlname == "aimy" then
-				properprintF(TEXT["move stick down"], 40*scale, 110*scale)
-			else
-				properprintF(TEXT["press key for '"] .. TEXT[controlname] .. "'", 40*scale, 110*scale)
-			end
-			local escapetext = TEXT["press 'esc' to cancel"]
-			if keypromptpage > 1 then
-				escapetext = TEXT["press 'esc' to clear"]
-			end
-			properprintF(escapetext, 40*scale, 140*scale)
-			
-			if axiserror then
-				love.graphics.setColor(200, 0, 0)
-				properprintF(TEXT["you can only set"], 40*scale, 120*scale)
-				properprintF(TEXT["axes for this"], 40*scale, 130*scale)
-			end
+			keyprompt_drawbox()
 			love.graphics.pop()
 		end
 	elseif optionstab == 2 then
@@ -4368,7 +4348,6 @@ function loadbackground(background, assetsalreadyloaded)
 
 	--BLOCKTOGGLE STUFF
 	solidblockperma = {false, false, false, false}
-	loadedmapkey = nil --no map yet, so startlevel doesn't wipe the colours a continued game restores
 	collectables = {} --[marioworld-mariolevel-mariosublevel][x-y]
 	collectableslist = {{},{},{},{},{},{},{},{},{},{}}
 	collectablescount = {0,0,0,0,0,0,0,0,0,0}
@@ -5806,6 +5785,62 @@ function menu_joystickreleased(joystick, button)
 
 end
 
+--the "press a key for ..." box: long text wraps, and the box grows to fit it (staying centred on the same spot)
+local KEYPROMPT_CHARS = 22 --characters of 8 game pixels that fit inside the 200 pixel wide box
+
+function keyprompt_drawbox()
+	local controlname = optionscontrols_controlnames[optionsselection-4]
+	local title = ""
+	if controlname == "aimx" then
+		title = TEXT["move stick right"]
+	elseif controlname == "aimy" then
+		title = TEXT["move stick down"]
+	elseif controlname then
+		title = TEXT["press key for '"] .. TEXT[controlname] .. "'"
+	end
+	local escapetext = TEXT["press 'esc' to cancel"]
+	if keypromptpage > 1 then
+		escapetext = TEXT["press 'esc' to clear"]
+	end
+
+	local titlelines = pausemenu_wraplabel(title, KEYPROMPT_CHARS)
+	local escapelines = pausemenu_wraplabel(escapetext, KEYPROMPT_CHARS)
+	local errorlines = {}
+	if axiserror then
+		for _, key in ipairs({"you can only set", "axes for this"}) do
+			for _, line in ipairs(pausemenu_wraplabel(TEXT[key], KEYPROMPT_CHARS)) do
+				table.insert(errorlines, line)
+			end
+		end
+	end
+
+	--the gap between the title and the esc line is two lines, or more if the error needs it
+	local gap = math.max(2, #errorlines)
+	local boxheight = (#titlelines + gap + #escapelines - 1)*10 + 30
+	local top = 130 - boxheight/2
+
+	guiglass.box(30*scale, top*scale, 200*scale, boxheight*scale, 12*scale, 1)
+
+	local y = top + 10
+	local function printlines(lines)
+		for _, line in ipairs(lines) do
+			properprintF(line, 40*scale, y*scale)
+			y = y + 10
+		end
+	end
+
+	love.graphics.setColor(255, 255, 255)
+	printlines(titlelines)
+	local escapey = y + gap*10
+	if axiserror then
+		love.graphics.setColor(200, 0, 0)
+		printlines(errorlines)
+		love.graphics.setColor(255, 255, 255)
+	end
+	y = escapey
+	printlines(escapelines)
+end
+
 function keypromptenter(t, ...)
 	arg = {...}
 	if t == "key" and (arg[1] == ";" or arg[1] == "," or arg[1] == "," or arg[1] == "-") then
@@ -6496,28 +6531,7 @@ function drawcontrolsoverlay()
 		local progress = keypromptscale
 		love.graphics.translate(0, (1 - progress) * 8 * scale)
 
-		local popupradius = math.min(200, 60) * scale * 0.2
-		guiglass.box(30*scale, 100*scale, 200*scale, 60*scale, popupradius, 1)
-		love.graphics.setColor(255, 255, 255)
-		local controlname = optionscontrols_controlnames[optionsselection-4]
-		if controlname == "aimx" then
-			properprintF(TEXT["move stick right"], 40*scale, 110*scale)
-		elseif controlname == "aimy" then
-			properprintF(TEXT["move stick down"], 40*scale, 110*scale)
-		elseif controlname then
-			properprintF(TEXT["press key for '"] .. TEXT[controlname] .. "'", 40*scale, 110*scale)
-		end
-		local escapetext = TEXT["press 'esc' to cancel"]
-		if keypromptpage > 1 then
-			escapetext = TEXT["press 'esc' to clear"]
-		end
-		properprintF(escapetext, 40*scale, 140*scale)
-
-		if axiserror then
-			love.graphics.setColor(200, 0, 0)
-			properprintF(TEXT["you can only set"], 40*scale, 120*scale)
-			properprintF(TEXT["axes for this"], 40*scale, 130*scale)
-		end
+		keyprompt_drawbox()
 		love.graphics.pop()
 	end
 	love.graphics.pop()

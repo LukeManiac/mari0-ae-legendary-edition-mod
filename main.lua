@@ -2776,6 +2776,9 @@ function love.keypressed(key, scancode, isrepeat, textinput)
 		
 		menu_keypressed(key, unicode, isrepeat)
 	elseif gamestate == "game" then
+		if not isrepeat then
+			pausebuffer_press("key", key)
+		end
 		game_keypressed(key, textinput, isrepeat)
 	elseif gamestate == "levelscreen" or gamestate == "gameover" then
 		levelscreen_keypressed(key)
@@ -2790,7 +2793,11 @@ function love.keyreleased(key, unicode)
 	if gamestate == "menu" or gamestate == "options" then
 		menu_keyreleased(key, unicode)
 	elseif gamestate == "game" then
-		game_keyreleased(key, unicode)
+		if pausebuffer_release("key", key) then
+			sliderkey_keyreleased()
+		else
+			game_keyreleased(key, unicode)
+		end
 	elseif gamestate == "filebrowser" then
 		filebrowser_keyreleased(key, unicode)
 	end
@@ -3054,6 +3061,7 @@ function love.joystickpressed(joystick, button, simulated)
 	if gamestate == "menu" or gamestate == "mappackmenu" or gamestate == "onlinemenu" or gamestate == "lobby" or gamestate == "options" then
 		menu_joystickpressed(joystick, button)
 	elseif gamestate == "game" then
+		pausebuffer_press("joy", joystick, button)
 		game_joystickpressed(joystick, button)
 	elseif gamestate == "levelscreen" or gamestate == "gameover" then
 		levelscreen_joystickpressed(joystick, button)
@@ -3069,7 +3077,9 @@ function love.joystickreleased(joystick, button, simulated)
 	if gamestate == "menu" or gamestate == "options" then
 		menu_joystickreleased(joystick, button)
 	elseif gamestate == "game" then
-		game_joystickreleased(joystick, button)
+		if not pausebuffer_release("joy", joystick, button) then
+			game_joystickreleased(joystick, button)
+		end
 	end
 end
 
@@ -4169,6 +4179,7 @@ function loadnitpicks(localpath)
 	MarioMakerBlockPhysics = t.mariomakerblockphysics
 	MarioMakerPlayerPhysics = t.mariomakerplayerphysics
 	DontFreezeOnSizeChange = t.dontfreezeonsizechange
+	EasyPauseBufferInputs = t.easypausebufferinputs
 	CameraSmoothing = t.camerasmoothing
 	BackwardSmoothing = t.backwardsmoothing
 	AutomaticEnemyReload = t.automaticenemyreload

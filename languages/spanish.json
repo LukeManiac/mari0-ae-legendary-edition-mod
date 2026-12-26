@@ -6,11 +6,6 @@
 	"select mappack": "selecciona un mapa",
 	"options": "opciones",
 	"select world": "elige un mundo",
-	"menutips": [
-		"¡Descarga niveles yendo a la pestaña 'dlc' en el menú de mapas!",
-		"entra a pantalla completa con alt+enter.",
-		"agrega más personajes en la carpeta 'mari0/alesans_entities/characters'."
-	],
 	"^_Settings": "",
 	"^_Controls": "",
 	"edit player:": "modifica jugador:",
@@ -319,6 +314,7 @@
 	"smbx2-styled size change animation": "animación de cambio de tamaño de smbx2",
 	"no air speed cap": "sin límite de velocidad en el aire",
 	"inertia physics": "física de inercia",
+	"easy pause buffer inputs": "búfer en pausa fácil",
 	"a11ydesc reducemotion": "las animaciones de aparecer y de zoom se desvanecen, y los botones ya no se inclinan, aplastan ni tiemblan.",
 	"a11ydesc shakeintensity": "qué tan fuerte tiembla la pantalla, del 25% al 100%.",
 	"a11ydesc shakedirection": "hacia dónde tiembla la pantalla: arriba y abajo, de lado a lado, o ambos.",
@@ -339,6 +335,7 @@
 	"a11ydesc consistentvinespeed": "bajar por las enredaderas es tan rápido como subir.",
 	"a11ydesc modernsizechangeanimation": "crecer y encoger usa una animación al estilo de super mario maker 2.",
 	"a11ydesc dontfreezeonsizechange": "al crecer o encoger solo te congelas tú, como en smbx2. todo lo demás sigue moviéndose.",
+	"a11ydesc easypausebufferinputs": "lo que pulses en pausa se ejecuta al reanudar.",
 	"a11ydesc noairspeedcap": "mantener correr en el aire te acelera a la velocidad máxima, incluso tras un salto lento.",
 	"a11ydesc inertiaphysics": "al saltar o caer de algo que se mueve, mantienes su velocidad y sales hacia donde iba.",
 	"a11ydesc jumpbuffer": "pulsar saltar justo antes de aterrizar te hace saltar en cuanto aterrizas.",

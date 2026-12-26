@@ -7165,8 +7165,13 @@ do
 		if self.size == 1 and update and update ~= 2 then
 			mariomakerphysics = true
 		end
+		local oldfx = self.sizefx
 		local r = originalgrow(self, update)
 		mariomakerphysics = oldphysics
+		--dontfreezeonsizechange stands the player still for the animation: in a battle a power-up never does
+		if self.sizefx and self.sizefx ~= oldfx then
+			self:endsizefx()
+		end
 		if self.animation == "grow1" or self.animation == "grow2" then
 			if self.animation == "grow1" then
 				self.animationstate = self.animationmisc

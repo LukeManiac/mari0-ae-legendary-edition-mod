@@ -8870,6 +8870,9 @@ function mario:startfall()
 end
 
 function mario:die(how)
+	if self.dead and everyonedead then
+		return --(SMBX2 keeps the level going, which mustn't restart a death)
+	end
 	--print("Death cause: " .. how)
 	--respawn where you died: while the spawn blink lasts, nothing kills outright (custom enemies, lasers, lava...).
 	--Pits, running out of time and scripts still do

@@ -59,6 +59,7 @@ local ITEMS = {
 	dontfreezeonsizechange = {kind = "checkbox", label = "smbx2-styled size change animation"},
 	noairspeedcap = {kind = "checkbox", label = "no air speed cap"},
 	inertiaphysics = {kind = "checkbox", label = "inertia physics"},
+	easypausebufferinputs = {kind = "checkbox", label = "easy pause buffer inputs"},
 }
 
 --settings that can't be changed while another one makes them do nothing: greyed out, and they don't take clicks or keys
@@ -89,7 +90,8 @@ local CATEGORIES = {
 		"infinitelives", "infinitetime", "skipdeaths", "skipnever"}},
 	{label = "a11ycat camera", items = {"completelycenteredcamera", "modernmultiplayercamera", "splitscreenmultiplayer",
 		"horizontalsplitscreenviewports"}},
-	{label = "a11ycat controls", items = {"togglerun", "holdtoswim", "holdtofire", "rapidhold"}},
+	{label = "a11ycat controls", items = {"togglerun", "holdtoswim", "holdtofire", "rapidhold",
+		"easypausebufferinputs"}},
 	{label = "notices:", items = {"clicknotices"}},
 }
 
@@ -146,6 +148,7 @@ local FROMNITPICKS = {
 	dontfreezeonsizechange = "DontFreezeOnSizeChange",
 	noairspeedcap = "NoAirSpeedCap",
 	inertiaphysics = "InertiaPhysics",
+	easypausebufferinputs = "EasyPauseBufferInputs",
 }
 
 local nitpicksread = false

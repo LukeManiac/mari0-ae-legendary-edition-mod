@@ -56,6 +56,8 @@ The project covers a broad range of Mari0 AE systems, including:
 
 # What's New?
 
+* ⏸️ New **easy pause buffer inputs** setting, and with **SMBX2-styled size change animation** Rival Rumble Royale power-ups no longer stop you and the world keeps moving after everyone's dead (see v1.9.4)
+* 🔀 On-off switch colours no longer reset when you die or change level: they only start off again in a new game, and a continued save keeps its colours (see v1.9.4)
 * 🚩 On-off switch colours now start off after a death and on every new level, only your latest checkpoint flag stays on, mappack selection follows the input you used last, the unsaved changes warning, error window and dialog box are liquid glass, and fire and tail attacks finish before a pipe, door or vine takes you (see v1.9.3)
 * 🙃 With purple gel gravity, block hits, enemy stomps and custom enemy kill sides now turn with you, and holding jump onto a gel ceiling works (see v1.9.2)
 * 🎵 Music changers have a new **top priority** checkbox: a top priority one that's on plays over everything else in the music priority, and it works for custom enemies too (see v1.9.2)
@@ -401,7 +403,8 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 - `inertiaphysics`: Jumping or falling off a moving platform keeps its speed, so you fly off in the direction it was going.
 - `mariomakerblockphysics`: Blocks grow as they bounce up and shrink back as they come down, like in Super Mario Maker. Items come out of blocks in 0.4 seconds instead of 0.7.
 - `mariomakerplayerphysics`: Without a portal gun, pressing left or right in the air doesn't turn you straight away, like in Super Mario Maker. The last direction you pressed is kept, and you turn that way once you stomp an enemy, bounce off a bumper, a vertical spring or a bouncy custom enemy, tail attack, fire or land.
-- `dontfreezeonsizechange`: Powering up and down only freezes the player it happens to, like in SMBX2. Everything else keeps moving, and that player can't be touched until the animation is done.
+- `dontfreezeonsizechange`: Powering up and down only freezes the player it happens to, like in SMBX2. Everything else keeps moving, and that player can't be touched until the animation is done. In Rival Rumble Royale, picking up a power-up doesn't stop you at all. The world also keeps moving when every player is dead.
+- `easypausebufferinputs`: Presses and releases of player controls made while paused happen when you unpause.
 - `camerasmoothing`: The camera eases after where it's going instead of moving rigidly, so it trails slightly behind.
 - `backwardsmoothing`: The camera leads ahead by as much as `camerasmoothing` would make it trail. Requires `camerasmoothing`.
 - `automaticenemyreload`: The Course Maker loads every custom enemy again whenever a map is loaded or tested, like before v1.4.0, so you don't have to press **refresh data**.
@@ -414,6 +417,44 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 # Changelog
 
 All notable releases and updates to **Legendary Edition** are documented here.
+
+## v1.9.4
+
+### 🧩 New Features
+
+#### ⏸️ Easy Pause Buffer Inputs
+
+A new nitpick, `easypausebufferinputs`, also found under **accessibility** with the other controls settings. It's off unless you turn it on.
+
+* Presses and releases of player controls made while paused are saved in order. Players don't move or react until you unpause, then everything happens.
+* The pause menu still reads the same keys. So if jump also confirms **resume**, you'll jump as the game comes back.
+* Portal clicks count too, except clicks on the pause menu's buttons and sliders.
+* Nothing is saved while a quit or save prompt or the controls popup is open, or in online play.
+
+### ✨ Improvements
+
+#### 🏃 SMBX2-Styled Size Changes Go Further
+
+With **SMBX2-styled size change animation** on:
+
+* picking up a power-up in Rival Rumble Royale no longer stops you
+* enemies, blocks and everything else keep moving after every player is dead, while the camera stays put and the timer stops
+
+#### 🔀 On-Off Switch Colours Stay As You Left Them
+
+We've removed the on-off switch reset added in v1.9.3, as it caused too much confusion in the game.
+
+A colour you've switched on for good, such as with a big toggle button, now stays on when you:
+
+* die and the level loads again
+* travel to another level, world or sublevel
+* move on to the next level
+
+Every colour starts off when you start a new game, from any world. Continuing a saved game restores the colours you saved.
+
+### 🐛 Bug Fixes
+
+* The **press a key** box for controls now wraps long text and grows to fit it, in both the options menu and the pause menu.
 
 ## v1.9.3
 
@@ -2396,6 +2437,7 @@ Nitpicks as settings. Like smooth camera, each one starts as its nitpick the fir
 * **SMBX2-styled size change animation:** `dontfreezeonsizechange`.
 * **No air speed cap:** `noairspeedcap`.
 * **Inertia physics:** `inertiaphysics`.
+* **Easy pause buffer inputs:** `easypausebufferinputs`.
 
 **Assists**
 

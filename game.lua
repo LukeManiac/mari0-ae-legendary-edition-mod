@@ -137,6 +137,8 @@ function game_load(suspended, deletesuspend)
 	checkpointsublevel = false
 	
 	objects = nil
+	--every new game starts with every on-off switch colour off. continuegame() then restores a save's colours
+	solidblockperma = {false, false, false, false}
 	if suspended == true then
 		continuegame()
 		loadmappacksettings("suspended")
@@ -1344,8 +1346,11 @@ function game_update(dt)
 	end
 	
 	--If everyone's dead, just update the players, the coinblock timer, and the splitscreen.
+	--With dontfreezeonsizechange (SMBX2), everything goes on instead
 	if everyonedead then
 		stopmusic()
+	end
+	if everyonedead and not DontFreezeOnSizeChange then
 		for i, v in pairs(objects["player"]) do
 			v:update(dt)
 		end
@@ -1395,7 +1400,7 @@ function game_update(dt)
 	flagpole_update(dt)
 	
 	--timer	
-	if editormode == false and not minigameplaying then
+	if editormode == false and not minigameplaying and not everyonedead then
 		--get if any player has their controls disabled
 		local notime = false
 		for i = 1, players do
@@ -1970,7 +1975,13 @@ function game_update(dt)
 	end
 	
 	--SCROLLING (see game_updatecamera). The camera stays put from grabbing the axe until the bridge is gone (see axecamerablocked)
-	if not axecamerablocked then
+	if everyonedead then
+		--(SMBX2 only gets here: the camera stays where it is, but the death fades still run)
+		if splitscreenactive() then
+			splitscreen_update(dt)
+		end
+		updateenemycamerarelativepositions()
+	elseif not axecamerablocked then
 		game_updatecamera(dt)
 	end
 
@@ -2106,7 +2117,7 @@ function game_update(dt)
 	end
 	
 	--NEUROTOXIN
-	if not levelfinished and neurotoxin then
+	if not levelfinished and neurotoxin and not everyonedead then
 		toxintime = toxintime - dt
 		if toxintime <= 0 then
 			for i, v in pairs(objects["player"]) do
@@ -2167,14 +2178,14 @@ function game_update(dt)
 	end
 	
 	--daily challenge win check
-	if dcplaying then
+	if dcplaying and not everyonedead then
 		if checkdcwin(dt) then
 			return
 		end
 	end
 	
 	--minigames
-	if minigameplaying then
+	if minigameplaying and not everyonedead then
 		if minigame_update(dt) then
 			return
 		end
@@ -2185,6 +2196,9 @@ function game_update(dt)
 		editor_update(dt)
 	end
 	
+	--easy pause buffer inputs: after the players' update, so portal shots use where they aim now
+	pausebuffer_replay()
+
 	--PHYSICS
 	physicsupdate(dt)
 	--a gravity that changed during the collisions turns the players' hitboxes now, before they're drawn
@@ -5064,6 +5078,7 @@ local function clearenemiesnearstart(cx, cy)
 end
 
 function startlevel(level, reason)
+	pausebuffer_clear() --nothing buffered carries over to a newly loaded level
 	local enteredfrompipe = pipeentrancepending
 	pipeentrancepending = false
 	skipupdate = true
@@ -5117,12 +5132,8 @@ function startlevel(level, reason)
 		dcplaying = false
 	end
 
-	--a different map (world, level or sublevel) starts with every on-off switch colour off
-	local mapkey = tostring(mappack) .. "/" .. tostring(level)
-	if loadedmapkey and mapkey ~= loadedmapkey then
-		solidblockperma = {false, false, false, false}
-	end
-	loadedmapkey = mapkey
+	--names the map for the collected checkpoint flags
+	loadedmapkey = tostring(mappack) .. "/" .. tostring(level)
 
 	--collected checkpoint flags are remembered until the checkpoint itself is forgotten (or in the editor)
 	if editormode or not checkpointx then
@@ -6396,6 +6407,116 @@ function player_joystickreleased(i, bind, joystick, button, enabled)
 	return true
 end
 
+--EASY PAUSE BUFFER INPUTS (the easypausebufferinputs nitpick): presses and releases of the players' controls made
+--while paused are kept, in order, and only reach the players once the game is running again
+local pausebuffer = {}
+local pausebufferforcerelease = false
+
+function pausebuffer_clear()
+	pausebuffer = {}
+end
+
+local function pausebuffer_holding()
+	--(anything already kept means later releases must be kept too, even if the setting was just turned off)
+	return gamestate == "game" and pausemenu_isopen() and (EasyPauseBufferInputs or #pausebuffer > 0)
+		and not (editormode or everyonedead or SERVER or CLIENT)
+end
+
+--whether a key or joystick button is bound to any player control
+local function pausebuffer_isbound(kind, a, b)
+	local names = {"jump", "portal1", "portal2", unpack(PLAYERBINDS)}
+	for i = 1, players do
+		for _, name in ipairs(names) do
+			if kind == "key" and controlbindingmatcheskey(i, name, a) then
+				return true
+			elseif kind == "joy" and controlbindingmatchesjoy(i, name, a, b) then
+				return true
+			elseif kind == "mouse" and (name == "portal1") and playeraimsmouse(i) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function pausebuffer_ispause(kind, a, b)
+	if kind == "key" then
+		return isPauseKey(a)
+	elseif kind == "joy" then
+		for i = 1, controlplayers() do
+			if controlbindingmatchesjoy(i, "pause", a, b) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+function pausebuffer_press(kind, a, b, x, y)
+	if not (EasyPauseBufferInputs and pausebuffer_holding()) then
+		return
+	end
+	--the controls popup and the quit and save prompts keep their inputs to themselves
+	if controlspopupvisible() or menuprompt or desktopprompt or suspendprompt or highscoreprompt then
+		return
+	end
+	if pausebuffer_ispause(kind, a, b) or not pausebuffer_isbound(kind, a, b) then
+		return
+	end
+	--pressed again after being let go: that release has to happen, even though the input is held by then
+	for _, e in ipairs(pausebuffer) do
+		if not e.down and e.kind == kind and e.a == a and e.b == b then
+			e.again = true
+		end
+	end
+	table.insert(pausebuffer, {down = true, kind = kind, a = a, b = b, x = x, y = y})
+end
+
+--returns true when the release must not reach the players yet
+function pausebuffer_release(kind, a, b)
+	if not pausebuffer_holding() then
+		return false
+	end
+	if pausebuffer_isbound(kind, a, b) then
+		table.insert(pausebuffer, {down = false, kind = kind, a = a, b = b})
+	end
+	return true
+end
+
+function pausebuffer_replay()
+	if #pausebuffer == 0 then
+		return
+	end
+	local events = pausebuffer
+	pausebuffer = {}
+	if everyonedead then
+		return
+	end
+	for _, e in ipairs(events) do
+		if e.kind == "mouse" then
+			game_mousepressed(e.x, e.y, e.a)
+		elseif e.down then
+			if e.kind == "key" then
+				game_keypressed(e.a)
+			else
+				game_joystickpressed(e.a, e.b)
+			end
+		else
+			pausebufferforcerelease = e.again
+			if e.kind == "key" then
+				game_keyreleased(e.a)
+			else
+				game_joystickreleased(e.a, e.b)
+			end
+			pausebufferforcerelease = false
+		end
+	end
+end
+
+function pausebuffer_forcingrelease()
+	return pausebufferforcerelease
+end
+
 function game_keypressed(key, textinput, isrepeat)
 	if gameinputblocked() then
 		return --the screen is fading out: no keys reach the game, the pause key included
@@ -7028,6 +7149,16 @@ function game_mousepressed(x, y, button)
 		return
 	end
 	if pausemenu_isopen() then
+		--(a click on one of the pause menu's widgets isn't a portal shot)
+		local onwidget = false
+		for _, v in pairs(guielements) do
+			if v.active and v.inhighlight and v:inhighlight(x, y) then
+				onwidget = true
+			end
+		end
+		if not onwidget and (button == "l" or button == "r") then
+			pausebuffer_press("mouse", button, nil, x, y)
+		end
 		controlspopup_mousepressed(x, y, button)
 		return
 	end
@@ -10103,7 +10234,7 @@ end
 function controlinputrelease(player, name)
 	local mario = objects and objects["player"] and objects["player"][player]
 	local state = mario and mario.controlinputstate and mario.controlinputstate[name]
-	if not state or checkkey(controls[player][name], player, name) then
+	if not state or (not pausebuffer_forcingrelease() and checkkey(controls[player][name], player, name)) then
 		return false
 	end
 	mario.controlinputstate[name] = nil
