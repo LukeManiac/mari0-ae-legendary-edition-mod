@@ -442,7 +442,7 @@ With **SMBX2-styled size change animation** on:
 
 #### 🔀 On-Off Switch Colours Stay As You Left Them
 
-We've removed the on-off switch reset added in v1.9.3, as it caused too much confusion in the game.
+We've removed the on-off switch reset added in v1.9.3, as it caused too much confusion in the game, even though it makes no difference.
 
 A colour you've switched on for good, such as with a big toggle button, now stays on when you:
 
