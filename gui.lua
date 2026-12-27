@@ -1696,6 +1696,7 @@ local function input_editkey(self, key)
 end
 
 local gui_inputrepeat
+local gui_input_repeat_interval = 1/30
 
 local function gui_inputrepeat_cancel(element)
 	if gui_inputrepeat and (not element or gui_inputrepeat.element == element) then
@@ -2136,8 +2137,8 @@ function guielement_keyrepeat_update(dt)
 		active.repeated = true
 	end
 	active.repeatelapsed = active.repeatelapsed + dt - untilrepeat
-	while active.repeatelapsed >= sliderkey_repeat_interval do
-		active.repeatelapsed = active.repeatelapsed - sliderkey_repeat_interval
+	while active.repeatelapsed >= gui_input_repeat_interval do
+		active.repeatelapsed = active.repeatelapsed - gui_input_repeat_interval
 		if not active.element.inputting then
 			gui_inputrepeat = nil
 			return

@@ -56,6 +56,7 @@ The project covers a broad range of Mari0 AE systems, including:
 
 # What's New?
 
+* ⌨️ Fixed a crash when holding Backspace or another repeating key in a GUI entry (see v1.9.5)
 * ⏮️ Hold **Ctrl** and **Shift** in the pause menu and **start over from checkpoint** smoothly turns into **start over**, which takes you back to the very beginning of the course (see v1.9.4)
 * ⏸️ New **easy pause buffer inputs** setting, and with **SMBX2-styled size change animation** Rival Rumble Royale power-ups no longer stop you and the world keeps moving after everyone's dead (see v1.9.4)
 * 🔀 On-off switch colours no longer reset when you die or change level: they only start off again in a new game, and a continued save keeps its colours (see v1.9.4)
@@ -418,6 +419,12 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 # Changelog
 
 All notable releases and updates to **Legendary Edition** are documented here.
+
+## v1.9.5
+
+### 🐛 Bug Fixes
+
+- Fixed a crash when holding Backspace or another repeating key in a GUI input. The GUI now uses its own key-repeat interval instead of trying to access the menu's local slider repeat interval.
 
 ## v1.9.4
 
