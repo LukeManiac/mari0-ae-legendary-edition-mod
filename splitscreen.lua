@@ -565,6 +565,10 @@ end
 
 --camera relative enemies with "overridesplitscreen" belong to the screen, not to one viewport
 function splitscreen_overlayenemy(v)
+	--a frozen drawer (like "clonedraw") paints its owner's text through "iceblock", so it goes wherever its owner goes
+	if v.frozen and v.iceblock and v.iceblock.overridesplitscreen then
+		v = v.iceblock
+	end
 	if not v.overridesplitscreen then
 		return false
 	end

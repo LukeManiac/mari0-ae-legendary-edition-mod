@@ -493,6 +493,7 @@ Custom enemies that use a music changer's functions can be top priority too. Giv
 Enemies with `xrelativetocamera` or `yrelativetocamera` normally show up in the split screen viewport that covers their spot in the level, usually the one of the player furthest ahead. Give the enemy `"overridesplitscreen": true` and it's drawn once over the whole split screen instead.
 
 * **Position:** the same place on screen as without split screen.
+* **Object clones:** splitscreen-overridden object clones, like the game's text, render perfectly: they're drawn once over the whole split screen.
 * **Layers:** above the viewports and their borders, below the HUD and menus.
 * **One axis:** with only one of the two relative settings, the other axis follows the shared camera.
 * **Visual only:** the hitbox stays where it was in the level, so it may not line up with the picture during split screen.
