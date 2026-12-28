@@ -3460,7 +3460,7 @@ function game_draw()
 						for objecttype, objectlist in kpairs(objects, objectskeys) do
 							if objecttype ~= "player" and objecttype ~= "tile" then
 								for _, object in pairs(objectlist) do
-									if object.drawable and object.graphic and type(object.graphic) ~= "table" and object.quad and object.x and object.y then
+									if object.drawable and object.graphic and type(object.graphic) ~= "table" and object.quad and object.x and object.y and not (splitviews and splitscreen_overlayenemy(object)) then
 										local dirscale = scale
 										if object.animationdirection == "left" then
 											dirscale = -dirscale
@@ -3951,6 +3951,11 @@ function promptoptionat(x, y, lines, options)
 end
 
 function drawentity(j, w, i, v, currentscissor, drop)
+	--"overridesplitscreen" enemies skip the viewports, they're drawn once over all of them (see splitscreen.lua)
+	if (not splitscreendrawingoverlay) and splitscreen_overlayenemy(v) and splitscreenactive() then
+		return
+	end
+
 	local dirscale
 	
 	if v.animationdirection == "left" then

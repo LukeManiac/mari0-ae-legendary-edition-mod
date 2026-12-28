@@ -488,6 +488,15 @@ Custom enemies that use a music changer's functions can be top priority too. Giv
 * **Stopping:** its song stops with the rest of the music, for example when the player dies.
 * **Crash fix:** an enemy using the music changer's stop function, such as Encore's music resetter, no longer crashes the game.
 
+#### 🖥️ Camera-Relative Enemies over Split Screen
+
+Enemies with `xrelativetocamera` or `yrelativetocamera` normally show up in the split screen viewport that covers their spot in the level, usually the one of the player furthest ahead. Give the enemy `"overridesplitscreen": true` and it's drawn once over the whole split screen instead.
+
+* **Position:** the same place on screen as without split screen.
+* **Layers:** above the viewports and their borders, below the HUD and menus.
+* **One axis:** with only one of the two relative settings, the other axis follows the shared camera.
+* **Visual only:** the hitbox stays where it was in the level, so it may not line up with the picture during split screen.
+
 #### 🙃 Head Hits, Stomps and Kills Follow Your Gravity
 
 With gravity pointing left, right or up (from purple gel), blocks and enemies now work from your point of view instead of the screen's.

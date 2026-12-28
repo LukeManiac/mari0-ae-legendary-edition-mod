@@ -563,6 +563,54 @@ function splitscreen_endview(split, view)
 	love.graphics.setColor(255, 255, 255, 255)
 end
 
+--camera relative enemies with "overridesplitscreen" belong to the screen, not to one viewport
+function splitscreen_overlayenemy(v)
+	if not v.overridesplitscreen then
+		return false
+	end
+	return v.xrelativetocamera ~= nil or v.yrelativetocamera ~= nil
+end
+
+--draws them once, at their normal size, the way they'd look without split screen
+local function splitscreen_drawoverlaypass(drawback, drop)
+	for i, v in pairs(objects["enemy"]) do
+		if splitscreen_overlayenemy(v) and v.drawable then
+			if drop then
+				if not v.nodropshadow then
+					love.graphics.setColor(dropshadowcolor)
+					drawentity("enemy", nil, i, v, currentscissor, true)
+				end
+			elseif (not v.drawback) == (not drawback) then
+				love.graphics.setColor(255, 255, 255, 255)
+				drawentity("enemy", nil, i, v, currentscissor)
+			end
+		end
+	end
+end
+
+local function splitscreen_drawoverlayenemies()
+	--the shared camera is the one these enemies are positioned against
+	xscroll = splitxscroll[1]
+	yscroll = splityscroll[1]
+	currentscissor = {}
+	splitscreendrawingoverlay = true
+
+	love.graphics.push()
+	love.graphics.scale(screenzoom, screenzoom)
+	if dropshadow and not _3DMODE then
+		love.graphics.push()
+		love.graphics.translate(3*scale, 3*scale)
+		splitscreen_drawoverlaypass(false, true)
+		love.graphics.pop()
+	end
+	splitscreen_drawoverlaypass(true) --"drawback" ones stay behind the others
+	splitscreen_drawoverlaypass(false)
+	love.graphics.pop()
+
+	splitscreendrawingoverlay = false
+	love.graphics.setColor(255, 255, 255, 255)
+end
+
 function splitscreen_finishdraw(views)
 	--borders between viewports
 	love.graphics.setColor(0, 0, 0, 255)
@@ -576,6 +624,9 @@ function splitscreen_finishdraw(views)
 		end
 	end
 	love.graphics.setColor(255, 255, 255, 255)
+
+	--over the viewports and their borders, but under the HUD
+	splitscreen_drawoverlayenemies()
 
 	--score, coins and time are only drawn once
 	if hudvisible then
