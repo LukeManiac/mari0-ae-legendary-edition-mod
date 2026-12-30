@@ -419,6 +419,12 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 
 All notable releases and updates to **Legendary Edition** are documented here.
 
+## v2.0.1
+
+### ✨ Improvements
+
+* Added dkhammer and swimwing music to the sounds list.
+
 ## v2.0.0
 
 ### 🧩 New Features
@@ -540,7 +546,7 @@ The FPS, memory, draw calls, battery and time overlays render above everything e
 The FPS, memory, draw calls, battery and time overlays are drawn after warp fades and vignettes, so the fade no longer covers them. Before, they were drawn before the fade, so they went black with everything else.
 
 * **Above the fade:** this goes for the fade to black, the fade back in and the vignette, whether the fade is a pipe, a door, a warp or the one before a loading overlay.
-* **Under the overlay fade:** while background work runs (see **Background Loading** under v2.0.0), the overlays are drawn over the frozen picture, then the loading overlay's dimming and text are drawn over them.
+* **Under the overlay fade:** while background work runs, the overlays are drawn over the frozen picture, then the loading overlay's dimming and text are drawn over them.
 * **Frozen while loading:** while background work runs, the overlays stop updating.
 * **After a warp fade:** when the loading overlay follows a fade to black, the overlays are drawn over that black, under the loading overlay's dimming and text, like with any other loading overlay.
 
@@ -806,7 +812,7 @@ Getting the DK hammer now plays its own theme, `dkhammer.ogg`.
 Holding the DK hammer now makes you invincible, the same way a Super Star does, for as long as you have it.
 
 * Nothing that a star protects you from can hurt you: enemies, spikes, munchers, lava with water or spikes on it, poison water, grinders, poison mushrooms and turret shots.
-* Touching an enemy kills it, the same as with a star, and it counts towards the star combo (see **Star Combo** under v2.0.0).
+* Touching an enemy kills it, the same as with a star, and it counts towards the star combo.
 * Portal turrets you carry explode, Cheep Cheeps swim away from you and icicles break on you, the same as with a star.
 * Unlike a star, you don't flash through the star colours, the star theme doesn't play and dark courses don't light up.
 * It lasts until the hammer is gone, `mariostarrunout` seconds after its theme has handed over, the same as a star's invincibility lasts past the star theme.
@@ -846,7 +852,7 @@ The game has six new languages: **French** (Français), **German** (Deutsch), **
 
 #### 🎶 Music Priority
 
-The music priority (see the Initial Release and v2.0.0) has two new themes, and music changers are part of it now. From the top:
+The music priority has two new themes, and music changers are part of it now. From the top:
 
 1. Mega Mushroom
 2. Starman
@@ -992,7 +998,7 @@ A new **refresh data** button in the Course Maker's custom enemies tab (**Custom
 
 #### ⚙️ Automatic Enemy Reload
 
-A new nitpick, `automaticenemyreload`. With it on, the Course Maker loads every custom enemy again each time a map is loaded or tested, the way it did before v2.0.0.
+A new nitpick, `automaticenemyreload`. With it on, the Course Maker loads every custom enemy again each time a map is loaded or tested.
 
 #### 🖼️ Background Refresh Data
 
@@ -1005,7 +1011,7 @@ The custom backgrounds tab (**Custom → Backgrounds**) has a **refresh data** b
 
 #### ⚙️ Automatic Background Reload
 
-A new nitpick, `automaticbackgroundreload`. With it on, the Course Maker decodes backgrounds and foregrounds again on every map load, the way it did before v2.0.0, so you never need **refresh data** for them.
+A new nitpick, `automaticbackgroundreload`. With it on, the Course Maker decodes backgrounds and foregrounds again on every map load, so you never need **refresh data** for them.
 
 #### 🗺️ Map Refresh Data
 
@@ -1043,7 +1049,7 @@ The **Animations** tab has a new button between **save** and **x**, showing the 
 
 #### ⚙️ Automatic Animation Reload
 
-A new nitpick, `automaticanimationreload`. With it on, the animation cache is reset every time a map is loaded or tested in the Course Maker, so every animation is read and decoded again, the way it was before v2.0.0.
+A new nitpick, `automaticanimationreload`. With it on, the animation cache is reset every time a map is loaded or tested in the Course Maker, so every animation is read and decoded again.
 
 #### 🧩 Map Parse Cache
 
@@ -1089,7 +1095,7 @@ Everything that shows a loading overlay (loading a level, the Course Maker, a ma
 
 * Saving a big map in the Course Maker no longer closes the game.
   * Each tile's text used to be added to the end of one long string, copying everything so far every time: megabytes, tens of thousands of times on a big map.
-  * A map with 20,000 tiles or more (`savemapoverlaytiles` in `variables.lua`) saves in the background (see **Background Loading** under v2.0.0), with the screen faded to black and a "saving map..." overlay ("saving course..." in Better English, translated into every language), so the window keeps responding.
+  * A map with 20,000 tiles or more (`savemapoverlaytiles` in `variables.lua`) saves in the background with the screen faded to black and a "saving map..." overlay ("saving course..." in Better English, translated into every language), so the window keeps responding.
   * Everything that saves the map waits for it: **save level**, Ctrl+S, testing a course, going through a pipe into a sub-area or warp zone in the Course Maker, and saving before going to the menu or another map.
   * If there still isn't enough memory, a red "Could not save map!" notice shows, and the existing map file stays as it was.
 
@@ -1719,7 +1725,7 @@ With `inertiaphysics` (or **Inertia physics** in accessibility), conveyor belts,
 
 #### 🪓 Axe Cutscene
 
-The axe cutscene (see **Axe Cutscene** under v2.0.0) now only grabs custom enemies that can kill the player. A custom enemy counts when any of `kills`, `killsontop`, `killsonbottom`, `killsonsides`, `killsonleft`, `killsonright` or `killsonpassive` is on at the moment the axe is grabbed.
+The axe cutscene now only grabs custom enemies that can kill the player. A custom enemy counts when any of `kills`, `killsontop`, `killsonbottom`, `killsonsides`, `killsonleft`, `killsonright` or `killsonpassive` is on at the moment the axe is grabbed.
 
 * Those are deleted when they're off screen, stopped, turned to face the player, animated and made to fall, the same as before.
 * A custom enemy with its `enemy` parameter on (`"enemy": true` in its `.json`) is never grabbed, even if it can kill the player.
