@@ -107,7 +107,7 @@ local function editor_drawmaintabs()
 	tabicons.bar("editor", buttons, picked, width*8, 1)
 end
 
---the tiles and custom subtabs are tab bars too. The open one has white text (tilesall, customtabtab...)
+--the tiles, custom and text subtabs are tab bars too. The open one has white text (tilesall, customtabtab...)
 local function editor_subtabbuttons(names)
 	local buttons, picked = {}, 1
 	for i, name in ipairs(names) do
@@ -119,33 +119,9 @@ local function editor_subtabbuttons(names)
 	return buttons, picked
 end
 
-local function editor_drawtabbar(id, names)
+local function editor_drawtabbar(id, names, y)
 	local buttons, picked = editor_subtabbuttons(names)
-	tabicons.bar(id, buttons, picked, width*8, 20)
-end
-
---draws a row of icon buttons (the text subtabs)
-local function editor_drawtabrow(names)
-	for _, name in ipairs(names) do
-		local button = guielements[name]
-		tabicons.drawbutton(button, button.textcolor[1] == 255)
-	end
-end
-
---the name of the tab button under the mouse, out of the rows on screen
-local editor_tabtip = {}
-local function editor_tabtooltip()
-	local rows = {}
-	if editorstate == "custom" and customtabstate == "text" then
-		table.insert(rows, EDITOR_TEXTTABS)
-	end
-	local buttons = {}
-	for _, names in ipairs(rows) do
-		for _, name in ipairs(names) do
-			table.insert(buttons, guielements[name])
-		end
-	end
-	tabicons.tooltip(editor_tabtip, buttons, 2, width*16-2)
+	tabicons.bar(id, buttons, picked, width*8, y or 20)
 end
 
 function editor_load(player_position) --{x, y, xscroll, yscroll}
@@ -563,6 +539,7 @@ function editor_load(player_position) --{x, y, xscroll, yscroll}
 		{"levelscreen", TEXT["levelscreen"], texttabtab, "levelscreen"},
 		{"customhud", TEXT["custom hud"], texttabtab, "customhud"},
 	})
+	tabicons.layout((editor_subtabbuttons(EDITOR_TEXTTABS)), width*8, 39)
 	
 	guielements["editendingtext1"] = guielement:new("input", 10, 67, 32, nil, endingtext[1], 32)
 	guielements["editendingtext2"] = guielement:new("input", 10, 81, 32, nil, endingtext[2], 32)
@@ -3599,7 +3576,7 @@ local function editor_draw_content(menuVisible, minimapOverlay, resizeOverlay, c
 				guielements["savesounds"]:draw()
 				guielements["currentsounddropdown"]:draw()
 			elseif customtabstate == "text" then
-				editor_drawtabrow(EDITOR_TEXTTABS)
+				editor_drawtabbar("editortext", EDITOR_TEXTTABS, 39)
 				if textstate ~= "customhud" then
 					guielements["savecustomtext"]:draw()
 				end
@@ -3887,8 +3864,6 @@ local function editor_draw_content(menuVisible, minimapOverlay, resizeOverlay, c
 		end
 		
 		local confirmprogress = editor_confirm_progress()
-		--over everything the tabs drew
-		editor_tabtooltip()
 		
 		if (confirmmenuopen or confirmprogress > 0) and guielements["confirmsave"] and guielements["confirmexit"] then
 			--the dimmed foreground fades in and out with the popup

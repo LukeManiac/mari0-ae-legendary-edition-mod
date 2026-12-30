@@ -2857,7 +2857,7 @@ function love.mousepressed(x, y, button, istouch)
 	end
 	
 	--animations priorities
-	if animationguilines and editormode and editormenuopen and (not changemapwidthmenu) and (not guielements["animationselectdrop"].extended) and editorstate == "animations" then
+	if gamestate == "game" and animationguilines and editormode and editormenuopen and (not changemapwidthmenu) and (not guielements["animationselectdrop"].extended) and editorstate == "animations" then
 		local b = false
 		for i, v in pairs(animationguilines) do
 			for k, w in pairs(v) do
