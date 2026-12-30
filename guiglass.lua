@@ -954,12 +954,9 @@ function guiglass.motion(el, cx, cy, w, h, hovering, o)
 	st.light = lerp(st.light or 0, lighttarget, 1 - math.exp(-dt*10))
 
 	--reduce motion (accessibility): the element stays where it is, at its size
-	if accessibility and accessibility.reducemotion then
-		return 0, 0, 1, 1
-	end
-
+	local blend = motion_blend()
 	local s = math.max(st.s, 0.2)
-	return st.ox, st.oy, s*st.hs, st.hs/s
+	return lerp(st.ox, 0, blend), lerp(st.oy, 0, blend), lerp(s*st.hs, 1, blend), lerp(st.hs/s, 1, blend)
 end
 
 --motion as a transform: everything drawn until guiglass.pop() leans, squashes and wobbles with the element
@@ -1020,20 +1017,14 @@ function guiglass.jellyin(t)
 		return 0
 	end
 	--reduce motion (accessibility): no bounce. Callers draw this with motion_scale, which fades instead of scaling
-	if accessibility and accessibility.reducemotion then
-		return 1 - math.exp(-t*12)
-	end
-	return 1 - math.exp(-t*8)*math.cos(t*17)
+	return lerp(1 - math.exp(-t*8)*math.cos(t*17), 1 - math.exp(-t*12), motion_blend())
 end
 
 --1 → 0, swelling first (u from 0 to 1)
 function guiglass.jellyout(u)
 	u = math.max(0, math.min(1, u))
 	--reduce motion (accessibility): no swell, just away
-	if accessibility and accessibility.reducemotion then
-		return 1 - u
-	end
-	return 1 - (3.4*u*u*u - 2.4*u*u)
+	return lerp(1 - (3.4*u*u*u - 2.4*u*u), 1 - u, motion_blend())
 end
 
 --the width that goes with a jelly height, so it bulges sideways as it squashes
@@ -1085,7 +1076,8 @@ function guiglass.popup(owner, key, stretch)
 		return nil
 	end
 
-	local reduce = accessibility and accessibility.reducemotion
+	local blend = motion_blend()
+	local reduce = blend >= 1 --the springs keep running until the switch to a plain fade is complete
 	local open = key == st.key
 	if st.open and not open then
 		st.vp = st.vp + POPUP_KICK*math.min(st.p, 1)
@@ -1112,11 +1104,10 @@ function guiglass.popup(owner, key, stretch)
 		return nil
 	end
 
-	if reduce then
-		return st.key, st.p, st.p, 1
-	end
+	--with reduce motion both sides are st.p and opaque: motion_scale shows that as the fade
 	local squash = math.max(st.s, 0.2)
-	return st.key, st.p*squash, st.p/squash, math.max(0, math.min(1, st.p*1.6))
+	local alpha = math.max(0, math.min(1, st.p*1.6))
+	return st.key, lerp(st.p*squash, st.p, blend), lerp(st.p/squash, st.p, blend), lerp(alpha, 1, blend)
 end
 
 --draws a popup's box and its lines of text. x, y, w, h in game pixels, sx, sy and alpha from guiglass.popup. anchor is

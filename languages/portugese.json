@@ -1,5 +1,5 @@
 {
-	"^_Main Menu": "^_Menu Principal",
+	"^_Main Menu": "",
 	"continue game": "continuar jogo",
 	"player game": "jogadores",
 	"level editor": "editor de níveis",
@@ -248,6 +248,7 @@
 	"refresh data": "atualizar dados",
 	"stop testing level": "parar de testar",
 	"accessibility": "acessibilidade",
+	"cheats": "trapaças",
 	"motion:": "movimento:",
 	"display:": "tela:",
 	"gameplay:": "jogabilidade:",

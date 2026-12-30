@@ -56,8 +56,8 @@ The project covers a broad range of Mari0 AE systems, including:
 
 # What's New?
 
-* 🗂️ The mappack menu, options and Course Maker (text subtabs included) have one new liquid glass tab bar, with an icon over each name and a lens you can drag (see v2.1.0)
-* ✨ All liquid glass lights up where you press it (see v2.1.0)
+* 🗂️ The mappack menu, options and Course Maker have one liquid glass tab bar, with an icon over each name and a lens you can drag, so the options menu no longer needs a dropdown to pick a tab (see **Glass Tab Bar** under v2.0.0)
+* ✨ All liquid glass lights up where you press it (see **Press Light** under v2.0.0)
 * ⌨️ Fixed a crash when holding Backspace or another repeating key in a GUI entry (see v2.0.0)
 * ⏮️ Hold **Ctrl** and **Shift** in the pause menu and **start over from checkpoint** smoothly turns into **start over**, which takes you back to the very beginning of the course (see v2.0.0)
 * ⏸️ New **easy pause buffer inputs** setting, and with **SMBX2-styled size change animation** Rival Rumble Royale power-ups no longer stop you and the world keeps moving after everyone's dead (see v2.0.0)
@@ -66,9 +66,7 @@ The project covers a broad range of Mari0 AE systems, including:
 * 🎵 Music changers have a new **top priority** checkbox: a top priority one that's on plays over everything else in the music priority, and it works for custom enemies too (see v2.0.0)
 * 🧱 With **Respawn where you died** off, the pause menu stacks **start over**, **accessibility** and **skip course**; camera setting changes show while paused; **skip course** freezes the game while fading; keyboard and joystick are off during the warp fade (see v2.0.0)
 * 🎨 Six new shaders: **Amber Terminal**, **Dream Warp**, **Golden Hour**, **LCD Grid**, **Pencil Sketch**, and **Solarize** (see **New Shaders** under v2.0.0)
-* 🧭 The options menu's tab dropdown is now a row of icon buttons for **controls**, **skins**, **misc.**, **cheats** and **accessibility**, so any tab is one click away (see **Icon Tabs** under v2.0.0)
-* 🛠️ The level editor's tabs and subtabs are icon buttons too (see **Icon Tabs in the Editor** under v2.0.0)
-* 💧 Tab names and accessibility descriptions now pop up like drops of liquid glass, on real springs (see **Liquid Jelly Tooltips** under v2.0.0)
+* 💧 Accessibility descriptions now pop up like drops of liquid glass, on real springs (see **Liquid Jelly Tooltips** under v2.0.0)
 * 🪟 The mappack menu sits on a liquid glass panel, like the other menus, in place of the see-through black boxes (see **Glass Mappack Menu** under v2.0.0)
 * 💬 The dialog box and its speaker tag are liquid glass too, in place of the see-through black box with a white outline (see **Glass Dialog Box** under v2.0.0)
 * 🎬 The intro now plays over endless, randomly made 3D motion graphics (see **Intro Motion Graphics** under v2.0.0)
@@ -421,39 +419,6 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 
 All notable releases and updates to **Legendary Edition** are documented here.
 
-## v2.1.0
-
-### 🧩 New Features
-
-* **Glass Tab Bar:** The mappack menu, the options menu and the Course Maker's main tabs now share one tab bar, with each tab's icon above its name.
-  * A lens sits on the open tab. It springs to the next one, stretching as it moves, and magnifies what's under it.
-  * Press and drag along the bar, then let go to open the tab under the pointer. Drag far above or below to cancel.
-  * The bar swells and lights up while pressed, and stretches when dragged past either end.
-  * The options and mappack bars sit at the top of the screen and are the same width. Names shrink to fit where needed.
-  * The Course Maker's tiles subtabs (all, smb, portal, custom, animated, objects, entities) and custom subtabs (graphics, tiles, backgrounds, sounds, text, enemies) use the same bar.
-  * So do the text subtabs (HUD, ending, castle, level screen, custom HUD). Each name now sits under its icon instead of in a hover tooltip.
-  * **Reduce motion** makes the lens jump, with no swelling or stretching.
-* **New Tab Icons:** Local, DLC, daily challenge and minigames have their own icons.
-
-### 🐛 Bug Fixes
-
-* The **Animations** tab no longer draws the old tab buttons over the new tab bar.
-* Fixed a crash (`attempt to index field 'animationselectdrop'`) when reopening the Course Maker after leaving it from the **Animations** tab.
-
-### ✨ Improvements
-
-* **Glass Characters Hint:** **press M to open your characters folder** in the skins tab is now a liquid glass box that pops in and out like the accessibility descriptions.
-* **Press Light:** Liquid glass now lights up where you press it, then fades.
-* The tab bar's behaviour follows the Tab Bar from [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass) (MIT, © 2026 Bilal Abdullah Gürşen), rewritten in Lua for this game.
-
----
-
-## v2.0.1
-
-### ✨ Improvements
-
-* Added dkhammer and swimwing music to the sounds list.
-
 ## v2.0.0
 
 ### 🧩 New Features
@@ -635,50 +600,39 @@ The intro texts now sit on top of 3D motion graphics, like an After Effects titl
 
 It all lives in the new `intromotion.lua`.
 
-#### 🧭 Icon Tabs
+#### 🧭 Glass Tab Bar
 
-The options menu no longer picks its tabs from a dropdown. A row of five icon buttons sits along the top instead, so every tab is one click away.
+The mappack menu, the options menu and the Course Maker share one tab bar, with each tab's icon above its name. The options menu no longer picks its tabs from a dropdown.
 
-| Icon | Tab |
-| --- | --- |
-| Gamepad | **controls** |
-| T-shirt | **skins** |
-| Sliders | **misc.** |
-| Lightning bolt | **cheats** |
-| Person with arms out | **accessibility** |
-
-* All five buttons are the same size (38x11 game pixels) with the same 4 pixel gap between them, and the row is centred in the options box.
-* The open tab's button is green with a white icon.
-* Hovering a button shows the tab's name under it.
-* With the keyboard on the tab row, the open tab's button looks hovered.
+* A lens sits on the open tab. It springs to the next one, stretching as it moves, and magnifies what's under it.
+* Press and drag along the bar, then let go to open the tab under the pointer. Drag far above or below to cancel.
+* The bar swells and lights up while pressed, and stretches when dragged past either end.
+* With the keyboard on the options tab row, the lens grows a little.
+* The options and mappack bars sit at the top of the screen and are the same width. Names shrink to fit where needed.
+* **Reduce motion** makes the lens jump, with no swelling or stretching.
 * The icons are drawn with strokes, like the checkbox's tick mark, so they stay sharp at any scale.
 * The **cheat** tab is now called **cheats**.
-* The buttons ignore the mouse while you're binding a key, and while the language menu or the reset warning is open.
-
-#### 🛠️ Icon Tabs in the Editor
-
-The editor's text tabs are now icon buttons as well, in all four rows.
+* The **controls**, **skins**, **misc.** and **cheats** tab names are translated in every language.
+* The options tabs ignore the mouse while you're binding a key, and while the language menu or the reset warning is open.
+* Local, DLC, daily challenge and minigames have their own icons in the mappack menu.
+* The behaviour follows the Tab Bar from [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass) (MIT, © 2026 Bilal Abdullah Gürşen), rewritten in Lua for this game.
 
 | Row | Icons, left to right |
 | --- | --- |
-| Main tabs | house (**main**), four tiles (**tiles**), hammer (**tools**), folded map (**maps**), pencil (**custom**), film strip (**animations**) |
-| Tiles | nine dots (**all**), bricks (**smb**), two portals (**portal**), pencil (**custom**), play (**animated**), cube (**objects**), star (**entities**) |
-| Custom | palette (**graphics**), four tiles (**tiles**), landscape (**backgrounds**), speaker (**sounds**), letter T (**text**), spiked ball (**enemies**) |
-| Custom > text | HUD screen (**hud**), flag (**ending**), tower (**castle**), monitor (**levelscreen**), screen with a plus (**custom hud**) |
-
-* Every button is 38 pixels wide with a 4 pixel gap, the same as in the options menu.
-* The open tab's button is green.
-* **entities** used to sit on its own at the right of the tiles row.
-* The editor's buttons are a bit darker than other glass buttons, so the level behind them doesn't hide the icons.
+| Options | gamepad (**controls**), T-shirt (**skins**), sliders (**misc.**), lightning bolt (**cheats**), person with arms out (**accessibility**) |
+| Editor main tabs | house (**main**), four tiles (**tiles**), hammer (**tools**), folded map (**maps**), pencil (**custom**), film strip (**animations**) |
+| Editor tiles | nine dots (**all**), bricks (**smb**), two portals (**portal**), pencil (**custom**), play (**animated**), cube (**objects**), star (**entities**) |
+| Editor custom | palette (**graphics**), four tiles (**tiles**), landscape (**backgrounds**), speaker (**sounds**), letter T (**text**), spiked ball (**enemies**) |
+| Editor custom > text | HUD screen (**hud**), flag (**ending**), tower (**castle**), monitor (**levelscreen**), screen with a plus (**custom hud**) |
 
 #### 💧 Liquid Jelly Tooltips
 
-The names under the tab icons (in the options menu and the editor) and the accessibility setting descriptions (in the options and pause menus) now move like liquid glass.
+The accessibility setting descriptions (in the options and pause menus) now move like liquid glass.
 
 * A box grows out of its anchor, then stretches one way while squashing the other until it settles.
 * An accessibility description comes out of its left side in the options menu, and out of its bottom in the pause menu.
 * Closing, it swells a little and then shrinks away.
-* Moving to another tab or setting, the old box goes before the new one pops out.
+* Moving to another setting, the old box goes before the new one pops out.
 * Wide boxes, like the descriptions, stretch outwards by less, so they stay near their place.
 * **Reduce motion** (accessibility) turns all of this into a plain fade.
 * Descriptions still wait a second before showing.
@@ -1143,16 +1097,6 @@ Keys pressed while a loading overlay is up are no longer lost.
 * **Alt+F4** now closes the game straight away, even in the middle of a load.
 * The game still shuts down the normal way, so online play is left and the log is still dumped.
 
-#### 🗂️ Options Tab Picker
-
-The options menu's row of tab names (**controls**, **skins**, **misc.** and **cheat**) is now a dropdown.
-
-* It's 205 pixels wide and sits 4 pixels in from the top left corner of the options box, where the controls tab's highlight used to start.
-* Picking a tab from it switches to that tab with the usual slide.
-* With the keyboard on the tab row, the dropdown looks hovered.
-* While it's open, the other keys don't change anything under it.
-* Its list opens over the tab below it, and it can still be used while the tabs are sliding.
-
 #### 🎯 Centred Dropdowns
 
 Every dropdown's options are now drawn in the middle of their row instead of at its left edge.
@@ -1223,7 +1167,7 @@ Mappacks can now have their own nitpicks. Put a `nitpicks.json` in the mappack's
 
 #### ♿ Accessibility
 
-A new **accessibility** tab in the options menu, after **cheat** in the tab picker, and the same settings on a new page of the pause menu. Both list them in categories, with each setting's label indented under its category and its widget at the end of the line:
+A new **accessibility** tab in the options menu, after **cheats** on the tab bar, and the same settings on a new page of the pause menu. Both list them in categories, with each setting's label indented under its category and its widget at the end of the line:
 
 ```
 motion:
@@ -1313,7 +1257,7 @@ Nitpicks as settings, started from them the same way as the physics ones.
 
 **Options menu**
 
-* Pick **accessibility** from the tab picker, or press Right on the tab row from **cheat**.
+* Pick **accessibility** on the tab bar, or press Right on the tab row from **cheats**.
 * Up and Down move through the settings.
 
 **Pause menu**
@@ -1437,6 +1381,18 @@ Every GUI text input now takes the usual editing keys:
 * Shift now gives `"` on `'`, `<` on `,`, `>` on `.`, `|` on `\` and `~` on `` ` ``, in every text input.
 
 ### ✨ Improvements
+
+#### ✨ Press Light
+
+Liquid glass now lights up where you press it, then fades.
+
+#### 🫧 Glass Characters Hint
+
+**press M to open your characters folder** in the skins tab is now a liquid glass box that pops in and out like the accessibility descriptions.
+
+#### 🎶 DK Hammer and Swimwing Music
+
+Both are now in the sounds list.
 
 * Quadgroup index crashes occur when attempted to index where quadgroup isn't a table.
 * The **stop testing level** button is inactive while the pause menu is open, so it can't be hovered or clicked behind the menu.

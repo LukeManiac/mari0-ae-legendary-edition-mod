@@ -2791,6 +2791,7 @@ function options_tabbar_update()
 					tabicons.layout(all, tabicons.menubarx, OPTIONS_TABBAR_Y, tabicons.menubarwidth)
 				end
 			end
+			button.tablabel = TEXT[OPTIONS_TABNAMES[tab]] or OPTIONS_TABNAMES[tab] --the language can change while the menu is open
 			local picked = (tab == optionstab)
 			local blocked = languagemenuopen or resetwarningopen or keyprompt
 			button.active = not blocked

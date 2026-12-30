@@ -1192,23 +1192,47 @@ local function fadeuntilpop(f)
 	love.graphics.setColor(r, g, b, a)
 end
 
+--how far reduce motion has taken over: 0 full motion, 1 reduced. It glides there when the setting is toggled, so
+--nothing on screen snaps from scaling to fading
+local MOTIONBLEND_TIME = 0.3
+local motionprogress, motiontime
+
+function motion_blend()
+	local now = love.timer.getTime()
+	local target = 0
+	if accessibility.reducemotion then
+		target = 1
+	end
+	if not motionprogress then
+		motionprogress = target --the first call: no transition from a setting that was already on
+	else
+		local step = math.min(now - motiontime, 1/20)/MOTIONBLEND_TIME
+		if motionprogress < target then
+			motionprogress = math.min(target, motionprogress + step)
+		else
+			motionprogress = math.max(target, motionprogress - step)
+		end
+	end
+	motiontime = now
+	return motionprogress*motionprogress*(3 - 2*motionprogress)
+end
+
 --love.graphics.scale for an animation (a popup scaling in, a jelly...): with reduce motion, the scale is shown as a fade
 --instead, the smaller side deciding how faded. Call it after a push, like scale
 function motion_scale(sx, sy)
 	sy = sy or sx
-	if accessibility.reducemotion then
-		fadeuntilpop(math.min(sx, sy))
-		return
+	local blend = motion_blend()
+	if blend > 0 then
+		fadeuntilpop(lerp(1, math.max(0, math.min(1, sx, sy)), blend))
 	end
-	love.graphics.scale(sx, sy)
+	if blend < 1 then
+		love.graphics.scale(lerp(sx, 1, blend), lerp(sy, 1, blend))
+	end
 end
 
 --a zoom an animation draws something at (the editor panels zooming in): 1 with reduce motion (they fade already)
 function motion_zoom(zoom)
-	if accessibility.reducemotion then
-		return 1
-	end
-	return zoom
+	return lerp(zoom, 1, motion_blend())
 end
 
 ------------------------------------------------------------
