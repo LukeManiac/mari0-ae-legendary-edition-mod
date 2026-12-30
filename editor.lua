@@ -90,32 +90,54 @@ local function editor_tabrow(names, x, y, space, tabs)
 	end
 end
 
---draws a row. A main tab is the open one when it's black (maintab, tilestab...), a subtab when its text colour is white
---(tilesall, customtabtab...)
+--the main tabs are a tab bar (see tabicons.bar)
+local function editor_maintabbuttons()
+	local buttons, picked = {}, 1
+	for i, name in ipairs(EDITOR_MAINTABS) do
+		buttons[i] = guielements[name]
+		if buttons[i].fillcolor[1] == 0 then --the open one is black (maintab, tilestab...)
+			picked = i
+		end
+	end
+	return buttons, picked
+end
+
+local function editor_drawmaintabs()
+	local buttons, picked = editor_maintabbuttons()
+	tabicons.bar("editor", buttons, picked, width*8, 1)
+end
+
+--the tiles and custom subtabs are tab bars too. The open one has white text (tilesall, customtabtab...)
+local function editor_subtabbuttons(names)
+	local buttons, picked = {}, 1
+	for i, name in ipairs(names) do
+		buttons[i] = guielements[name]
+		if buttons[i].textcolor[1] == 255 then
+			picked = i
+		end
+	end
+	return buttons, picked
+end
+
+local function editor_drawtabbar(id, names)
+	local buttons, picked = editor_subtabbuttons(names)
+	tabicons.bar(id, buttons, picked, width*8, 20)
+end
+
+--draws a row of icon buttons (the text subtabs)
 local function editor_drawtabrow(names)
 	for _, name in ipairs(names) do
 		local button = guielements[name]
-		local picked
-		if names == EDITOR_MAINTABS then
-			picked = button.fillcolor[1] == 0
-		else
-			picked = button.textcolor[1] == 255
-		end
-		tabicons.drawbutton(button, picked)
+		tabicons.drawbutton(button, button.textcolor[1] == 255)
 	end
 end
 
 --the name of the tab button under the mouse, out of the rows on screen
 local editor_tabtip = {}
 local function editor_tabtooltip()
-	local rows = {EDITOR_MAINTABS}
-	if editorstate == "tiles" then
-		table.insert(rows, EDITOR_TILETABS)
-	elseif editorstate == "custom" then
-		table.insert(rows, EDITOR_CUSTOMTABS)
-		if customtabstate == "text" then
-			table.insert(rows, EDITOR_TEXTTABS)
-		end
+	local rows = {}
+	if editorstate == "custom" and customtabstate == "text" then
+		table.insert(rows, EDITOR_TEXTTABS)
 	end
 	local buttons = {}
 	for _, names in ipairs(rows) do
@@ -272,6 +294,7 @@ function editor_load(player_position) --{x, y, xscroll, yscroll}
 	for _, name in ipairs(EDITOR_MAINTABS) do
 		guielements[name].fillcolor = {63, 63, 63}
 	end
+	tabicons.layout((editor_maintabbuttons()), width*8, 1)
 	
 	--MAIN
 	if android then
@@ -410,6 +433,7 @@ function editor_load(player_position) --{x, y, xscroll, yscroll}
 		{"objects", TEXT["objects"], tilesobjects},
 		{"entities", TEXT["entities"], tilesentities},
 	})
+	tabicons.layout((editor_subtabbuttons(EDITOR_TILETABS)), width*8, 20)
 	
 	guielements["tilesscrollbar"] = guielement:new("scrollbar", 381, 37, 167, 15, 40, 0, "ver")
 	
@@ -475,6 +499,7 @@ function editor_load(player_position) --{x, y, xscroll, yscroll}
 		{"text", TEXT["text"], customtabtab, "text"},
 		{"enemies", TEXT["enemies"], customtabtab, "enemies"},
 	})
+	tabicons.layout((editor_subtabbuttons(EDITOR_CUSTOMTABS)), width*8, 20)
 	
 	customtabstate = "graphics"
 	
@@ -2847,14 +2872,14 @@ local function editor_draw_content(menuVisible, minimapOverlay, resizeOverlay, c
 		end
 		guiglass.panel(scale, 18*scale, 398*scale, menuh*scale, 4*scale, {tintstrength = tint, rimstrength = 0.4, shadow = 0.3, base = true})
 		
-		editor_drawtabrow(EDITOR_MAINTABS)
+		editor_drawmaintabs()
 		
 		if editorstate == "tiles" then
 			--TILES
 			love.graphics.setColor(255, 255, 255)
 			
 			--properprint("tilelist", 3*scale, 24*scale)
-			editor_drawtabrow(EDITOR_TILETABS)
+			editor_drawtabbar("editortiles", EDITOR_TILETABS)
 			
 			drawrectangle(4, 37, 375, 167+tilemenuy)
 			
@@ -3421,7 +3446,7 @@ local function editor_draw_content(menuVisible, minimapOverlay, resizeOverlay, c
 			love.graphics.rectangle("fill", 5*scale, 38*scale, scale, 180*scale)
 			love.graphics.rectangle("fill", 5*scale, 218*scale, 390*scale, scale)
 			
-			editor_drawtabrow(EDITOR_CUSTOMTABS)
+			editor_drawtabbar("editorcustom", EDITOR_CUSTOMTABS)
 			
 			if customtabstate == "graphics" then
 				love.graphics.setColor(255, 255, 255)

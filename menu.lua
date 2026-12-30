@@ -2254,6 +2254,8 @@ function optionsskins_activate(selection)
 end
 
 --labels, previews and widgets of the skins tab
+local skins_hintpopup = {} --(see guiglass.popup)
+
 local function optionsskins_draw()
 	local pn = skinningplayer
 	local v = skins_character()
@@ -2314,12 +2316,19 @@ local function optionsskins_draw()
 		love.graphics.draw(portalimg, portalquad[portalframe], (142+dx)*scale, (70+dy)*scale, 0, scale, scale)
 	end)
 
-	--character
+	--character: the hint pops in and out like the accessibility descriptions (guiglass.popup)
+	local hint = nil
 	if rowcolor("skin_character") then
-		love.graphics.setColor(0, 0, 0, 200)
-		love.graphics.rectangle("fill", 240*scale, 41*scale, 95*scale, 41*scale)
-		love.graphics.setColor(255, 255, 255)
-		properprintF(TEXT["press m to\nopen your\ncharacters\nfolder"], 241*scale, 43*scale)
+		hint = true
+	end
+	local shown, sx, sy, alpha = guiglass.popup(skins_hintpopup, hint, 1.4)
+	if shown then
+		local lines = TEXT["press m to\nopen your\ncharacters\nfolder"]:split("\n")
+		local longest = 0
+		for _, line in ipairs(lines) do
+			longest = math.max(longest, utf8.len(line))
+		end
+		guiglass.drawpopup(241, 40, longest*8 + 6, #lines*10 + 4, lines, sx, sy, alpha, "leftcenter")
 	end
 
 	--hat
@@ -2746,35 +2755,20 @@ end
 --same gap between them, and the row is centred in the box. Their names have no tab prefix, so a tab slide never freezes them
 local OPTIONS_TABNAMES = {"controls", "skins", "misc.", "cheats", "accessibility"} --(accessibility: see accessibility.lua)
 local OPTIONS_TABICONS = {"controls", "skins", "misc", "cheats", "accessibility"} --(see tabicons.lua)
-local OPTIONS_TABBUTTON_W, OPTIONS_TABBUTTON_H, OPTIONS_TABBUTTON_GAP = 38, 11, 4
-local OPTIONS_TABBAR_X = OPTIONS_BOX_X + (OPTIONS_BOX_W - #OPTIONS_TABNAMES*(OPTIONS_TABBUTTON_W+OPTIONS_TABBUTTON_GAP) + OPTIONS_TABBUTTON_GAP)/2
-local OPTIONS_TABBAR_Y = OPTIONS_BOX_Y+4
-local OPTIONS_TABPICKEDCOLOR, OPTIONS_TABCOLOR = {0, 170, 0}, {0, 0, 0} --the open tab's button is green
-
-local function options_tabbutton_drawicon(self, x, y, alpha)
-	--white on the open tab, grey on the others until they're hovered or selected
-	local grey = 255
-	if optionstab ~= self.tab then
-		grey = lerp(200, 255, self.hovermix or 0)
-	end
-	love.graphics.setColor(grey, grey, grey, alpha)
-	tabicons.draw(OPTIONS_TABICONS[self.tab], x + (OPTIONS_TABBUTTON_W-tabicons.size)/2, y + (OPTIONS_TABBUTTON_H-tabicons.size)/2)
-end
+local OPTIONS_TABBAR_Y = 0 --above the options box, so nothing inside it is covered
 
 local function options_tabbutton_create(tab)
-	local x = OPTIONS_TABBAR_X + (tab-1)*(OPTIONS_TABBUTTON_W+OPTIONS_TABBUTTON_GAP)
-	--a button's box is 3 pixels wider than its width, and one line of height makes it 11 tall
-	local button = guielement:new("button", x, OPTIONS_TABBAR_Y, "", function()
+	--tabicons.bar places it
+	local button = guielement:new("button", 0, OPTIONS_TABBAR_Y, "", function()
 		if tab ~= optionstab then
 			optionsselection = 1 --a row from the old tab could be past the end of the new one
 			options_switchtab(tab)
 		end
-	end, 0, nil, 1, OPTIONS_TABBUTTON_W-3)
+	end, 0, nil, 1, 33)
 	button.tab = tab
 	local name = OPTIONS_TABNAMES[tab]
 	button.tablabel = TEXT[name] or name
-	button.forcehoverscale = true
-	button.drawcontent = options_tabbutton_drawicon
+	button.tabicon = OPTIONS_TABICONS[tab]
 	return button
 end
 
@@ -2788,29 +2782,36 @@ function options_tabbar_update()
 			if not button then
 				button = options_tabbutton_create(tab)
 				guielements[name] = button
+				--all the tabs exist once the last is made: place them before the first click
+				if tab == #OPTIONS_TABNAMES then
+					local all = {}
+					for i = 1, tab do
+						all[i] = guielements["tabbutton_" .. i]
+					end
+					tabicons.layout(all, tabicons.menubarx, OPTIONS_TABBAR_Y, tabicons.menubarwidth)
+				end
 			end
 			local picked = (tab == optionstab)
 			local blocked = languagemenuopen or resetwarningopen or keyprompt
-			button.fillcolor = picked and OPTIONS_TABPICKEDCOLOR or OPTIONS_TABCOLOR
-			button.forcehover = picked and optionsselection == 1 --looks selected while the keyboard is on the tab row
 			button.active = not blocked
 			button.nohover = blocked
 		end
 	end
 end
 
---the buttons, and under the one the mouse is on, its tab's name
-local options_tabtip = {} --(see tabicons.tooltip)
+--the tab bar (see tabicons.bar)
 local function options_tabbar_draw()
 	local buttons = {}
 	for tab = 1, #OPTIONS_TABNAMES do
 		local button = guielements["tabbutton_" .. tab]
 		if button then
-			button:draw()
 			table.insert(buttons, button)
 		end
 	end
-	tabicons.tooltip(options_tabtip, buttons, OPTIONS_BOX_X+2, OPTIONS_BOX_X+OPTIONS_BOX_W-2)
+	if #buttons == #OPTIONS_TABNAMES then
+		tabicons.bar("options", buttons, optionstab, tabicons.menubarx, OPTIONS_TABBAR_Y, optionsselection == 1,
+			tabicons.menubarwidth)
+	end
 end
 
 --switches to another tab, sliding the old one out and the new one in
@@ -4561,13 +4562,12 @@ function onlineupdatescroll()
 	end
 end
 
---the mappack menu's tabs (local, dlc, daily challenge, minigames) are buttons, in the same places as the old tabs:
---{x, width} in game pixels, a button's box is 5 pixels wider than its width (3 + a pixel of space on each side)
+--the mappack menu's tabs, in a tab bar (see tabicons.bar)
 MAPPACKTABS = {
-	{text = "local", x = 22, width = 39},
-	{text = "dlc", x = 70, width = 24},
-	{text = "daily challenge", x = 103, width = 120},
-	{text = "minigames", x = 232, width = 72},
+	{text = "local", icon = "local"},
+	{text = "dlc", icon = "dlc"},
+	{text = "daily challenge", icon = "daily"},
+	{text = "minigames", icon = "minigames"},
 }
 
 --switches the mappack menu to tab i (0 local, 1 dlc, 2 daily challenge, 3 minigames), like clicking the old tabs did
@@ -4585,34 +4585,17 @@ function mappacktabbuttons_create()
 	mappacktabbuttons = {}
 	for n, tab in ipairs(MAPPACKTABS) do
 		local i = n-1
-		local b = guielement:new("button", tab.x, 3, tab.text, mappacktab_select, 1, {i}, 1, tab.width)
+		local b = guielement:new("button", 0, 0, "", mappacktab_select, 1, {i}, 1, 33)
 		b.tabindex = i
+		b.tablabel = tab.text
+		b.tabicon = tab.icon
 		mappacktabbuttons[n] = b
 	end
-end
-
---the open tab looks like the old selected tab: a white pane with black text, and its rim lit
-local function mappacktabbuttons_setstyle()
-	for _, b in ipairs(mappacktabbuttons) do
-		local selected = mappackhorscroll == b.tabindex
-		if selected then
-			b.fillcolor = {255, 255, 255}
-			b.textcolor = {0, 0, 0}
-			b.tintstrength = 0.85
-		else
-			b.fillcolor = {0, 0, 0}
-			b.textcolor = {255, 255, 255}
-			b.tintstrength = nil
-		end
-		b.forcehover = selected
-	end
+	tabicons.layout(mappacktabbuttons, tabicons.menubarx, 0, tabicons.menubarwidth)
 end
 
 function mappacktabbuttons_draw()
-	mappacktabbuttons_setstyle()
-	for _, b in ipairs(mappacktabbuttons) do
-		b:draw()
-	end
+	tabicons.bar("mappacks", mappacktabbuttons, mappackhorscroll + 1, tabicons.menubarx, 0, false, tabicons.menubarwidth)
 end
 
 --true if a tab took the click

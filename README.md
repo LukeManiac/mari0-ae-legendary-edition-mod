@@ -56,6 +56,8 @@ The project covers a broad range of Mari0 AE systems, including:
 
 # What's New?
 
+* 🗂️ The mappack menu, options and Course Maker have one new liquid glass tab bar, with an icon over each name and a lens you can drag (see v2.1.0)
+* ✨ All liquid glass lights up where you press it (see v2.1.0)
 * ⌨️ Fixed a crash when holding Backspace or another repeating key in a GUI entry (see v2.0.0)
 * ⏮️ Hold **Ctrl** and **Shift** in the pause menu and **start over from checkpoint** smoothly turns into **start over**, which takes you back to the very beginning of the course (see v2.0.0)
 * ⏸️ New **easy pause buffer inputs** setting, and with **SMBX2-styled size change animation** Rival Rumble Royale power-ups no longer stop you and the world keeps moving after everyone's dead (see v2.0.0)
@@ -418,6 +420,31 @@ A mappack can also have its own `nitpicks.json`, next to its `settings.txt`. Its
 # Changelog
 
 All notable releases and updates to **Legendary Edition** are documented here.
+
+## v2.1.0
+
+### 🧩 New Features
+
+* **Glass Tab Bar:** The mappack menu, the options menu and the Course Maker's main tabs now share one tab bar, with each tab's icon above its name.
+  * A lens sits on the open tab. It springs to the next one, stretching as it moves, and magnifies what's under it.
+  * Press and drag along the bar, then let go to open the tab under the pointer. Drag far above or below to cancel.
+  * The bar swells and lights up while pressed, and stretches when dragged past either end.
+  * The options and mappack bars sit at the top of the screen and are the same width. Names shrink to fit where needed.
+  * The Course Maker's tiles subtabs (all, smb, portal, custom, animated, objects, entities) and custom subtabs (graphics, tiles, backgrounds, sounds, text, enemies) use the same bar.
+  * **Reduce motion** makes the lens jump, with no swelling or stretching.
+* **New Tab Icons:** Local, DLC, daily challenge and minigames have their own icons.
+
+### 🐛 Bug Fixes
+
+* The **Animations** tab no longer draws the old tab buttons over the new tab bar.
+
+### ✨ Improvements
+
+* **Glass Characters Hint:** **press M to open your characters folder** in the skins tab is now a liquid glass box that pops in and out like the accessibility descriptions.
+* **Press Light:** Liquid glass now lights up where you press it, then fades.
+* The tab bar's behaviour follows the Tab Bar from [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass) (MIT, © 2026 Bilal Abdullah Gürşen), rewritten in Lua for this game.
+
+---
 
 ## v2.0.1
 

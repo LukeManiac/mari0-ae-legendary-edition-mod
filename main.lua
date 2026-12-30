@@ -1228,6 +1228,7 @@ function love.load()
 end
 
 function love.update(dt)
+	tabicons.update() --a tab chosen by dragging along a tab bar
 	if music then
 		music:update()
 	end

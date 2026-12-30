@@ -48,6 +48,7 @@ local function setu(i, a, b, c, d)
 	t[1], t[2], t[3], t[4] = a, b, c, d
 end
 local supported = true
+local pressuniform = {0, 0, 0}
 local state = setmetatable({}, {__mode = "k"}) --per element motion, dropped with the element
 
 local blurcode = [[
@@ -90,6 +91,8 @@ extern Image backdrop;
 //      separator split (target pixels)
 extern vec4 u[7];
 extern float shine;
+//light where the glass is pressed: position from the centre (xy, local pixels), strength (z)
+extern vec3 press;
 
 float sdbox(vec2 p, vec2 b, float r)
 {
@@ -107,6 +110,13 @@ vec3 bodylight(vec2 p, vec2 hb, vec2 size)
 	//a little darker toward the bottom, like the glass is thicker there
 	float thick = (p.y/max(size.y, 1.0))*0.07;
 	return vec3(streak - thick);
+}
+
+float presslight(vec2 p, vec2 size)
+{
+	float radius = max(min(size.x, size.y)*1.2, 1.0);
+	vec2 v = (p - press.xy)/radius;
+	return press.z*(0.04 + 0.16*exp(-dot(v, v)));
 }
 
 vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc)
@@ -142,7 +152,7 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc)
 		vec3 bd = sg.rgb/max(sg.a, 0.002);
 		float lum = dot(bd, vec3(0.299, 0.587, 0.114));
 		bd = clamp(mix(vec3(lum), bd, 1.15), 0.0, 1.0);
-		vec3 col = mix(tint.rgb, mix(bd, tint.rgb, tint.a), bda) + vec3(sheen) + bodylight(p, hb, size);
+		vec3 col = mix(tint.rgb, mix(bd, tint.rgb, tint.a), bda) + vec3(sheen) + bodylight(p, hb, size) + vec3(presslight(p, size));
 		float a = mix(u[5].z, 1.0, bda);
 		return vec4(clamp(col, 0.0, 1.0), a*inside)*color;
 	}
@@ -208,7 +218,7 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc)
 	//the bent edge of real glass throws light away from the eye, so the band just inside the rim is a little darker,
 	//the corners most. Then the body's light, the sheen from the top and the glow along the inside of the edge
 	col *= 1.0 - 0.15*lens*cornerboost;
-	col += vec3(sheen) + bodylight(p, hb, size);
+	col += vec3(sheen) + bodylight(p, hb, size) + vec3(presslight(p, size));
 	col += vec3(0.10)*pow(edge, 4.0)*cornerboost;
 
 	//specular rim, lit from the top left, a softer bounce on the bottom right
@@ -794,6 +804,18 @@ function guiglass.panel(x, y, w, h, r, o)
 		shader:send("shine", guiglass.shine)
 		sentshine = guiglass.shine
 	end
+	--the press light: given by the caller (o.press = {x, y, strength} from the panel's corner), or from the pressed
+	--element this pane belongs to
+	local lx, ly, light = 0, 0, 0
+	local el = pushed[#pushed]
+	if o.press then
+		lx, ly, light = o.press[1] - w/2, o.press[2] - h/2, o.press[3]
+	elseif el and not nobackdrop and state[el] and (state[el].light or 0) > 0.001 then
+		local px, py = love.graphics.inverseTransformPoint(love.mouse.getPosition())
+		lx, ly, light = px - x - w/2, py - y - h/2, state[el].light
+	end
+	pressuniform[1], pressuniform[2], pressuniform[3] = lx, ly, light
+	send(shader, "press", pressuniform)
 	shader:send("u", u[1], u[2], u[3], u[4], u[5], u[6], u[7])
 
 	local prevshader = love.graphics.getShader()
@@ -923,6 +945,13 @@ function guiglass.motion(el, cx, cy, w, h, hovering, o)
 			st.s, st.v, st.phase = 1, 0, "idle"
 		end
 	end
+
+	--the press light comes up while held and fades afterwards
+	local lighttarget = 0
+	if st.phase == "press" then
+		lighttarget = 1
+	end
+	st.light = lerp(st.light or 0, lighttarget, 1 - math.exp(-dt*10))
 
 	--reduce motion (accessibility): the element stays where it is, at its size
 	if accessibility and accessibility.reducemotion then
